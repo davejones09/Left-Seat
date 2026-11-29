@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Left Seat</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: ruhig, präzise, wie die Electronic Flight Bag eines Kapitäns
+   IDEA: das EFB-Tablet im Cockpit – Auftragsbörse, Briefing, Debriefing, Logbuch
+   PICTURE: Streckenkarte mit Großkreisbögen vom aktuellen Standort zu jedem Auftrag
+   COLOUR and TYPE: Petrol als Feld, Sand als Stütze, Signalkoralle; Barlow Condensed + Barlow
+   LAYOUT: Statusband oben, Tabs, Karte neben der Börse, gestapelt auf dem Handy */
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f2ed,#0e1416);--card:light-dark(#fff,#162024);--ink:light-dark(#13252a,#e6eded);
+--mute:light-dark(#5a6a6f,#9aaeb1);--line:light-dark(#dde2df,#29363a);--pet:#0e4d57;--pet2:light-dark(#0e4d57,#62b8c4);
+--sand:light-dark(#efe5cf,#2e2a20);--acc:#ff6b4a;--ok:light-dark(#1b7a4d,#5cd69a);--bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(5vw,16px)}
+.fig{position:relative;min-height:380px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+h1,h2,h3{font-family:'Barlow Condensed',Barlow,sans-serif;line-height:1.05;text-wrap:balance;margin:0}
+h2{font-size:32px;margin-bottom:14px}h3{font-size:22px;margin-bottom:8px}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--pet);color:#fff;padding:22px max(5vw,16px) 18px}
+.tin{max-width:1240px;margin:0 auto;display:flex;flex-wrap:wrap;gap:16px 40px;align-items:flex-end;justify-content:space-between}
+.top h1{font-size:clamp(34px,5vw,52px);margin:2px 0 10px}
+.op{opacity:.8;font-size:15px}.hero p{max-width:60ch;margin:0;opacity:.9;font-size:17px}
+.rk{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px}
+.rk span{background:var(--acc);color:#1d0b05;font-weight:700;padding:2px 12px;border-radius:999px}
+.bar{width:140px;height:6px;background:rgba(255,255,255,.22);border-radius:3px;overflow:hidden}.bar i{display:block;height:100%;background:#fff}
+.stats{display:grid;grid-template-columns:repeat(5,auto);gap:6px 28px;margin:0}
+.stats dt{font-size:13px;opacity:.75}.stats dd{margin:0;font:600 23px/1.2 'Barlow Condensed',sans-serif;white-space:nowrap}
+.stats small{font:400 14px Barlow,sans-serif;opacity:.75}.warn{color:#ffc2b4}
+@media(max-width:900px){.stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:520px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tabs{background:var(--pet);border-top:1px solid rgba(255,255,255,.14);padding:0 max(5vw,16px)}
+.tabs .scroll{display:flex;gap:4px;max-width:1240px;margin:0 auto}
+.tabs button{flex:none;background:none;border:0;border-bottom:3px solid transparent;border-radius:0;color:#fff;opacity:.72;padding:0 14px}
+.tabs button.on{opacity:1;border-bottom-color:var(--acc)}
+.boardg{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(min-width:981px){.mapc{position:sticky;top:12px}}
+@media(max-width:980px){.boardg{grid-template-columns:minmax(0,1fr)}}
+.mapbox{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.gr{stroke:var(--line);stroke-width:1;fill:none}.ap{fill:var(--mute);opacity:.4}.apr{fill:var(--pet2)}
+.r0{stroke:var(--pet2);stroke-width:1.6;fill:none;opacity:.5}.r1{stroke:var(--acc);stroke-width:3.2;fill:none;stroke-linecap:round}
+.here{fill:var(--acc)}.ring{fill:none;stroke:var(--acc);stroke-width:2;transform-box:fill-box;transform-origin:center;animation:pulse 2.4s ease-out infinite}
+@keyframes pulse{from{transform:scale(.6);opacity:.9}to{transform:scale(2.4);opacity:0}}
+@media(prefers-reduced-motion:reduce){.ring{animation:none;opacity:.4}}
+.lb{font:600 13px Barlow,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--card);stroke-width:4px}
+.sel{padding:12px 16px;border-top:1px solid var(--line);font-size:15px;display:flex;flex-wrap:wrap;gap:4px 16px}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;align-items:flex-start}
+.acts details{flex-basis:100%}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.offer{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:12px;cursor:pointer}
+.offer.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}.offer.ex{background:var(--sand)}
+.oh{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:15px}
+.bd{font-size:13px;font-weight:700;padding:2px 10px;border-radius:999px;background:var(--pet);color:#fff;white-space:nowrap}
+.b-follow,.b-tour{background:var(--acc);color:#1d0b05}.b-med{background:var(--bad);color:#fff}.b-ferry{background:var(--mute)}
+.cl{font-weight:600}
+.rt{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0 2px}
+.rt b{font:700 30px/1 'Barlow Condensed',sans-serif}.ar{width:48px;height:2px;background:var(--mute);position:relative}
+.ar::after{content:"";position:absolute;right:-1px;top:-4px;border:5px solid transparent;border-left:7px solid var(--mute);border-right:0}
+.city{color:var(--mute)}
+.meta{display:flex;flex-wrap:wrap;gap:2px 16px;color:var(--mute);font-size:15px}.meta span{white-space:nowrap}
+.note{margin:8px 0;font-size:15px}.tour{margin:0 0 8px;font-size:14px;color:var(--mute)}
+.of{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.pay b{font:700 24px 'Barlow Condensed',sans-serif;white-space:nowrap}.pay small{color:var(--mute);font-size:14px}
+.lock{font-size:14px;color:var(--bad);font-weight:600}
+button{font:600 16px Barlow,sans-serif;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:#1d0b05}button.big{min-height:52px;font-size:18px}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,select,textarea{font:16px Barlow,sans-serif;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+textarea{min-height:90px;font-size:14px}
+label{display:grid;gap:6px;font-weight:600;font-size:15px;align-content:start}
+fieldset{border:1px solid var(--line);border-radius:12px;padding:8px 14px 10px;margin:0}legend{font-weight:600;padding:0 6px}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:500}.chk input{width:22px;height:22px;min-height:0;flex:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:14px}
+.fl{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:860px){.fl{grid-template-columns:minmax(0,1fr)}}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 18px;margin:0}.kv dt{color:var(--mute)}.kv dd{margin:0;font-weight:600}
+.big-rt{font:700 clamp(40px,7vw,64px)/1 'Barlow Condensed',sans-serif;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.score{font:700 clamp(64px,10vw,96px)/1 'Barlow Condensed',sans-serif}
+.pos{color:var(--ok)}.neg{color:var(--bad)}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:14px;color:var(--mute);font-weight:600}.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tot{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:20px}
+.tot div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px}
+.tot b{display:block;font:700 28px 'Barlow Condensed',sans-serif}.tot span{font-size:14px;color:var(--mute)}
+.qual{display:flex;flex-direction:column;gap:8px}.qual p{margin:0;color:var(--mute);flex:1}
+.own{color:var(--ok);font-weight:700}
+.empty{color:var(--mute);padding:24px;border:1px dashed var(--line);border-radius:14px;text-align:center}
+.small{font-size:14px;color:var(--mute)}
+.stars{color:var(--acc);letter-spacing:2px;white-space:nowrap}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:10px;max-width:min(92vw,520px);z-index:9;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+.msgs{margin:12px 0 0;padding-left:20px}.msgs li{margin-bottom:4px}
+a.btnl{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:10px;background:var(--pet);color:#fff;font-weight:600;text-decoration:none}
+.spec{font-size:15px;color:var(--mute)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div id="app"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+{
+const AP=[
+['EDDF','Frankfurt','Frankfurt',50.033,8.570,4000,'EU','hub city',''],['EDDM','München','München',48.354,11.786,4000,'EU','hub city',''],
+['EDDB','Berlin Brandenburg','Berlin',52.362,13.500,4000,'EU','hub city',''],['EDDH','Hamburg','Hamburg',53.630,9.988,3666,'EU','city',''],
+['EDDL','Düsseldorf','Düsseldorf',51.289,6.767,3000,'EU','city',''],['EDDK','Köln/Bonn','Köln',50.866,7.143,3815,'EU','city',''],
+['EDDS','Stuttgart','Stuttgart',48.690,9.222,3345,'EU','city',''],['EDDN','Nürnberg','Nürnberg',49.499,11.078,2700,'EU','city',''],
+['EDFE','Egelsbach','Frankfurt-Egelsbach',49.961,8.641,1400,'EU','city',''],['EDGS','Siegerland','Siegen',50.708,8.083,1620,'EU','city',''],
+['EDVK','Kassel-Calden','Kassel',51.408,9.378,2500,'EU','city',''],['EDXW','Sylt','Westerland',54.913,8.340,2120,'EU','resort island',''],
+['EGLF','Farnborough','London',51.276,-0.776,2440,'EU','hub city',''],['EGGW','Luton','London-Luton',51.875,-0.368,2160,'EU','city',''],
+['EGLC','London City','London City',51.505,0.055,1508,'EU','city','steep'],['EGPH','Edinburgh','Edinburgh',55.950,-3.373,2556,'EU','city',''],
+['EIDW','Dublin','Dublin',53.421,-6.270,2637,'EU','city',''],['LFPB','Le Bourget','Paris',48.969,2.441,3000,'EU','hub city',''],
+['LFMN','Côte d\'Azur','Nizza',43.658,7.216,2960,'EU','resort city',''],['LFMD','Mandelieu','Cannes',43.542,6.953,1600,'EU','resort',''],
+['LFLB','Chambéry','Chambéry (Ski)',45.638,5.880,2020,'EU','mountain','mtn'],['LSGG','Genf','Genf',46.238,6.109,3900,'EU','hub city',''],
+['LSZH','Zürich','Zürich',47.465,8.549,3700,'EU','hub city',''],['LSZS','Samedan','St. Moritz',46.534,9.884,1800,'EU','mountain resort','mtn'],
+['LSGS','Sion','Sion/Verbier',46.219,7.327,2000,'EU','mountain','mtn'],['LSZA','Lugano','Lugano',46.004,8.911,1350,'EU','city resort','mtn steep'],
+['LOWI','Innsbruck','Innsbruck',47.260,11.344,2000,'EU','mountain','mtn'],['LOWW','Schwechat','Wien',48.110,16.570,3500,'EU','hub city',''],
+['LOWS','Salzburg','Salzburg',47.793,13.004,2750,'EU','city mountain',''],['LKPR','Václav Havel','Prag',50.101,14.260,3715,'EU','city',''],
+['EPWA','Chopin','Warschau',52.166,20.967,3690,'EU','city',''],['LHBP','Liszt Ferenc','Budapest',47.437,19.262,3707,'EU','city',''],
+['EHAM','Schiphol','Amsterdam',52.309,4.764,3800,'EU','hub city',''],['EBBR','Zaventem','Brüssel',50.901,4.484,3600,'EU','city',''],
+['EKCH','Kastrup','Kopenhagen',55.618,12.656,3600,'EU','city',''],['ESSA','Arlanda','Stockholm',59.652,17.919,3300,'EU','city',''],
+['ENGM','Gardermoen','Oslo',60.194,11.100,3600,'EU','city',''],['EFHK','Vantaa','Helsinki',60.317,24.963,3500,'EU','city',''],
+['LIML','Linate','Mailand',45.445,9.277,2440,'EU','city',''],['LIRA','Ciampino','Rom',41.799,12.595,2200,'EU','city',''],
+['LIRQ','Peretola','Florenz',43.810,11.205,1750,'EU','city resort',''],['LIPZ','Tessera','Venedig',45.505,12.352,3300,'EU','city resort',''],
+['LIEO','Olbia','Costa Smeralda',40.899,9.518,2745,'EU','resort island',''],['LIRN','Capodichino','Neapel/Capri',40.886,14.291,2650,'EU','resort',''],
+['LEMD','Barajas','Madrid',40.472,-3.561,4100,'EU','hub city',''],['LEBL','El Prat','Barcelona',41.297,2.078,3350,'EU','city resort',''],
+['LEIB','Ibiza','Ibiza',38.873,1.373,2800,'EU','resort island',''],['LEPA','Son Sant Joan','Mallorca',39.552,2.739,3270,'EU','resort island',''],
+['LEMG','Málaga','Marbella',36.675,-4.499,3200,'EU','resort',''],['LPPT','Humberto Delgado','Lissabon',38.781,-9.136,3800,'EU','city',''],
+['LPFR','Faro','Algarve',37.014,-7.966,2490,'EU','resort',''],['LGAV','Eleftherios Venizelos','Athen',37.936,23.947,4000,'EU','city',''],
+['LGMK','Mykonos','Mykonos',37.435,25.348,1900,'EU','resort island',''],['LGSR','Santorini','Santorini',36.399,25.479,2120,'EU','resort island',''],
+['LDDU','Dubrovnik','Dubrovnik',42.561,18.268,3300,'EU','resort',''],['LMML','Luqa','Malta',35.857,14.477,3540,'EU','resort island',''],
+['LCLK','Larnaka','Zypern',34.875,33.625,2980,'EU','resort island',''],['LTFM','Istanbul','Istanbul',41.262,28.742,4100,'EU','hub city',''],
+['BIKF','Keflavík','Reykjavík',63.985,-22.605,3054,'AT','city',''],['GCTS','Teneriffa Süd','Teneriffa',28.044,-16.573,3200,'AT','resort island',''],
+['GVSV','Cesária Évora','São Vicente (Kapverden)',16.833,-25.055,2000,'AT','resort island',''],['GMMX','Menara','Marrakesch',31.607,-8.036,3100,'AF','resort city',''],
+['HECA','Kairo','Kairo',30.122,31.406,4000,'AF','city',''],['FACT','Kapstadt','Kapstadt',-33.965,18.602,3201,'AF','city resort',''],
+['FAOR','O. R. Tambo','Johannesburg',-26.139,28.246,4400,'AF','hub city',''],['OMDW','Al Maktoum','Dubai',24.896,55.161,4500,'ME','hub city',''],
+['OTHH','Hamad','Doha',25.273,51.608,4850,'ME','hub city',''],['OERK','King Khalid','Riad',24.958,46.699,4200,'ME','city',''],
+['VRMM','Velana','Malé (Malediven)',4.192,73.529,3400,'AS','resort island',''],['VTSP','Phuket','Phuket',8.113,98.317,3000,'AS','resort island',''],
+['WSSL','Seletar','Singapur',1.417,103.868,1836,'AS','city',''],['VHHH','Chek Lap Kok','Hongkong',22.309,113.915,3800,'AS','hub city',''],
+['RJTT','Haneda','Tokio',35.552,139.780,3000,'AS','hub city',''],['KTEB','Teterboro','New York',40.850,-74.061,2134,'NA','hub city',''],
+['KVNY','Van Nuys','Los Angeles',34.210,-118.490,2438,'NA','city',''],['KPBI','Palm Beach','Palm Beach',26.683,-80.096,3048,'NA','resort city',''],
+['KASE','Aspen','Aspen',39.223,-106.869,2440,'NA','mountain resort','mtn'],['CYUL','Trudeau','Montreal',45.471,-73.741,3353,'NA','city',''],
+['TNCM','Princess Juliana','St. Maarten',18.041,-63.109,2300,'CA','resort island',''],['MYNN','Lynden Pindling','Nassau (Bahamas)',25.039,-77.466,3358,'CA','resort island',''],
+['SBGR','Guarulhos','São Paulo',-23.435,-46.473,3700,'SA','hub city','']];
+const A={},APL=[];AP.forEach(r=>{const a={i:r[0],n:r[1],c:r[2],lat:r[3],lon:r[4],rwy:r[5],reg:r[6],tags:r[7].split(' '),q:r[8]?r[8].split(' '):[]};A[a.i]=a;APL.push(a)});
+const CL={L:{n:'Light Jet',h:95,rate:3200},M:{n:'Midsize',h:115,rate:4500},S:{n:'Super-Midsize',h:135,rate:6000},G:{n:'Large',h:155,rate:7800},X:{n:'Long Range',h:180,rate:9800},U:{n:'Ultra Long Range',h:210,rate:12500},B:{n:'Bizliner',h:235,rate:16000}};
+function P(n,mfr,cls,range,kt,pax,rwy,burn,icao,oew,mzfw,mtow,mlw,fuel,ceil,note,sb){return{n,mfr,cls,range,kt,mach:+(kt/573).toFixed(2),pax,rwy,burn,icao,sb:sb||icao,oew,mzfw,mtow,mlw,fuel,ceil,note:note||''}}
+const ACS=[P('HondaJet Elite II','Honda','L',1547,422,6,1200,450,'HDJT',3600,4080,5035,4740,1310,430),P('Phenom 100EV','Embraer','L',1178,406,5,1100,400,'E50P',3275,3880,4800,4470,1270,410),
+P('Phenom 300E','Embraer','L',2010,464,9,1100,600,'E55P',5360,6250,8415,7650,2430,450),P('Citation CJ4 Gen2','Cessna','L',2165,451,9,1100,650,'C25C',4880,5900,7761,7103,2640,450),
+P('PC-24','Pilatus','L',2000,440,8,900,600,'PC24',5160,6260,8300,7665,2720,450),P('Learjet 75 Liberty','Bombardier','M',2080,465,8,1400,750,'LJ75',6100,7258,9752,8709,2740,510),
+P('Citation Latitude','Cessna','M',2700,446,9,1200,850,'C68A',9100,10660,13970,12610,5200,450),P('Praetor 500','Embraer','M',3340,466,9,1300,900,'E545',10800,12610,17040,15050,5900,450),
+P('Praetor 600','Embraer','S',4018,466,12,1400,1000,'E550',11500,13350,19440,16800,7600,450),P('Citation Longitude','Cessna','S',3500,483,12,1500,1050,'C700',11000,13100,17985,15900,6600,450),
+P('Challenger 350','Bombardier','S',3200,470,10,1500,1000,'CL35',11100,12020,18416,15343,6300,450),P('G280','Gulfstream','S',3600,482,10,1500,1050,'G280',10800,12000,17962,14900,6600,450),
+P('Legacy 650E','Embraer','G',3900,459,13,1800,1400,'E35L',14000,17100,24300,20000,9600,410,'ERJ-Familie'),P('Challenger 650','Bombardier','G',4000,470,12,1750,1300,'CL60',12300,14515,21863,17237,9072,410),
+P('Falcon 2000LXS','Dassault','G',4000,470,10,1500,1200,'F2TH',11400,13200,19414,18300,8400,470),P('Falcon 8X','Dassault','X',6450,488,14,1800,1500,'FA8X',16300,19300,33113,28000,16200,510),
+P('G650ER','Gulfstream','U',7500,516,16,1900,1700,'GLF6',24500,26500,47900,37700,22200,510),P('Global 7500','Bombardier','U',7700,516,17,1900,1800,'GL7T',25400,28500,52200,39000,25800,510),
+P('Lineage 1000E','Embraer','B',4600,470,19,2000,2300,'E190',33000,38500,54500,45000,20000,410,'E190-Basis'),P('ACJ319neo','Airbus','B',6750,450,25,2300,2500,'A19N',44000,60300,75500,63900,32000,410),
+P('BBJ (737-700)','Boeing','B',6000,450,25,2400,2600,'B737',43000,62700,77600,66360,31000,410)];
+const SBT=[...new Set([...ACS.map(a=>a.sb),'A306','A319','A320','A20N','A321','A21N','A339','A359','B38M','B738','B739','B77W','B789','E170','E175','E190','E195','E290','E295','CRJ9','AT76','DH8D'])];
+const RK=[['Junior-Kapitän',0,1],['Kapitän',500,1.15],['Senior-Kapitän',1600,1.3],['Training Captain',3500,1.45],['Chefpilot',6500,1.6],['Head of Flight Operations',11000,1.8]];
+const QL=[{id:'steep',n:'Steilanflug-Zulassung',d:'5,5°-Anflüge für London City und Lugano.',p:3500,r:0},
+{id:'crm',n:'Kundenbetreuung & CRM',d:'+25 % Rufgewinn nach guten Flügen.',p:2500,r:0},
+{id:'mtn',n:'Gebirgsflugplätze',d:'Einweisung für Samedan, Sion, Innsbruck, Chambéry, Lugano und Aspen.',p:4500,r:1},
+{id:'ocean',n:'NAT/Ozean-Verfahren',d:'Oceanic Clearance, HF/CPDLC, ETOPS-Planung: Flüge zwischen Amerika und dem Rest der Welt.',p:6000,r:2},
+{id:'vvip',n:'VVIP-Protokoll',d:'Zugang zu Staatsgästen und Königshäusern, +20 % Trinkgeld.',p:9000,r:3}];
+const QN={};QL.forEach(q=>QN[q.id]=q.n);
+const N={biz:['Telefonkonferenz im Reiseflug: ruhige Kabine, Ansagen kurz halten.','Catering: leichtes Frühstück und Espresso.','Wagen wartet am FBO, Ankunftszeit vorab melden.','Vertrauliche Unterlagen an Bord.'],
+fam:['Ein Hund reist in der Kabine mit.','Kindersitz wird benötigt.','Kinder an Bord: bitte möglichst sanfte Landung.','Viel Urlaubsgepäck inkl. Golfbags, Masse prüfen.'],
+art:['Instrumente im Frachtraum: Masse und Schwerpunkt sorgfältig rechnen.','Diskretion: Ankunft am FBO-Hinterausgang, keine Fotos.','Crew-Catering für das Team nachbestellt.'],
+med:['Organtransport: Zeitfenster kritisch, Priorität bei ATC angemeldet.','Medizinisches Team mit Kühlbox, Krankenwagen wartet am Vorfeld.'],
+vip:['Sicherheitspersonal an Bord, Parkposition mit Fahrzeugeskorte.','Protokoll: Begrüßung durch den Kapitän an der Treppe.','Halal-Catering, kein Alkohol an Bord.'],
+spt:['Teamcharter: volles Gepäck, Masse und Schwerpunkt prüfen.','Rückkehr vom Auswärtsspiel: Mannschaft will schlafen, Kabine dunkel.']};
+const CU=[{id:'brenner',n:'Brenner Logistik AG',k:'biz',t:1,p:[2,5],pref:['city','hub'],s:1.2},
+{id:'kaiser',n:'Kaiser & Partner Rechtsanwälte',k:'biz',t:1,p:[1,4],pref:['city'],s:1.5},
+{id:'weidinger',n:'Familie Weidinger',k:'fam',t:1,p:[3,6],pref:['resort','island'],s:.8},
+{id:'nordlicht',n:'Nordlicht Energy SE',k:'biz',t:1,p:[3,8],pref:['hub','city'],s:1.1},
+{id:'medair',n:'MedAir Transplant-Logistik',k:'med',t:1,p:[1,3],pref:[],s:2},
+{id:'valon',n:'Valon Records',k:'art',t:2,p:[4,9],pref:['city'],s:1.1,tour:1},
+{id:'rheinstadt',n:'FC Rheinstadt',k:'spt',t:2,p:[9,25],pref:['city','hub'],s:1},
+{id:'lumen',n:'Lumen Film Studios',k:'art',t:2,p:[3,8],pref:['resort','city'],s:1},
+{id:'moretti',n:'Familie Moretti',k:'fam',t:2,p:[4,8],pref:['resort','island','mountain'],s:.9},
+{id:'ostwind',n:'Ostwind Ventures',k:'biz',t:2,p:[2,6],pref:['hub','city'],s:1.3,far:1},
+{id:'qasimi',n:'Al-Qasimi Holding',k:'vip',t:3,p:[6,16],pref:['hub','resort'],s:1.4,far:1},
+{id:'valdemar',n:'Haus Valdemar (Königshaus)',k:'vip',t:3,p:[4,12],pref:['city','mountain'],s:1.8},
+{id:'novalux',n:'Nova Lux World Tour',k:'art',t:3,p:[4,12],pref:['city','hub'],s:1.2,tour:1}];
+const CX={};CU.forEach(c=>CX[c.id]=c);
+const START=Date.UTC(2026,11,1,6,0),WD=['So','Mo','Di','Mi','Do','Fr','Sa'],KEY='captains-career-v1';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rad=d=>d*Math.PI/180,ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),pick=a=>a[Math.floor(Math.random()*a.length)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),pad=n=>String(n).padStart(2,'0');
+const eur=n=>Math.round(n).toLocaleString('de-DE')+' €';
+const hm=m=>Math.floor(m/60)+':'+pad(Math.round(m%60)),dur=m=>hm(m)+' h';
+const fmtT=m=>{const d=new Date(START+m*60000);return `${WD[d.getUTCDay()]} ${pad(d.getUTCDate())}.${pad(d.getUTCMonth()+1)}. ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`};
+function dist(a,b){const p1=rad(a.lat),p2=rad(b.lat),h=Math.sin((p2-p1)/2)**2+Math.cos(p1)*Math.cos(p2)*Math.sin(rad(b.lon-a.lon)/2)**2;return 2*3440.065*Math.asin(Math.sqrt(h))}
+function wpick(arr,w){if(!arr.length)return null;const ws=arr.map(w),t=ws.reduce((x,y)=>x+y,0);let r=Math.random()*t;for(let i=0;i<arr.length;i++){r-=ws[i];if(r<=0)return arr[i]}return arr[arr.length-1]}
+const amer=a=>['NA','CA','SA'].includes(a.reg);
+function fresh(){return{v:1,pilot:'',op:'Hanisch Airways',ac:null,base:'EDDF',loc:'EDDF',clock:0,duty:0,money:0,rep:50,xp:0,quals:[],cl:{},offers:[],active:null,log:[],last:null,seq:1,sel:null,tab:'board',icao:'HAN',my:[],regs:{},mode:'bizjet',wsEdit:null}}
+function load(){try{const j=localStorage.getItem(KEY);if(j)return Object.assign(fresh(),JSON.parse(j))}catch(e){}return fresh()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+let S=load();
+function genReg(m){const L='ABCDEFGHIJKLMNOPQRSTUVWXYZ';return(m<=5700?'D-I':m<=20000?'D-C':'D-A')+[0,0,0].map(()=>L[ri(0,25)]).join('')}
+function normAc(ac){if(!ac)return ac;if(!ac.oew){const p=ACS.find(a=>ac.n.endsWith(a.n))||{};const mt={L:6000,M:12000,S:18000,G:22000,X:33000,U:48000,B:60000}[ac.cls]||15000;ac=Object.assign({mfr:'',icao:'ZZZZ',sb:'ZZZZ',mach:+(ac.kt/573).toFixed(2),oew:Math.round(mt*.55),mzfw:Math.round(mt*.68),mtow:mt,mlw:Math.round(mt*.88),fuel:Math.round(mt*.3),ceil:450},p,ac)}if(!ac.reg)ac.reg=genReg(ac.mtow);return ac}
+S.my=S.my||[];S.regs=S.regs||{};if(S.ac){S.ac=normAc(S.ac);if(!S.ac.key){const i=ACS.findIndex(a=>S.ac.n.endsWith(a.n));if(i>=0){S.ac.key='p'+i;S.ac.n=ACS[i].n;S.ac.mfr=ACS[i].mfr}else{const id=S.seq++;S.my.push(Object.assign({},S.ac,{id}));S.ac.key='m'+id}}}
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),3600)}
+const rankI=()=>{let r=0;RK.forEach((k,i)=>{if(S.xp>=k[1])r=i});return r};
+const tierOk=t=>t===1||(t===2&&rankI()>=1)||(t===3&&rankI()>=3&&S.quals.includes('vvip'));
+function missing(f,t){const m=new Set([...f.q,...t.q]);if(amer(f)!==amer(t))m.add('ocean');return[...m].filter(q=>!S.quals.includes(q))}
+const blockMin=d=>Math.round(d/(S.ac.kt*.87)*60+18);
+const okDest=(f,a)=>{const d=dist(f,a);return a.i!==f.i&&d>=60&&d<=S.ac.range*.9&&a.rwy>=S.ac.rwy};
+const bsize=()=>S.rep<20?3:S.rep<40?4:S.rep>=80?7:6;
+function mkOffer(c,f,t,type,tour,dep){const pax=ri(c.p[0],Math.min(c.p[1],S.ac.pax));
+ return{id:S.seq++,fn:String(ri(100,989)),c:c.id,f,t,d:Math.round(dist(A[f],A[t])),pax,dep:dep??(type==='med'?S.clock+ri(3,6)*15:S.clock+ri(3,40)*15),type,tour,note:pick(N[c.k])}}
+function genTour(c){const n=ri(3,5),legs=[S.loc];let cur=A[S.loc];
+ for(let k=0;k<n;k++){const cand=APL.filter(a=>!legs.includes(a.i)&&(a.tags.includes('city')||a.tags.includes('hub'))&&okDest(cur,a)&&!missing(cur,a).length).map(a=>({a,d:dist(cur,a)})).filter(x=>x.d>=120&&x.d<=1400);
+  if(!cand.length)break;cand.sort((p,q)=>p.d-q.d);const x=pick(cand.slice(0,8));legs.push(x.a.i);cur=x.a}
+ if(legs.length<3)return null;return mkOffer(c,legs[0],legs[1],'tour',{legs,i:0,sum:0})}
+function genOffer(){const from=A[S.loc];const c=wpick(CU.filter(c=>tierOk(c.t)&&c.p[0]<=S.ac.pax),c=>c.k==='med'?.35:1);if(!c)return null;
+ if(c.tour&&Math.random()<.45){const o=genTour(c);if(o)return o}
+ const cand=APL.filter(a=>okDest(from,a));if(!cand.length)return null;
+ const a=wpick(cand,a=>(c.pref.some(t=>a.tags.includes(t))?3:1)*(missing(from,a).length?.3:1)*(c.far?Math.min(3,dist(from,a)/800):1));
+ return mkOffer(c,from.i,a.i,c.k==='med'?'med':'charter',null)}
+function fill(){S.offers=S.offers.filter(o=>o.f===S.loc&&o.dep+60>=S.clock);let reg=S.offers.filter(o=>!o.ex).length,n=0;
+ while(reg<bsize()&&n++<40){const o=genOffer();if(o){S.offers.push(o);reg++}}}
+function econ(o){const bm=blockMin(o.d),bh=bm/60,cl=CL[S.ac.cls],m=RK[rankI()][2];
+ if(o.type==='ferry')return{bm,value:0,base:Math.round(cl.h*bh*m*.6),bonus:0,tip:0};
+ const c=CX[o.c],value=Math.round(cl.rate*bh/10)*10,tf=[0,1,1.3,1.7][c.t];
+ return{bm,value,base:Math.round(cl.h*bh*m+75),bonus:Math.round(value*.015*tf*(o.type==='follow'?1.15:1)*(o.type==='med'?1.4:1)),tip:Math.round([0,0,500,2000][c.t]*(S.quals.includes('vvip')?1.2:1))}}
+function lockOf(o){const f=A[o.f],t=A[o.t];return[...missing(f,t).map(q=>QN[q]),...(o.d>S.ac.range*.9?['Reichweite']:[]),...(t.rwy<S.ac.rwy?['Piste zu kurz']:[]),...(o.pax>S.ac.pax?['Zu viele Passagiere']:[])]}
+function grade(o,inp,plan){const c=CX[o.c],st=c?c.s:1,items=[];let s=100;const add=(t,v)=>{items.push([t,v]);s+=v};const f=Math.abs(inp.fpm);
+ if(f<=60)add('Butterweiche Landung',3);else if(f<=180)add('Saubere Landung',0);else if(f<=300)add('Landung etwas fest',-6);
+ else if(f<=450)add('Harte Landung',-18);else if(f<=600)add('Sehr harte Landung, Inspektion fällig',-35);else add('Grenzlast überschritten',-55);
+ if(inp.punct===1)add('Leichte Verspätung',-Math.round(8*st));if(inp.punct===2)add('Mehr als 30 Minuten Verspätung',-Math.round(22*st));
+ if((inp.block-plan)/plan>.2)add('Blockzeit deutlich über Planung',-8);
+ if(inp.ga)add('Durchgestartet (Sicherheit geht vor)',-3);if(inp.div)add('Ausweichlandung',-30);if(inp.lim)add('Betriebsgrenzen überschritten',-20);
+ if(inp.turb)add('Unruhiger Flug, Passagiere gestört',-Math.round(10*(c&&c.k==='fam'?1.3:1)));if(inp.pa)add('Begrüßung und Kabinenansagen',4);
+ return{score:clamp(Math.round(s),0,100),items}}
+function accept(id){const o=S.offers.find(x=>x.id===id);if(!o||S.active)return;const l=lockOf(o);if(l.length)return toast('Gesperrt: '+l.join(', '));
+ const bm=blockMin(o.d),wait=Math.max(0,o.dep-45-S.clock),duty=wait>=600?0:S.duty+wait;
+ if(duty+bm+90>840)return toast('Das würde deine maximale Dienstzeit von 14 h überschreiten. Nimm zuerst eine Ruhezeit.');
+ S.duty=duty;S.clock=Math.max(S.clock,o.dep-45);S.active=o;S.offers=S.offers.filter(x=>x!==o);S.last=null;S.tab='flight';save();render();scrollTo(0,0)}
+function ferry(to){if(S.active)return;const d=Math.round(dist(A[S.loc],A[to])),bm=blockMin(d);if(S.duty+bm+90>840)return toast('Dienstzeit reicht nicht für den Leerflug. Erst Ruhezeit nehmen.');
+ S.active={id:S.seq++,fn:String(ri(990,999)),c:null,f:S.loc,t:to,d,pax:0,dep:S.clock,type:'ferry',note:'Positionierungsflug ohne Passagiere.'};S.last=null;S.tab='flight';save();render();scrollTo(0,0)}
+function complete(inp){const o=S.active,e=econ(o),g=grade(o,inp,e.bm),sc=g.score,c=CX[o.c],r0=rankI(),msgs=[];
+ let bonus=Math.round(e.bonus*sc/100);if(inp.div)bonus=Math.round(bonus*.5);const tip=sc>=85?Math.round(e.tip*(sc-80)/20):0;
+ let rep=o.type==='ferry'?(sc<40?-3:0):Math.round((sc-62)/9);if(rep>0&&S.quals.includes('crm'))rep=Math.round(rep*1.25);
+ const xp=Math.round(inp.block/60*25+sc*.6),total=e.base+bonus+tip;let tb=0;
+ S.money+=total;S.rep=clamp(S.rep+rep,0,100);S.xp+=xp;
+ if(c){const k=S.cl[c.id]||(S.cl[c.id]={rel:0,fl:0,sum:0});k.fl++;k.sum+=total;if(sc>=75)k.rel=Math.min(5,k.rel+1);else if(sc<50)k.rel=Math.max(0,k.rel-1)}
+ S.log.unshift({at:S.clock,f:o.f,t:o.t,ac:S.ac.n,bm:inp.block,fpm:inp.fpm,sc,pay:total,c:c?c.n:'Leerflug'});
+ S.clock+=inp.block+30;S.duty+=inp.block+60;S.loc=o.t;S.offers=S.offers.filter(x=>x.f===S.loc);
+ if(o.type==='tour'){const T=o.tour;T.sum+=e.value;
+  if(sc<50){msgs.push(`${c.n} hat die restliche Tour storniert.`);S.rep=clamp(S.rep-5,0,100)}
+  else if(T.i+2<T.legs.length){const n=mkOffer(c,T.legs[T.i+1],T.legs[T.i+2],'tour',{legs:T.legs,i:T.i+1,sum:T.sum},S.clock+ri(56,88)*15);n.ex=1;n.pax=o.pax;S.offers.unshift(n);
+   msgs.push(`Die Tour geht weiter: Leg ${T.i+2}/${T.legs.length-1} nach ${A[n.t].c} ist für dich reserviert.`)}
+  else{tb=Math.round(T.sum*.04);S.money+=tb;msgs.push(`Tour komplett geflogen. Tourbonus: ${eur(tb)}.`)}}
+ else if(c&&c.k!=='med'){const k=S.cl[c.id];if(Math.random()<.25+.08*k.rel+(sc-70)/200){let to=Math.random()<.6?o.f:null;
+  if(!to){const cand=APL.filter(a=>okDest(A[S.loc],a)&&!missing(A[S.loc],a).length&&a.i!==o.f);const a=wpick(cand,a=>c.pref.some(t=>a.tags.includes(t))?3:1);to=a?a.i:o.f}
+  const n=mkOffer(c,S.loc,to,'follow',null,S.clock+ri(16,104)*15);n.ex=1;n.ret=to===o.f;if(n.ret)n.pax=o.pax;S.offers.unshift(n);
+  msgs.push(`${c.n} bucht dich direkt wieder: ${n.ret?'Rückflug':'Weiterflug'} nach ${A[to].c}.`)}}
+ const r1=rankI();if(r1>r0){msgs.push(`Beförderung! Du bist jetzt ${RK[r1][0]}.`);if(r1===1)msgs.push('Neue Kunden: Plattenlabels, Filmstudios, Sportteams und Touren.');if(r1===3)msgs.push('Mit der VVIP-Protokoll-Qualifikation fliegst du jetzt auch Staatsgäste.')}
+ if(c&&S.cl[c.id].rel===3&&sc>=75)msgs.push(`${c.n} ist jetzt Stammkunde.`);
+ S.last={o,sc,items:g.items,base:e.base,bonus,tip,tb,rep,xp,msgs};S.active=null;fill();save();render();scrollTo(0,0)}
+function abort(){const o=S.active;if(!o)return;if(o.type!=='ferry'){S.rep=clamp(S.rep-8,0,100);const k=S.cl[o.c];if(k)k.rel=Math.max(0,k.rel-1)}
+ S.active=null;fill();S.tab='board';save();render();toast(o.type==='ferry'?'Leerflug abgesagt.':'Auftrag abgebrochen: −8 Ruf.')}
+/* ---------- Views ---------- */
+function top(){const r=rankI(),rk=RK[r],nx=RK[r+1],pr=nx?(S.xp-rk[1])/(nx[1]-rk[1])*100:100,h=A[S.loc];
+ return `<header class="top"><div class="tin"><div class="who"><div class="op">${esc(S.op)} · ${esc((S.ac.mfr?S.ac.mfr+' ':'')+S.ac.n)} · ${esc(S.ac.reg)}</div><h1>Kpt. ${esc(S.pilot)}</h1>
+ <div class="rk"><span>${rk[0]}</span><div class="bar"><i style="width:${pr}%"></i></div><small>${nx?`${S.xp} / ${nx[1]} XP`:`${S.xp} XP · höchster Rang`}</small></div></div>
+ <dl class="stats"><div><dt>Konto</dt><dd>${eur(S.money)}</dd></div><div><dt>Ruf</dt><dd>${S.rep}<small> / 100</small></dd></div>
+ <div><dt>Standort</dt><dd>${h.i} <small>${esc(h.c)}</small></dd></div><div><dt>Zeit (UTC)</dt><dd>${fmtT(S.clock)}</dd></div>
+ <div><dt>Dienstzeit</dt><dd class="${S.duty>720?'warn':''}">${hm(S.duty)}<small> / 14:00</small></dd></div></dl></div></header>
+ <nav class="tabs"><div class="scroll">${[['board','Auftragsbörse'],['flight',S.active?'Aktiver Flug ●':'Flug'],['clients','Kunden'],['log','Logbuch'],['quals','Karriere'],['hangar','Hangar']].map(t=>`<button data-a="tab" data-id="${t[0]}" class="${S.tab===t[0]?'on':''}">${t[1]}</button>`).join('')}</div></nav>`}
+function badge(o){return o.type==='tour'?`Tour · Leg ${o.tour.i+1}/${o.tour.legs.length-1}`:o.type==='follow'?(o.ret?'Folgeauftrag · Rückflug':'Folgeauftrag'):o.type==='med'?'Medevac · eilig':o.type==='ferry'?'Leerflug':'Charter'}
+function card(o){const c=CX[o.c],e=econ(o),f=A[o.f],t=A[o.t],l=lockOf(o);
+ return `<article class="offer${o.id===S.sel?' on':''}${o.ex?' ex':''}" data-a="sel" data-id="${o.id}">
+ <div class="oh"><span class="bd b-${o.type}">${badge(o)}</span><span class="cl">${esc(c.n)}</span></div>
+ <div class="rt"><b>${f.i}</b><span class="ar"></span><b>${t.i}</b><span class="city">${esc(t.c)}</span></div>
+ <div class="meta"><span>${o.d} nm</span><span>Block ${dur(e.bm)}</span><span>${o.pax} Pax</span><span>Abflug ${fmtT(o.dep)}</span></div>
+ <p class="note">${esc(o.note)}</p>${o.type==='tour'?`<p class="tour">Tourroute: ${o.tour.legs.slice(o.tour.i).join(' → ')}</p>`:''}
+ <div class="of"><div class="pay"><b>${eur(e.base)}</b><small> Gage + bis ${eur(e.bonus+e.tip)} Bonus</small></div>
+ ${l.length?`<span class="lock">Gesperrt: ${esc(l.join(', '))}</span>`:`<button class="pri" data-a="accept" data-id="${o.id}"${S.active?' disabled':''}>Annehmen</button>`}</div></article>`}
+function vBoard(){const os=S.offers.slice().sort((a,b)=>(b.ex||0)-(a.ex||0)||a.dep-b.dep);if(!os.find(o=>o.id===S.sel))S.sel=os[0]?os[0].id:null;
+ const so=os.find(o=>o.id===S.sel),here=A[S.loc];
+ const fl=APL.filter(a=>okDest(here,a)&&!missing(here,a).length).map(a=>({a,d:Math.round(dist(here,a))})).sort((p,q)=>p.d-q.d);
+ return `<div class="boardg"><section class="mapc"><div class="mapbox"><div class="fig"><svg id="mapsvg" role="img" aria-label="Streckenkarte ab ${here.i}"></svg></div>
+ ${so?`<div class="sel"><b>${so.f} → ${so.t}</b><span>${esc(A[so.t].n)}, ${esc(A[so.t].c)}</span><span>Piste ${A[so.t].rwy} m</span>${so.type!=='ferry'?`<span>Auftragswert ${eur(econ(so).value)}</span>`:''}</div>`:''}</div>
+ <div class="acts">${S.active?'<p class="small">Du hast gerade einen aktiven Flug. Schließ ihn im Tab „Aktiver Flug“ ab.</p>':''}
+ <button data-a="wait">2 h warten</button><button data-a="rest">Ruhezeit 12 h</button>
+ <details><summary>Leerflug zur Positionierung</summary><form data-f="ferry" class="g2"><label>Ziel<select name="to">${fl.map(x=>`<option value="${x.a.i}">${x.a.i} · ${esc(x.a.c)} · ${x.d} nm</option>`).join('')}</select></label>
+ <div style="align-self:end"><button class="pri"${S.active||!fl.length?' disabled':''}>Leerflug starten</button></div></form><p class="small">60 % der Gage, kein Kundenbonus. Nützlich, wenn die Börse hier mager ist.</p></details></div></section>
+ <section><h2>Aufträge ab ${here.i}</h2>${os.length?os.map(card).join(''):'<p class="empty">Gerade keine Aufträge. Warte etwas oder positioniere dich per Leerflug.</p>'}</section></div>`}
+function vFlight(){if(!S.active)return S.last?vResult():'<p class="empty">Kein aktiver Flug. Nimm in der Auftragsbörse einen Auftrag an.</p>';
+ const o=S.active,f=A[o.f],t=A[o.t],e=econ(o),c=CX[o.c],ac=S.ac;
+ const fl=o.d<250?250:o.d<600?(ac.cls==='B'?350:370):o.d<1500?(ac.cls==='B'?390:410):(ac.cls==='B'?410:450);
+ const fuel=Math.round((ac.burn*e.bm/60+ac.burn*.75+100)/50)*50;
+ const alt=APL.filter(a=>a.i!==t.i&&a.rwy>=ac.rwy&&!a.q.length).map(a=>({a,d:dist(t,a)})).sort((p,q)=>p.d-q.d)[0];
+ const plan=`Flug ${S.icao}${o.fn||'1'} · ${S.ac.reg} (${S.ac.icao})\n${f.i} → ${t.i}  (${f.c} → ${t.c})\nKunde: ${c?c.n:'Leerflug'}\nDistanz: ${o.d} nm · Blockzeit geplant: ${hm(e.bm)} h\nReiseflughöhe: FL${fl}\nKraftstoff: ca. ${fuel} kg inkl. 45 min Reserve\nAusweichflughafen: ${alt?alt.a.i+' ('+alt.a.c+')':'–'}\nPax: ${o.pax} · Zuladung ca. ${o.pax*95} kg\nHinweis: ${o.note}`;
+ return `<div class="fl"><section class="card"><span class="bd b-${o.type}">${badge(o)}</span>
+ <div class="big-rt" style="margin:12px 0 4px">${f.i}<span class="ar"></span>${t.i}</div><p class="city" style="margin:0 0 16px">${esc(f.c)} → ${esc(t.c)}</p>
+ <dl class="kv"><dt>Flug</dt><dd>${esc(S.icao)}${esc(o.fn||'1')} · ${esc(S.ac.reg)} · ${esc(S.ac.icao)}</dd><dt>Kunde</dt><dd>${c?esc(c.n):'Keiner (Positionierung)'}</dd><dt>Abflug geplant</dt><dd>${fmtT(o.dep)} UTC</dd>
+ <dt>Distanz</dt><dd>${o.d} nm</dd><dt>Blockzeit</dt><dd>${dur(e.bm)}</dd><dt>Reiseflughöhe</dt><dd>FL${fl}</dd>
+ <dt>Kraftstoff</dt><dd>ca. ${fuel.toLocaleString('de-DE')} kg</dd><dt>Ausweich</dt><dd>${alt?`${alt.a.i} · ${esc(alt.a.c)} (${Math.round(alt.d)} nm)`:'–'}</dd>
+ <dt>Passagiere</dt><dd>${o.pax}${o.pax?` · ca. ${o.pax*95} kg`:''}</dd><dt>Piste Ziel</dt><dd>${t.rwy} m</dd><dt>Hinweis</dt><dd>${esc(o.note)}</dd></dl>
+ <div class="btns"><button data-a="copy">Flugplan kopieren</button><a class="btnl" href="${esc(sbLink(o,e,fl,alt?alt.a.i:''))}" target="_blank" rel="noopener">Flugplan in SimBrief erstellen</a></div>
+ <textarea id="plan" readonly hidden>${esc(plan)}</textarea>
+ <p class="small">SimBrief bekommt Flugnummer, Muster, Registrierung, Pax, Abflugzeit, Ausweich und FL vorausgefüllt. Kennt SimBrief dein Muster nicht, leg im Hangar ein Airframe an und trag dessen ID ein.</p></section>
+ <section class="card"><h3>Debriefing</h3><p class="small" style="margin-top:0">Flieg die Strecke in deinem Simulator und trag danach ehrlich ein, wie es lief.</p>
+ <form data-f="deb" style="display:grid;gap:14px"><div class="g2"><label>Blockzeit (h:mm)<input name="block" value="${hm(e.bm)}" required inputmode="numeric"></label>
+ <label>Landerate (fpm)<input name="fpm" type="number" min="0" max="2000" placeholder="z. B. 140" required></label></div>
+ <label>Pünktlichkeit<select name="punct"><option value="0">Pünktlich</option><option value="1">Bis 30 min verspätet</option><option value="2">Mehr als 30 min verspätet</option></select></label>
+ <fieldset><legend>Besonderheiten</legend>${[['pa','Begrüßung und Kabinenansagen gemacht'],['ga','Durchgestartet'],['turb','Unruhiger Flug / Turbulenzen'],['lim','Limits überschritten (Overspeed, Stall-Warnung, Querlage)'],['div','Ausweichflughafen angeflogen']].map(x=>`<label class="chk"><input type="checkbox" name="${x[0]}">${x[1]}</label>`).join('')}</fieldset>
+ <div class="btns" style="margin:0"><button class="pri big">Flug abschließen</button><button type="button" data-a="abort">${o.type==='ferry'?'Leerflug absagen':'Auftrag abbrechen'}</button></div></form></section></div>`}
+function vResult(){const L=S.last,o=L.o,tot=L.base+L.bonus+L.tip+L.tb;
+ return `<div class="fl"><section class="card"><p class="small" style="margin:0">Gelandet in ${esc(A[o.t].c)} · ${o.f} → ${o.t}</p>
+ <div class="score ${L.sc>=75?'pos':L.sc<50?'neg':''}">${L.sc}<small style="font-size:28px"> / 100</small></div>
+ <table><tbody>${L.items.map(i=>`<tr><td>${esc(i[0])}</td><td class="num ${i[1]>0?'pos':i[1]<0?'neg':''}">${i[1]>0?'+':''}${i[1]}</td></tr>`).join('')}</tbody></table>
+ ${L.msgs.length?`<ul class="msgs">${L.msgs.map(m=>`<li>${esc(m)}</li>`).join('')}</ul>`:''}</section>
+ <section class="card"><h3>Abrechnung</h3><table><tbody><tr><td>Gage</td><td class="num">${eur(L.base)}</td></tr><tr><td>Kundenbonus</td><td class="num">${eur(L.bonus)}</td></tr>
+ <tr><td>Trinkgeld</td><td class="num">${eur(L.tip)}</td></tr>${L.tb?`<tr><td>Tourbonus</td><td class="num">${eur(L.tb)}</td></tr>`:''}<tr><th>Gesamt</th><th class="num">${eur(tot)}</th></tr>
+ <tr><td>Ruf</td><td class="num ${L.rep>0?'pos':L.rep<0?'neg':''}">${L.rep>0?'+':''}${L.rep}</td></tr><tr><td>Erfahrung</td><td class="num">+${L.xp} XP</td></tr></tbody></table>
+ <div class="btns"><button class="pri" data-a="tab" data-id="board">Zur Auftragsbörse</button></div></section></div>`}
+function vClients(){const r=rankI();return `<h2>Kunden</h2><p class="small" style="margin-top:-6px">Ab drei Sternen ist ein Kunde Stammkunde und bucht dich deutlich öfter direkt wieder.</p>
+ <table class="stack"><thead><tr><th>Kunde</th><th>Segment</th><th>Beziehung</th><th class="num">Flüge</th><th class="num">Verdient</th><th>Status</th></tr></thead><tbody>
+ ${CU.map(c=>{const k=S.cl[c.id]||{rel:0,fl:0,sum:0},ok=tierOk(c.t);return `<tr><td><b>${esc(c.n)}</b></td><td>${{biz:'Geschäftskunde',fam:'Privat',art:'Kultur & Medien',med:'Medizin',vip:'VVIP',spt:'Sport'}[c.k]}${c.tour?' · Touren':''}</td>
+ <td><span class="stars" aria-label="${k.rel} von 5">${'★'.repeat(k.rel)}${'☆'.repeat(5-k.rel)}</span></td><td class="num">${k.fl}</td><td class="num">${eur(k.sum)}</td>
+ <td>${ok?(k.rel>=3?'<b class="own">Stammkunde</b>':'Verfügbar'):c.t===2?'Ab Rang Kapitän':'Ab Training Captain + VVIP-Protokoll'}</td></tr>`}).join('')}</tbody></table>`}
+function vLog(){const L=S.log,n=L.length,bh=L.reduce((a,x)=>a+x.bm,0)/60,pay=L.reduce((a,x)=>a+x.pay,0),sc=n?L.reduce((a,x)=>a+x.sc,0)/n:0,fp=n?L.reduce((a,x)=>a+Math.abs(x.fpm),0)/n:0;
+ return `<h2>Logbuch</h2><div class="tot"><div><b>${n}</b><span>Flüge</span></div><div><b>${bh.toLocaleString('de-DE',{maximumFractionDigits:1})} h</b><span>Blockzeit</span></div>
+ <div><b>${eur(pay)}</b><span>Verdienst</span></div><div><b>${n?Math.round(sc):'–'}</b><span>Ø Bewertung</span></div><div><b>${n?Math.round(fp)+' fpm':'–'}</b><span>Ø Landerate</span></div></div>
+ ${n?`<div class="scroll"><table class="stack"><thead><tr><th>Datum</th><th>Strecke</th><th>Kunde</th><th>Flugzeug</th><th class="num">Block</th><th class="num">Landung</th><th class="num">Score</th><th class="num">Verdienst</th></tr></thead><tbody>
+ ${L.slice(0,250).map(x=>`<tr><td>${fmtT(x.at)}</td><td><b>${x.f} → ${x.t}</b></td><td>${esc(x.c)}</td><td>${esc(x.ac)}</td><td class="num">${hm(x.bm)}</td><td class="num">${Math.abs(x.fpm)} fpm</td><td class="num">${x.sc}</td><td class="num">${eur(x.pay)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">Noch keine Flüge im Logbuch.</p>'}`}
+function vQuals(){const r=rankI();return `<h2>Karriereleiter</h2><div class="scroll"><table class="stack"><thead><tr><th>Rang</th><th class="num">Ab XP</th><th class="num">Gage-Faktor</th><th>Freischaltung</th></tr></thead><tbody>
+ ${RK.map((k,i)=>`<tr${i===r?' style="background:var(--sand)"':''}><td><b>${k[0]}</b>${i===r?' · aktuell':''}</td><td class="num">${k[1].toLocaleString('de-DE')}</td><td class="num">× ${k[2].toLocaleString('de-DE')}</td>
+ <td>${['Geschäftskunden, Familien, Medevac','Kultur, Sport, Touren · Gebirgsflugplätze buchbar','NAT/Ozean-Schulung buchbar','VVIP-Protokoll buchbar','Höhere Gage','Höchste Gage'][i]}</td></tr>`).join('')}</tbody></table></div>
+ <h2 style="margin-top:32px">Qualifikationen</h2><div class="g2">${QL.map(q=>{const own=S.quals.includes(q.id),can=!own&&S.money>=q.p&&r>=q.r;
+ return `<div class="card qual"><h3>${q.n}</h3><p>${q.d}</p><div class="of"><span class="pay"><b>${eur(q.p)}</b></span>${own?'<span class="own">Erworben</span>':`<button class="pri" data-a="buy" data-id="${q.id}"${can?'':' disabled'}>${r<q.r?'Ab '+RK[q.r][0]:'Schulung buchen'}</button>`}</div></div>`}).join('')}</div>`}
+const allAc=()=>[...ACS.map((a,i)=>Object.assign({key:'p'+i},a)),...S.my.map(a=>Object.assign({key:'m'+a.id},a))];
+const getAc=k=>{const a=allAc().find(x=>x.key===k);return a?JSON.parse(JSON.stringify(a)):null};
+const kg=n=>Math.round(n).toLocaleString('de-DE')+' kg';
+function acSelect(cur,withNew){const own=S.my.map(a=>`<option value="m${a.id}"${cur==='m'+a.id?' selected':''}>${esc(a.n)} · eigenes Muster</option>`).join('');
+ return `<label>Flugzeug<select name="ac" id="acsel">${ACS.map((a,i)=>`<option value="p${i}"${cur==='p'+i?' selected':''}>${a.mfr} ${a.n} · ${CL[a.cls].n}</option>`).join('')}${own?`<optgroup label="Eigene Flugzeuge">${own}</optgroup>`:''}${withNew?'<option value="new">Neues Flugzeug anlegen …</option>':''}</select></label><p class="spec" id="spec"></p>`}
+function updSpec(){const s=$('#acsel');if(!s)return;const ws=$('#wsnew');if(ws)ws.hidden=s.value!=='new';
+ if(s.value==='new'){$('#spec').textContent='Leg unten dein eigenes Muster an, auch eins, das es noch gar nicht gibt.';return}
+ const a=getAc(s.value);if(!a)return;$('#spec').textContent=`${CL[a.cls].n} · ${a.range.toLocaleString('de-DE')} nm · ${a.kt} kt · bis ${a.pax} Pax · ab ${a.rwy} m Piste · MTOW ${kg(a.mtow)} · ${a.icao}${a.note?' · '+a.note:''}`;
+ const r=$('#reg');if(r){const cur=S.ac&&s.value===S.ac.key,st=S.regs[s.value];r.value=cur?S.ac.reg:(st?st.reg:genReg(a.mtow));$('#sbid').value=cur?(S.ac.sbid||''):(st&&st.sbid||'')}}
+const WF=[['n','Name','text'],['mfr','Hersteller','text'],['icao','ICAO-Typcode','text'],['sb','SimBrief-Basismuster','sb'],['range','Reichweite (nm)'],['kt','Reiseflug (kt TAS)'],['mach','Reiseflug (Mach)','dec'],['pax','Max. Passagiere'],['rwy','Mindest-Piste (m)'],['burn','Verbrauch (kg/h)'],['oew','OEW / Leergewicht (kg)'],['mzfw','MZFW (kg)'],['mtow','MTOW (kg)'],['mlw','MLW (kg)'],['fuel','Max. Kraftstoff (kg)'],['ceil','Dienstgipfelhöhe (FL)']];
+function wsFields(v){v=v||{n:'',mfr:'',cls:'M',icao:'',sb:'',range:3000,kt:460,mach:.8,pax:9,rwy:1400,burn:900,oew:10000,mzfw:12000,mtow:17000,mlw:15000,fuel:6000,ceil:450};
+ return `<div class="g2"><label>Klasse<select name="w_cls">${Object.keys(CL).map(k=>`<option value="${k}"${k===v.cls?' selected':''}>${CL[k].n}</option>`).join('')}</select></label>
+ ${WF.map(f=>`<label>${f[1]}<input name="w_${f[0]}" ${f[2]==='text'?`value="${esc(v[f[0]]||'')}"`:f[2]==='sb'?`list="sbt" value="${esc(v.sb||'')}" placeholder="z. B. E55P"`:`type="number" step="${f[2]==='dec'?'0.01':'1'}" min="0" value="${v[f[0]]}"`}></label>`).join('')}</div>
+ <datalist id="sbt">${SBT.map(t=>`<option value="${t}">`).join('')}</datalist>`}
+function readWs(fd){const a={cls:fd.get('w_cls')};for(const f of WF){const v=String(fd.get('w_'+f[0])??'').trim();a[f[0]]=f[2]==='text'||f[2]==='sb'?v:+v}
+ a.icao=(a.icao||'ZZZZ').toUpperCase();a.sb=(a.sb||a.icao).toUpperCase();
+ if(!a.n)return'Bitte gib dem Flugzeug einen Namen.';
+ if(['range','kt','mach','pax','rwy','burn','oew','mzfw','mtow','mlw','fuel','ceil'].some(k=>!(a[k]>0)))return'Bitte alle Zahlenwerte größer 0 ausfüllen.';
+ if(!(a.oew<a.mzfw&&a.mzfw<=a.mtow&&a.mlw<=a.mtow))return'Gewichte prüfen: OEW < MZFW ≤ MTOW und MLW ≤ MTOW.';return a}
+function afRows(a){return[['Muster',(a.mfr?a.mfr+' ':'')+a.n],['ICAO-Typcode',a.icao],['SimBrief-Basismuster',a.sb],['Registrierung',a.reg],['Betreiber',`${S.op} (${S.icao})`],['OEW',kg(a.oew)],['MZFW',kg(a.mzfw)],['MTOW',kg(a.mtow)],['MLW',kg(a.mlw)],['Max. Kraftstoff',kg(a.fuel)],['Max. Passagiere',a.pax],['Dienstgipfelhöhe','FL'+a.ceil],['Reiseflug',`M${(+a.mach).toFixed(2)} / ${a.kt} kt TAS`],['Verbrauch Reiseflug',a.burn+' kg/h'],['Reichweite',a.range.toLocaleString('de-DE')+' nm'],['Mindest-Piste',a.rwy+' m']]}
+const afText=a=>afRows(a).map(r=>r[0]+': '+r[1]).join('\n');
+function sbLink(o,e,fl,alt){const d=new Date(START+o.dep*60000),M=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+ const p={airline:S.icao,fltnum:o.fn||'1',type:S.ac.sbid||S.ac.sb,orig:o.f,dest:o.t,date:pad(d.getUTCDate())+M[d.getUTCMonth()]+String(d.getUTCFullYear()).slice(2),deph:d.getUTCHours(),depm:d.getUTCMinutes(),steh:Math.floor(e.bm/60),stem:e.bm%60,reg:S.ac.reg,pax:o.pax,fl:'FL'+fl,cpt:S.pilot.toUpperCase()};
+ if(alt)p.altn=alt;return'https://dispatch.simbrief.com/options/custom?'+new URLSearchParams(p).toString()}
+const apOpts=sel=>APL.slice().sort((a,b)=>a.c.localeCompare(b.c,'de')).map(a=>`<option value="${a.i}"${a.i===sel?' selected':''}>${esc(a.c)} · ${a.i} (${a.rwy} m)</option>`).join('');
+function code(){try{return btoa(unescape(encodeURIComponent(JSON.stringify(S))))}catch(e){return''}}
+function vHangar(){const ed=S.wsEdit!=null?S.my.find(a=>a.id===S.wsEdit):null;
+ return `<div class="fl"><section class="card"><h3>Aktives Flugzeug &amp; Betreiber</h3><form data-f="ac" style="display:grid;gap:14px">
+ <div class="g2"><label>Betreiber<input name="op" value="${esc(S.op)}"></label><label>Betreiber-ICAO (3 Buchstaben)<input name="icao" maxlength="3" value="${esc(S.icao)}"></label></div>
+ ${acSelect(S.ac.key,0)}<div class="g2"><label>Registrierung<input name="reg" id="reg" value="${esc(S.ac.reg)}"></label><label>SimBrief-Airframe-ID (optional)<input name="sbid" id="sbid" value="${esc(S.ac.sbid||'')}" placeholder="ID deines Airframes"></label></div>
+ <div><button class="pri"${S.active?' disabled':''}>Übernehmen</button></div>${S.active?'<p class="small">Während eines aktiven Flugs kannst du das Flugzeug nicht wechseln.</p>':''}</form></section>
+ <section class="card"><h3>SimBrief-Daten: ${esc(S.ac.n)}</h3><table><tbody>${afRows(S.ac).map(r=>`<tr><td>${r[0]}</td><td class="num">${esc(r[1])}</td></tr>`).join('')}</tbody></table>
+ <textarea id="af" hidden readonly>${esc(afText(S.ac))}</textarea><div class="btns"><button data-a="copyaf">Daten kopieren</button></div>
+ <p class="small">So geht's: In SimBrief unter „Airframes“ ein neues Airframe auf Basis von ${esc(S.ac.sb)} anlegen, diese Werte eintragen und speichern. Die Airframe-ID trägst du oben ein, dann nutzt jeder Flugplan direkt dein Airframe. Das ist auch der Weg für fiktive Muster. Die Gewichte sind Richtwerte, gleich sie mit deinem Add-on ab.</p></section></div>
+ <section class="card" style="margin-top:24px"><h3>Flugzeug-Werkstatt</h3><p class="small" style="margin-top:0">Leg eigene Muster an, auch fiktive. Sie erscheinen danach in der Flugzeugauswahl.</p>
+ ${S.my.length?`<div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Typ / SimBrief</th><th>Klasse</th><th class="num">Reichweite</th><th class="num">Pax</th><th>Aktionen</th></tr></thead><tbody>${S.my.map(a=>`<tr><td><b>${esc(a.n)}</b></td><td>${esc(a.icao)} / ${esc(a.sb)}</td><td>${CL[a.cls].n}</td><td class="num">${a.range} nm</td><td class="num">${a.pax}</td><td><button data-a="wsedit" data-id="${a.id}">Bearbeiten</button> <button data-a="wsdel" data-id="${a.id}">Löschen</button></td></tr>`).join('')}</tbody></table></div>`:''}
+ <form data-f="ws" style="display:grid;gap:14px;margin-top:16px"><h3 style="font-size:20px;margin:0">${ed?'Bearbeiten: '+esc(ed.n):'Neues Flugzeug'}</h3>
+ <div class="g2"><label>Werte aus Vorlage übernehmen<select id="tpl"><option value="">Ohne Vorlage</option>${ACS.map((a,i)=>`<option value="${i}">${a.mfr} ${a.n}</option>`).join('')}</select></label></div>
+ <div id="wsf">${wsFields(ed)}</div><div class="btns" style="margin:0"><button class="pri">${ed?'Änderungen speichern':'Flugzeug anlegen'}</button>${ed?'<button type="button" data-a="wscancel">Abbrechen</button>':''}</div></form></section>
+ <section class="card" style="margin-top:24px"><h3>Spielstand</h3><p class="small" style="margin-top:0">Deine Karriere wird in diesem Browser gespeichert. Für ein anderes Gerät kopierst du den Code und fügst ihn dort ein.</p>
+ <textarea id="code" readonly>${code()}</textarea><div class="btns" style="margin-top:8px"><button data-a="copycode">Code kopieren</button></div>
+ <form data-f="imp" style="display:grid;gap:10px;margin-top:18px"><label>Spielstand laden<textarea name="c" placeholder="Code hier einfügen"></textarea></label><div><button>Laden</button></div></form>
+ <div class="btns" style="margin-top:24px"><button data-a="reset">Karriere zurücksetzen</button></div></section>`}
+
+function renderSetup(){$('#app').innerHTML=`<header class="top hero"><div class="tin"><div class="who"><div class="op">Karriere-Modus für deinen Flugsimulator · Privatjet, später auch Airline</div><h1>Left Seat</h1>
+ <p>Du bist Kapitän bei einem Privatjet-Betreiber. Du wählst dein Flugzeug, die Aufträge kommen zu dir: Geschäftsleute, Familien, Touren, Organtransporte und irgendwann Königshäuser.</p></div></div></header>
+ <main class="band"><div class="wrap fl"><form data-f="start" class="card" style="display:grid;gap:14px"><h3>Neue Karriere</h3>
+ <label>Dein Name<input name="pilot" required value="${esc(S.pilot)}" autocomplete="name"></label><label>Betreiber<input name="op" value="${esc(S.op)}"></label><label>Betreiber-ICAO (für SimBrief)<input name="icao" maxlength="3" value="HAN"></label>
+ <label>Segment<select name="mode"><option value="bizjet">Privatjet-Charter</option><option disabled>Airline (folgt)</option></select></label>
+ ${acSelect('p2',1)}<div id="wsnew" hidden>${wsFields()}</div><label>Heimatbasis<select name="base">${apOpts('EDDF')}</select></label><div><button class="pri big">Karriere starten</button></div></form>
+ <section class="card"><h3>So läuft's</h3><dl class="kv"><dt>Börse</dt><dd>An deinem Standort warten Charteraufträge, passend zu Reichweite, Pistenlänge und Passagierzahl deines Jets.</dd>
+ <dt>Fliegen</dt><dd>Briefing mit Strecke, FL, Kraftstoff und Ausweichflughafen. Dann fliegst du im Sim und trägst Blockzeit und Landerate ein.</dd>
+ <dt>Geld</dt><dd>Gage nach Blockzeit und Rang, dazu Kundenbonus und Trinkgeld je nach Bewertung.</dd>
+ <dt>Folgeaufträge</dt><dd>Zufriedene Kunden buchen dich direkt wieder, Touren laufen über mehrere Legs.</dd>
+ <dt>Aufstieg</dt><dd>Erfahrung bringt Ränge, Geld kauft Qualifikationen wie Gebirgsflugplätze oder NAT-Verfahren.</dd>
+ <dt>Dienstzeit</dt><dd>Maximal 14 h am Stück, dann Ruhezeit.</dd></dl></section></div></main>`;updSpec()}
+let ro=null;
+function drawMap(){const s=$('#mapsvg');if(!s)return;const W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;const here=A[S.loc];
+ const gc=(a,b)=>{const p1=rad(a.lat),l1=rad(a.lon),p2=rad(b.lat),l2=rad(b.lon),d=2*Math.asin(Math.sqrt(Math.sin((p2-p1)/2)**2+Math.cos(p1)*Math.cos(p2)*Math.sin((l2-l1)/2)**2)),o=[];
+  if(!d)return[[a.lat,a.lon]];for(let i=0;i<=32;i++){const f=i/32,x1=Math.sin((1-f)*d)/Math.sin(d),x2=Math.sin(f*d)/Math.sin(d),x=x1*Math.cos(p1)*Math.cos(l1)+x2*Math.cos(p2)*Math.cos(l2),y=x1*Math.cos(p1)*Math.sin(l1)+x2*Math.cos(p2)*Math.sin(l2),z=x1*Math.sin(p1)+x2*Math.sin(p2);
+  o.push([Math.atan2(z,Math.hypot(x,y))*180/Math.PI,Math.atan2(y,x)*180/Math.PI])}return o};
+ const routes=S.offers.map(o=>({o,p:gc(here,A[o.t])}));const pts=[[here.lat,here.lon],...routes.flatMap(r=>r.p)];
+ let la0=Math.min(...pts.map(p=>p[0]))-4,la1=Math.max(...pts.map(p=>p[0]))+4,lo0=Math.min(...pts.map(p=>p[1]))-5,lo1=Math.max(...pts.map(p=>p[1]))+5;
+ const cLa=(la0+la1)/2,cLo=(lo0+lo1)/2,kx=Math.cos(rad(clamp(cLa,-60,60))),spLo=Math.max(lo1-lo0,22),spLa=Math.max(la1-la0,12),sc=Math.min(W/(spLo*kx),H/spLa);
+ const X=lo=>W/2+(lo-cLo)*kx*sc,Y=la=>H/2-(la-cLa)*sc,vis=a=>{const x=X(a.lon),y=Y(a.lat);return x>-5&&x<W+5&&y>-5&&y<H+5};
+ const path=p=>{let pv=null;return p.map(q=>{const c=(pv===null||Math.abs(q[1]-pv)>180)?'M':'L';pv=q[1];return c+X(q[1]).toFixed(1)+' '+Y(q[0]).toFixed(1)}).join('')};
+ const span=Math.max(spLo,spLa),st=span>90?30:span>40?10:5;let g='';
+ for(let lo=Math.ceil((cLo-W/2/(kx*sc))/st)*st;X(lo)<W;lo+=st)g+=`<line class="gr" x1="${X(lo)}" x2="${X(lo)}" y1="0" y2="${H}"/>`;
+ for(let la=Math.ceil((cLa-H/2/sc)/st)*st;Y(la)>0;la+=st)g+=`<line class="gr" x1="0" x2="${W}" y1="${Y(la)}" y2="${Y(la)}"/>`;
+ const dots=APL.filter(vis).map(a=>`<circle class="${okDest(here,a)&&!missing(here,a).length?'apr':'ap'}" cx="${X(a.lon)}" cy="${Y(a.lat)}" r="3"/>`).join('');
+ const rs=routes.filter(r=>r.o.id!==S.sel).map(r=>`<path class="r0" d="${path(r.p)}"/>`).join('')+routes.filter(r=>r.o.id===S.sel).map(r=>`<path class="r1" d="${path(r.p)}"/>`).join('');
+ const placed=[],lab=(x,y,t,b)=>{const w=t.length*7.6+4,h=16;for(const dx of[8,-8-w]){const bx=x+dx,by=y-h/2;if(bx<2||bx+w>W-2||by<2||by+h>H-2)continue;
+  if(placed.some(p=>bx<p[0]+p[2]&&bx+w>p[0]&&by<p[1]+p[3]&&by+h>p[1]))continue;placed.push([bx,by,w,h]);return `<text class="lb" x="${bx}" y="${y+4.5}"${b?' font-weight="700"':''}>${esc(t)}</text>`}return''};
+ const hx=X(here.lon),hy=Y(here.lat);let labs=lab(hx,hy,here.i+' · '+here.c,1);const so=S.offers.find(o=>o.id===S.sel);if(so)labs+=lab(X(A[so.t].lon),Y(A[so.t].lat),so.t+' · '+A[so.t].c,1);
+ S.offers.filter(o=>o!==so).forEach(o=>labs+=lab(X(A[o.t].lon),Y(A[o.t].lat),o.t));
+ s.innerHTML=g+dots+rs+`<circle class="ring" cx="${hx}" cy="${hy}" r="9"/><circle class="here" cx="${hx}" cy="${hy}" r="6"/>`+(so?`<circle class="here" cx="${X(A[so.t].lon)}" cy="${Y(A[so.t].lat)}" r="5"/>`:'')+labs}
+function render(){if(!S.ac)return renderSetup();const v={board:vBoard,flight:vFlight,clients:vClients,log:vLog,quals:vQuals,hangar:vHangar}[S.tab]||vBoard;
+ $('#app').innerHTML=top()+`<main class="band"><div class="wrap">${v()}</div></main>`;updSpec();
+ if(ro)ro.disconnect();const m=$('#mapsvg');if(m){ro=new ResizeObserver(drawMap);ro.observe(m)}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id;
+ if(a==='tab'){S.tab=id;save();render()}
+ else if(a==='sel'){S.sel=+id;document.querySelectorAll('.offer').forEach(x=>x.classList.toggle('on',x.dataset.id===id));drawMap();const o=S.offers.find(x=>x.id===+id);const se=$('.sel');if(se&&o)se.innerHTML=`<b>${o.f} → ${o.t}</b><span>${esc(A[o.t].n)}, ${esc(A[o.t].c)}</span><span>Piste ${A[o.t].rwy} m</span><span>Auftragswert ${eur(econ(o).value)}</span>`}
+ else if(a==='accept'){e.stopPropagation();accept(+id)}
+ else if(a==='wait'){S.clock+=120;if(S.duty>0)S.duty=Math.min(S.duty+120,900);fill();save();render();toast('2 Stunden gewartet. Neue Aufträge eingegangen.')}
+ else if(a==='rest'){S.clock+=720;S.duty=0;fill();save();render();toast('Ruhezeit beendet. Dienstzeit zurückgesetzt.')}
+ else if(a==='abort'){if(!b.dataset.armed){b.dataset.armed=1;b.textContent=S.active&&S.active.type==='ferry'?'Wirklich absagen?':'Wirklich abbrechen? (−8 Ruf)';return}abort()}
+ else if(a==='buy'){const q=QL.find(x=>x.id===id);if(q&&S.money>=q.p&&!S.quals.includes(q.id)&&rankI()>=q.r){S.money-=q.p;S.quals.push(q.id);fill();save();render();toast(q.n+' erworben.')}}
+ else if(a==='wsedit'){S.wsEdit=+id;render();$('[data-f=ws]').scrollIntoView()}
+ else if(a==='wscancel'){S.wsEdit=null;render()}
+ else if(a==='wsdel'){if(S.ac.key==='m'+id)return toast('Das ist dein aktives Flugzeug. Wechsle zuerst auf ein anderes.');if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Wirklich löschen?';return}S.my=S.my.filter(x=>x.id!==+id);if(S.wsEdit===+id)S.wsEdit=null;save();render()}
+ else if(a==='copy'||a==='copycode'||a==='copyaf'){const t=$(a==='copy'?'#plan':a==='copyaf'?'#af':'#code').value;try{navigator.clipboard.writeText(t).then(()=>toast('Kopiert.'),()=>toast('Kopieren nicht erlaubt. Bitte manuell markieren.'))}catch(x){toast('Kopieren nicht erlaubt.')}}
+ else if(a==='reset'){if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Wirklich alles löschen?';return}S=fresh();save();render()}});
+document.addEventListener('change',e=>{if(e.target.id==='acsel')updSpec();if(e.target.id==='tpl'&&e.target.value!==''){const p=JSON.parse(JSON.stringify(ACS[+e.target.value]));p.n=p.n+' Variante';$('#wsf').innerHTML=wsFields(p)}});
+document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,fd=new FormData(f),k=f.dataset.f;
+ if(k==='start'){const key=fd.get('ac');let a=key==='new'?readWs(fd):getAc(key);if(typeof a==='string')return toast(a);const base=fd.get('base');if(A[base].rwy<a.rwy)return toast(`Die Piste in ${A[base].c} ist zu kurz für die ${a.n}.`);
+  S=fresh();S.pilot=String(fd.get('pilot')).trim();S.op=String(fd.get('op')).trim()||'Hanisch Airways';S.icao=(String(fd.get('icao')).toUpperCase().replace(/[^A-Z]/g,'')||'HAN').slice(0,3);
+  if(key==='new'){const id=S.seq++;S.my.push(Object.assign({id},a));a=Object.assign({id,key:'m'+id},a)}
+  S.ac=normAc(a);S.regs[S.ac.key]={reg:S.ac.reg};S.base=S.loc=base;fill();save();render()}
+ else if(k==='ferry'){ferry(fd.get('to'))}
+ else if(k==='deb'){const v=String(fd.get('block')).trim(),bl=v.includes(':')?(+v.split(':')[0])*60+(+v.split(':')[1]||0):+v,fpm=+fd.get('fpm');
+  if(!(bl>0&&bl<1500))return toast('Blockzeit bitte als h:mm eingeben, z. B. 1:25.');if(!(fpm>=0))return toast('Bitte die Landerate eintragen.');
+  complete({block:Math.round(bl),fpm,punct:+fd.get('punct'),pa:fd.has('pa'),ga:fd.has('ga'),turb:fd.has('turb'),lim:fd.has('lim'),div:fd.has('div')})}
+ else if(k==='ac'){if(S.active)return;const key=fd.get('ac'),a=getAc(key);if(!a)return;a.reg=String(fd.get('reg')).trim().toUpperCase()||genReg(a.mtow);a.sbid=String(fd.get('sbid')).trim();
+  S.regs[key]={reg:a.reg,sbid:a.sbid};const chg=key!==S.ac.key;S.ac=normAc(a);S.op=String(fd.get('op')).trim()||S.op;S.icao=(String(fd.get('icao')).toUpperCase().replace(/[^A-Z]/g,'')||S.icao).slice(0,3);
+  if(chg){S.offers=S.offers.filter(o=>o.ex);fill()}save();render();toast(chg?(A[S.loc].rwy<a.rwy?`Gewechselt. Achtung: Die Piste in ${A[S.loc].c} ist eigentlich zu kurz für dieses Muster.`:'Flugzeug gewechselt, die Börse wurde aktualisiert.'):'Gespeichert.')}
+ else if(k==='ws'){const a=readWs(fd);if(typeof a==='string')return toast(a);
+  if(S.wsEdit!=null){const id=S.wsEdit,i=S.my.findIndex(x=>x.id===id);if(i>=0)S.my[i]=Object.assign({id},a);if(S.ac.key==='m'+id)S.ac=Object.assign({},a,{id,key:'m'+id,reg:S.ac.reg,sbid:S.ac.sbid});S.wsEdit=null;toast('Flugzeug gespeichert.')}
+  else{S.my.push(Object.assign({id:S.seq++},a));toast(a.n+' angelegt. Du findest es jetzt in der Flugzeugauswahl.')}save();render()}
+ else if(k==='imp'){try{const j=JSON.parse(decodeURIComponent(escape(atob(String(fd.get('c')).trim()))));if(!j||!j.ac)throw 0;S=Object.assign(fresh(),j);save();S.tab='board';render();toast('Spielstand geladen.')}catch(x){toast('Der Code ist ungültig.')}}});
+if(S.ac&&!S.offers.length)fill();render();
+}
+</script>
+</body>
+</html>
