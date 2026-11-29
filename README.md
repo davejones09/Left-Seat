@@ -1,20 +1,40 @@
 # Left Seat
 
 Karriere-Modus für Flugsimulatoren (X-Plane, MSFS & Co.) aus Sicht des Kapitäns.
-Aktuell: Privatjet-Charter. Geplant: Airline-Modus.
+Zwei getrennte Karrieren, beide in Echtzeit: **Privatjet-Charter** und **Airline**.
 
-## Funktionen
-- Auftragsbörse am aktuellen Standort, passend zu Reichweite, Piste und Pax deines Flugzeugs
-- Briefing mit FL, Kraftstoff, Ausweichflughafen und direkter Übergabe an SimBrief
-- Debriefing (Blockzeit, Landerate, Pünktlichkeit …) → Gage, Bonus, Trinkgeld, Ruf, XP
-- Folgeaufträge, Stammkunden und mehrteilige Touren
-- 6 Ränge, kaufbare Qualifikationen (Steilanflug, Gebirgsflugplätze, NAT, VVIP)
-- Dienstzeitbegrenzung (14 h) und Ruhezeiten
-- 21 Business-Jets als Vorlage plus Flugzeug-Werkstatt für eigene, auch fiktive Muster
-- SimBrief-Airframe-Daten (OEW, MZFW, MTOW, MLW, Fuel …) zum Kopieren
+## Privatjet-Charter
+- Auftragsbörse am Standort mit echten Abflugzeiten, passend zu Reichweite, Piste und Pax
+- Folgeaufträge, Stammkunden, mehrteilige Touren, Medevac, Leerflüge
+- 6 Ränge, kaufbare Qualifikationen (Steilanflug, Gebirgsflugplätze, Ozean, VVIP)
+
+## Airline
+- Fiktive Airline mit Zufallsnamen (🎲) oder eigenem Namen, ICAO-Kürzel und Rufzeichen
+- Firmenflotte aus mehreren Typen; der Dienstplan teilt Typ und Kennzeichen zu
+- Dienstplan für 8 Tage: Umläufe, Nightstops, Langstrecke mit Layover, Reserve mit Callout, freie Tage
+- Tauschbörse mit Monatslimit, Dienstplan-Wünsche (früh/spät, kurze Dienste, keine Langstrecke)
+- Gehalt, Flugstundenzulage, Nachtzuschlag, Spesen, Leistungsprämie, OTP
+
+## Für beide
+- Echtzeit (deutsche Zeit + UTC), Off-Block/On-Block per Knopf, Ruhezeiten laufen real
+- Verpasste Flüge verfallen ohne Folgen – niemand wird gezwungen
+- Vereinfachte EASA-Dienstzeitgrenzen
+- SimBrief-Übergabe (Flugnummer, Typ, Kennzeichen, Pax, Zeit, FL, Ausweich) und Airframe-Daten
+- Flugzeug-Werkstatt für eigene, auch fiktive Muster
+- Echte Weltkarte (Natural Earth, offline eingebettet), zoom- und verschiebbar
+- Rund 300 Flughäfen weltweit
 - Spielstand im Browser, Export/Import per Code
 
 ## Starten
 `index.html` im Browser öffnen. Keine Installation nötig.
+
+## Aufbau
+- `index.html`, `style.css`
+- `js/world.js` – Kartendaten (Natural Earth 1:50m, gemeinfrei)
+- `js/data.js` – Flughäfen, Flugzeuge, Kunden, Namenslisten
+- `js/core.js` – Zeit, Speicher, Karte, gemeinsame Bausteine
+- `js/jet.js` – Privatjet-Karriere
+- `js/airline.js` – Airline-Karriere
+- `js/main.js` – Start, Ereignisse, Echtzeit-Takt
 
 Gewichte und Leistungsdaten sind Richtwerte für die Simulation.
