@@ -23,7 +23,18 @@ Drei getrennte Karrieren, alle in Echtzeit: **Privatjet-Charter**, **Airline (An
 - Betrieb läuft im Hintergrund weiter und wird beim Öffnen nachgerechnet
 - Jeden Flug selbst fliegen (SimBrief, Off-/On-Block), spart Crewkosten
 - Monatsabschluss, Kredit, Kraftstoffpreis, Betriebsprotokoll
-- Geplant: Cargo-Ops, Wartung & Überführungen, Empty Legs, Ereignisse
+- Firmenart Passage, Fracht oder Mischbetrieb
+- Wartung: A-Check alle 500 Blockstunden, C-Check alle 3000 mit Überführung nach Hamburg/Shannon
+- Frachterumbau (P2F) in Dresden: 737-800 → 737-800BCF, A321neo → A321P2F, A300-600R → A300-600F
+- Geplant: Empty Legs, Ereignisse, Konkurrenz
+
+## Cargo-Ops (alle Karrieren)
+- Frachter: ATR 72-600F, 737-800BCF, A321P2F, A300-600F, 767-300F, A330-200F, 777F, 747-8F
+- Frachtarten mit Briefing-Hinweis und Bewertung: Stückgut, Gefahrgut (Notoc), lebende Tiere, Verderbliches, Pharma, Übergröße, Post, Wertfracht
+- Fracht-Drehkreuze, u. a. Leipzig, Köln, Lüttich, Ostende, Memphis, Louisville, Cincinnati, Anchorage, Hongkong
+- Privatjet: Fracht-Charter (AOG-Ersatzteile, Pharma, Wertfracht, Rennsport) nach Zuladung
+- Angestellter: nächtliche Fracht-Umläufe und Langstrecken-Fracht, Überführungsflüge zur Wartung
+- SimBrief bekommt die Fracht direkt mit (cargo, units=KGS)
 
 ## Multiplayer (nur in der Claude-Version)
 - Inhaber-Airline online stellen → 6-stelliger Einladungscode
@@ -51,6 +62,7 @@ Drei getrennte Karrieren, alle in Echtzeit: **Privatjet-Charter**, **Airline (An
 - `index.html`, `style.css`
 - `js/world.js` – Kartendaten (Natural Earth 1:50m, gemeinfrei)
 - `js/data.js` – Flughäfen, Flugzeuge, Kunden, Namenslisten
+- `js/cargo.js` – Frachter, Frachtarten, Fracht-Drehkreuze, Wartungsdaten
 - `js/core.js` – Zeit, Speicher, Karte, gemeinsame Bausteine
 - `js/jet.js` – Privatjet-Karriere
 - `js/airline.js` – Airline-Karriere (Angestellter)

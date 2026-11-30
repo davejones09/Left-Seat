@@ -40,6 +40,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  case'odelr':if(!needP('net'))break;if(!arm('Wirklich einstellen?'))break;O.routes=O.routes.filter(x=>x.id!==id);feed(now(),'Strecke eingestellt.');saveAll();render();break;
  case'oloan':if(!needP('fin'))break;oLoan(+id);break;
  case'ofo':oJoinFO(id);break;
+ case'oconv':if(!needP('fleet'))break;if(!arm('Wirklich umbauen?'))break;oConvert(id);break;
  case'mponline':mpGoOnline();break;
  case'mpleave':if(!arm('Wirklich verlassen?'))break;mpLeave();break;
  case'mprejoin':mpJoin(MPX.ptr,(O&&O.pilot)||(AL&&AL.pilot)||(J&&J.pilot)||'Kapitän');break;
@@ -75,11 +76,11 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,fd=ne
  else if(k==='ferry')jFerry(fd.get('to'));
  else if(k==='deb'){const bl=parseBlock(fd.get('block')),fpm=+fd.get('fpm');if(!(bl>0&&bl<1500))return toast('Blockzeit bitte als h:mm eingeben, z. B. 1:25.');if(!(fpm>=0))return toast('Bitte die Landerate eintragen.');
   const inp={block:Math.round(bl),fpm,fuel:+fd.get('fuel')||0,punct:+fd.get('punct')||0,pa:fd.has('pa'),ga:fd.has('ga'),turb:fd.has('turb'),lim:fd.has('lim'),div:fd.has('div')};SH.mode==='jet'?jComplete(inp):SH.mode==='own'?oComplete(inp):aComplete(inp)}
- else if(k==='ostart'){O=oFresh();O.pilot=String(fd.get('pilot')).trim();O.air={n:String(fd.get('an')).trim(),icao:up3(fd.get('ai'))||'XXX',cs:String(fd.get('ac2')).trim().toUpperCase()};O.hub=O.loc=fd.get('hub');O.model=fd.get('model')||'lc';O.diff=fd.get('diff')||'easy';O.money=DIFF[O.diff].cap;O.lastSim=now();O.lastDay=dayKey(now());genMarket();SH.mode='own';O.tab='fleet';saveAll();render();toast('Airline gegründet! Jetzt brauchst du ein Flugzeug.')}
+ else if(k==='ostart'){O=oFresh();O.pilot=String(fd.get('pilot')).trim();O.air={n:String(fd.get('an')).trim(),icao:up3(fd.get('ai'))||'XXX',cs:String(fd.get('ac2')).trim().toUpperCase()};O.hub=O.loc=fd.get('hub');O.model=fd.get('model')||'lc';O.ctype=fd.get('ctype')||'pax';O.diff=fd.get('diff')||'easy';O.money=DIFF[O.diff].cap;O.lastSim=now();O.lastDay=dayKey(now());genMarket();SH.mode='own';O.tab='fleet';saveAll();render();toast('Airline gegründet! Jetzt brauchst du ein Flugzeug.')}
  else if(k==='mpjoin')mpJoin(fd.get('code'),String(fd.get('pilot')).trim());
  else if(k==='oorder'){if(!needP('fleet'))return;oOrderNew(fd.get('k'),fd.get('m'))}
  else if(k==='oroute'){if(!needP('net'))return;const fid=fd.get('fid'),t=fd.get('t'),freq=clamp(+fd.get('freq')||1,1,28),f=fItem(fid),a=fAc(f);if(!a||!t)return;const r={id:'R'+O.seq++,t,fid,freq,dep:fd.get('dep')||'07:00',tier:fd.get('tier'),fn:O.fnc,created:now()};if(util(fid)+freq*rotMin(r,a)/60>140)return toast('So viele Flüge schafft das Flugzeug nicht. Weniger pro Woche oder ein anderes Flugzeug.');O.fnc+=10;O.routes.push(r);feed(now(),`Neue Strecke ${O.hub} ⇄ ${t} mit ${f.reg}, ${freq}× pro Woche.`);saveAll();render();toast('Strecke eröffnet. Die ersten Flüge stehen im Flugplan.')}
- else if(k==='oair'){if(!needP('company'))return;O.air={n:String(fd.get('an')).trim()||O.air.n,icao:up3(fd.get('ai'))||O.air.icao,cs:String(fd.get('ac2')).trim().toUpperCase()||O.air.cs};saveAll();render();toast('Gespeichert.')}
+ else if(k==='oair'){if(!needP('company'))return;const ct=fd.get('ctype');if(ct&&ct!==O.ctype){O.ctype=ct;genMarket()}O.air={n:String(fd.get('an')).trim()||O.air.n,icao:up3(fd.get('ai'))||O.air.icao,cs:String(fd.get('ac2')).trim().toUpperCase()||O.air.cs};saveAll();render();toast('Gespeichert.')}
  else if(k==='jac'){if(J.active)return;const key=fd.get('ac'),a=getAc(key);if(!a)return;a.reg=String(fd.get('reg')).trim().toUpperCase()||genReg(a.mtow);a.sbid=String(fd.get('sbid')).trim();
   J.regs[key]={reg:a.reg,sbid:a.sbid};const chg=key!==J.ac.key;J.ac=a;J.op=String(fd.get('op')).trim()||J.op;J.icao=up3(fd.get('icao'))||J.icao;
   if(chg){J.offers=J.offers.filter(o=>o.ex);jFill()}saveAll();render();toast(chg?'Flugzeug gewechselt, die Börse wurde aktualisiert.':'Gespeichert.')}

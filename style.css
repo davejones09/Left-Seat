@@ -109,3 +109,4 @@ details{border-top:1px solid var(--line);padding:4px 0}
 .feed{list-style:none;margin:0;padding:0}.feed li{padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
 .bars{display:grid;gap:8px}.brow{display:grid;grid-template-columns:70px minmax(0,1fr) 110px;gap:12px;align-items:center}.btrack{height:14px;background:var(--line);border-radius:7px;overflow:hidden}.btrack i{display:block;height:100%;background:var(--pet2)}.btrack i.bneg{background:var(--bad)}
 .code{font:700 24px 'Barlow Condensed',sans-serif;letter-spacing:2px}
+.b-cargo{background:var(--sand);color:var(--ink)}

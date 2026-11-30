@@ -62,7 +62,7 @@ function afBlock(a,op,id){return `<table><tbody>${afRows(a,op).map(r=>`<tr><td>$
 const SBHOW=sb=>`<p class="small">In SimBrief unter „Airframes“ ein neues Airframe auf Basis von ${esc(sb)} anlegen, diese Werte eintragen und speichern. Trägst du die Airframe-ID hier ein, nutzt jeder Flugplan direkt dein Airframe. So geht's auch mit fiktiven Mustern. Die Gewichte sind Richtwerte, gleich sie mit deinem Add-on ab.</p>`;
 function sbLink(p){const d=new Date(p.dep),M=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
  const q={airline:p.airline,fltnum:p.fltnum,type:p.type,orig:p.orig,dest:p.dest,date:pad(d.getUTCDate())+M[d.getUTCMonth()]+String(d.getUTCFullYear()).slice(2),deph:d.getUTCHours(),depm:d.getUTCMinutes(),steh:Math.floor(p.bm/60),stem:p.bm%60,reg:p.reg,pax:p.pax,fl:'FL'+p.fl,cpt:String(p.cpt||'').toUpperCase()};
- if(p.altn)q.altn=p.altn;return'https://dispatch.simbrief.com/options/custom?'+new URLSearchParams(q).toString()}
+ q.units='KGS';if(p.kg)q.cargo=(p.kg/1000).toFixed(1);if(p.altn)q.altn=p.altn;return'https://dispatch.simbrief.com/options/custom?'+new URLSearchParams(q).toString()}
 function cruiseFL(d,ac){const c=ac.ceil||410;return Math.min(c,d<250?250:d<600?350:d<1500?(c>=430?410:c):c)}
 function altnFor(t,rwy){const x=APL.filter(a=>a.i!==t.i&&a.rwy>=rwy).map(a=>({a,d:dist(t,a)})).sort((p,q)=>p.d-q.d)[0];return x||null}
 
