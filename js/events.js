@@ -42,7 +42,7 @@ function rollEvents(k){if(!O.fleet.length)return;const R=Math.random,neg=O.diff=
  if(R()<.18)genDeal(k);
  const cut=now()-2*DAY;O.events=(O.events||[]).filter(e=>e.to>cut);O.deals=(O.deals||[]).filter(d=>d.exp>now())}
 function genDeal(k){const rdy=O.fleet.filter(f=>fAc(f)&&!f.mx);if(!rdy.length)return;const f=pick(rdy),a=fAc(f),fr=isFr(a),hub=A[O.hub];
- const c=APL.filter(x=>x.i!==hub.i&&x.sz>=2&&x.rwy>=a.rwy&&dist(hub,x)<=a.range*.9&&dist(hub,x)>=200);if(!c.length)return;const t=pick(c),d=Math.round(dist(hub,t)),bm=blockMin(d,a.kt);
+ const c=APL.filter(x=>x.i!==hub.i&&x.sz>=2&&x.rwy>=a.rwy&&dist(hub,x)<=a.range*.9&&dist(hub,x)>=200);if(!c.length)return;const t=pick(c),d=Math.round(dist(hub,t)),bm=bmFT(hub.i,t.i,a.kt);
  const dep=keyMs(addDays(k,2),ri(8,14),0),cap=fr?plOf(a):seatsOf(a),rev=Math.round((fr?cap*.9*(.4+d*.00045):cap*.95*(45+d*.14))*1.6*2/1000)*1000;
  O.deals=O.deals||[];O.deals.push({id:nid('D'),title:pick(DEALS[fr?'cargo':'pax']),t:t.i,fid:f.id,d,bm,dep,rev,exp:dep-24*HR});feed(now(),`Neue Anfrage: ${O.deals[O.deals.length-1].title} nach ${t.c} am ${fT(dep)}.`)}
 function oDeal(id,yes){const dl=(O.deals||[]).find(x=>x.id===id);if(!dl)return;O.deals=O.deals.filter(x=>x!==dl);if(!yes){saveAll();render();return}

@@ -11,7 +11,10 @@ const r5=ms=>Math.ceil(ms/(5*MIN))*5*MIN;
 function dist(a,b){const p1=rad(a.lat),p2=rad(b.lat),h=Math.sin((p2-p1)/2)**2+Math.cos(p1)*Math.cos(p2)*Math.sin(rad(b.lon-a.lon)/2)**2;return 2*3440.065*Math.asin(Math.sqrt(h))}
 function wpick(arr,w){if(!arr.length)return null;const ws=arr.map(w),t=ws.reduce((x,y)=>x+y,0);let r=Math.random()*t;for(let i=0;i<arr.length;i++){r-=ws[i];if(r<=0)return arr[i]}return arr[arr.length-1]}
 const amer=a=>a.lon<-30;
-const blockMin=(d,kt)=>Math.round(d/(kt*.87)*60+18);
+/* Blockzeit: Umweg über Luftstraßen (+5 % und 30 nm für SID/STAR), Rollzeit 22 min, Wind (westwärts +5 %, ostwärts −3 %) */
+const windF=(a,b)=>{if(!a||!b)return 1;let dl=b.lon-a.lon;if(dl>180)dl-=360;if(dl<-180)dl+=360;return dl<-3?1.05:dl>3?.97:1};
+const blockMin=(d,kt,wf=1)=>Math.round((d*1.05+30)/(kt*.87)*60*wf+22);
+const bmFT=(f,t,kt)=>blockMin(dist(A[f],A[t]),kt,windF(A[f],A[t]));
 
 /* ---------- Echtzeit (deutsche Zeit + UTC) ---------- */
 const _fmt=new Intl.DateTimeFormat('en-GB',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',weekday:'short',hourCycle:'h23'});
@@ -37,7 +40,8 @@ function ld(k){try{const j=localStorage.getItem(k);return j?JSON.parse(j):null}c
 function sv(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 let SH=ld(K.sh)||{mode:null,my:[],wsEdit:null};SH.my=SH.my||[];
 let J=ld(K.jet),AL=ld(K.air),O=ld(K.own);
-function saveAll(){sv(K.sh,SH);if(J)sv(K.jet,J);if(AL)sv(K.air,AL);if(O){sv(K.own,O);if(typeof mpPush==='function'&&O.mpAid)mpPush()}}
+let LASTSAVE=0;
+function saveAll(){sv(K.sh,SH);if(J)sv(K.jet,J);if(AL)sv(K.air,AL);if(O){sv(K.own,O);if(typeof mpPush==='function'&&O.mpAid)mpPush()}LASTSAVE=now();const e=document.getElementById('saved');if(e)e.textContent='Gespeichert '+fH(LASTSAVE)}
 
 let _tt;function toast(m){const t=$('#toast');if(!t)return;t.textContent=m;t.classList.add('on');clearTimeout(_tt);_tt=setTimeout(()=>t.classList.remove('on'),4200)}
 
@@ -74,8 +78,15 @@ function vWorkshop(activeKeys){const ed=SH.wsEdit!=null?SH.my.find(a=>a.id===SH.
  <div class="g2"><label>Werte aus Vorlage übernehmen<select id="tpl"><option value="">Ohne Vorlage</option>${ACS.map((a,i)=>`<option value="${i}">${esc(acName(a))}</option>`).join('')}</select></label></div>
  <div id="wsf">${wsFields(ed)}</div><div class="btns" style="margin:0"><button class="pri">${ed?'Änderungen speichern':'Flugzeug anlegen'}</button>${ed?'<button type="button" data-a="wscancel">Abbrechen</button>':''}</div></form></section>`}
 function code(){try{return btoa(unescape(encodeURIComponent(JSON.stringify({SH,J,AL,O}))))}catch(e){return''}}
+function fileBox(){return `<div class="btns" style="margin:8px 0 0"><button data-a="expf">Spielstand als Datei sichern</button><button data-a="impf">Datei laden</button><input type="file" id="impfile" accept=".json,application/json" hidden></div><div id="impmsg"></div>`}
+let IMP=null;
+function expFile(){try{const b=new Blob([JSON.stringify({app:'left-seat',at:now(),SH,J,AL,O})],{type:'application/json'}),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=`left-seat-${dayKey(now())}.json`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('Spielstand gesichert.')}catch(e){toast('Download nicht möglich. Nimm den Code weiter unten.')}}
+function impRead(file){const r=new FileReader();r.onload=()=>{let j;try{j=JSON.parse(r.result);if(!j||!j.SH)throw 0}catch(e){IMP=null;$('#impmsg').innerHTML='<p class="small neg">Das ist keine Left-Seat-Datei.</p>';return}IMP=j;
+ const has=[j.J&&j.J.ac?'Privatjet':'',j.AL&&j.AL.fleet&&j.AL.fleet.length?'Airline (Angestellter)':'',j.O&&j.O.air&&j.O.air.n?'Airline (Inhaber): '+esc(j.O.air.n):''].filter(Boolean).join(', ')||'keine Karriere';
+ $('#impmsg').innerHTML=`<p class="small">Datei${j.at?' vom '+fT(j.at):''} mit: ${has}.<br>Laden ersetzt deinen aktuellen Spielstand in diesem Browser.</p><div class="btns" style="margin:0"><button class="pri" data-a="impgo">Jetzt laden</button></div>`};r.readAsText(file)}
+function impGo(){const j=IMP;if(!j)return;SH=j.SH;SH.my=SH.my||[];J=j.J||null;AL=j.AL||null;O=j.O||null;IMP=null;saveAll();render();scrollTo(0,0);toast('Spielstand geladen.')}
 function vSave(){return `<section class="card" style="margin-top:24px"><h3>Spielstand</h3><p class="small" style="margin-top:0">Alle Karrieren werden in diesem Browser gespeichert. Online-Airlines liegen zusätzlich in der gemeinsamen Datenbank. Für ein anderes Gerät kopierst du den Code und fügst ihn dort ein.</p>
- <textarea id="code" readonly>${code()}</textarea><div class="btns" style="margin-top:8px"><button data-a="copy" data-id="code">Code kopieren</button></div>
+ ${fileBox()}<p class="small">Oder per Code:</p><textarea id="code" readonly>${code()}</textarea><div class="btns" style="margin-top:8px"><button data-a="copy" data-id="code">Code kopieren</button></div>
  <form data-f="imp" style="display:grid;gap:10px;margin-top:18px"><label>Spielstand laden<textarea name="c" placeholder="Code hier einfügen"></textarea></label><div><button>Laden</button></div></form>
  <div class="btns" style="margin-top:24px"><button data-a="reset">Diese Karriere zurücksetzen</button></div></section>`}
 
@@ -142,11 +153,11 @@ function mapMount(){const cv=$('#map');if(!cv||!MQ){MQ=null;MP=null;return}prepW
 function clockHTML(){const t=now();return `${fT(t)} <small>· ${fZ(t)}</small>`}
 function tabsHTML(tabs,cur){return `<nav class="tabs"><div class="scroll">${tabs.map(t=>`<button data-a="tab" data-id="${t[0]}" class="${cur===t[0]?'on':''}">${t[1]}</button>`).join('')}</div></nav>`}
 function headHTML(o){return `<header class="top"><div class="tin"><div class="who"><div class="op">${o.op}</div><h1>Kpt. ${esc(o.pilot)}</h1>
- <div class="rk"><span>${esc(o.rank)}</span><div class="bar"><i style="width:${o.pr}%"></i></div><small>${o.xpTxt}</small><button class="mode" data-a="mode">Karriere wechseln</button></div></div>
+ <div class="rk"><span>${esc(o.rank)}</span><div class="bar"><i style="width:${o.pr}%"></i></div><small>${o.xpTxt}</small><button class="mode" data-a="mode">Karriere wechseln</button><small class="saved" id="saved">${LASTSAVE?'Gespeichert '+fH(LASTSAVE):'Speichert automatisch'}</small></div></div>
  <dl class="stats">${o.stats.map(s=>`<div><dt>${s[0]}</dt><dd${s[2]?` id="${s[2]}"`:''}>${s[1]}</dd></div>`).join('')}</dl></div></header>`}
 function renderChoose(){const C=[['jet','Privatjet-Charter','Aufträge von Geschäftsleuten, Familien, Touren und Königshäusern. Du wählst, was du fliegst.',J&&J.ac],
  ['air','Airline · Angestellter','Fiktive Airline, Firmenflotte, Dienstplan mit Tauschbörse, Gehalt und Rangaufstieg.',AL&&AL.fleet&&AL.fleet.length],
  ['own','Airline · Inhaber','Eigene Airline gründen: Flugzeuge kaufen oder leasen, Crews einstellen, Strecken eröffnen und selbst mitfliegen.',O&&O.air&&O.air.n]];
  $('#app').innerHTML=`<header class="top hero"><div class="tin"><div class="who"><div class="op">Karriere-Modus für deinen Flugsimulator</div><h1>Left Seat</h1>
  <p>Du sitzt links. Wähle deine Karriere. Alle laufen getrennt und in Echtzeit, du kannst jederzeit wechseln.</p></div></div></header>
- <main class="band"><div class="wrap g3">${C.map(c=>`<button class="choice" data-a="pickmode" data-id="${c[0]}"><b>${c[1]}</b><span>${c[2]}</span><em>${c[3]?'Weiterspielen':'Neu starten'}</em></button>`).join('')}</div></main>`}
+ <main class="band"><div class="wrap g3">${C.map(c=>`<button class="choice" data-a="pickmode" data-id="${c[0]}"><b>${c[1]}</b><span>${c[2]}</span><em>${c[3]?'Weiterspielen':'Neu starten'}</em></button>`).join('')}</div><div class="wrap" style="margin-top:28px"><section class="card"><h3>Spielstand</h3><p class="small" style="margin-top:0">Left Seat speichert automatisch in diesem Browser. Mit einer Datei sicherst du alle Karrieren oder nimmst sie auf ein anderes Gerät mit.</p>${fileBox()}</section></div></main>`}

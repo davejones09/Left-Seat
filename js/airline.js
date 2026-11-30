@@ -24,7 +24,7 @@ const conflicts=p=>AL.pr.filter(x=>duty(x)&&x.days.some(d=>p.days.includes(d)));
 function pickDest(ac,from,minD,maxD,minSz,ex){const c=APL.filter(a=>a.i!==from.i&&!(ex||[]).includes(a.i)&&a.rwy>=ac.rwy&&a.sz>=minSz).map(a=>({a,d:dist(from,a)})).filter(x=>x.d>=minD&&x.d<=Math.min(maxD,ac.range*.9));
  return c.length?wpick(c,x=>x.a.sz**1.6).a:null}
 function rndEv(){if(Math.random()>.28)return null;const e=pick(EVS);return{t:e[0],dl:e[1]}}
-function mkSec(ac,f,t,dep,fn){const d=Math.round(dist(A[f],A[t])),bm=blockMin(d,ac.kt),fr=isFr(ac);return{fn,f,t,d,dep,arr:dep+bm*MIN,bm,ak:ac.key,reg:ac.reg,pax:fr?0:Math.round(ac.pax*(.62+Math.random()*.36)),kg:fr?Math.round(plOf(ac)*(.55+Math.random()*.43)/100)*100:0,cg:fr?cgPick():null,st:'plan',ev:rndEv()}}
+function mkSec(ac,f,t,dep,fn){const d=Math.round(dist(A[f],A[t])),bm=bmFT(f,t,ac.kt),fr=isFr(ac);return{fn,f,t,d,dep,arr:dep+bm*MIN,bm,ak:ac.key,reg:ac.reg,pax:fr?0:Math.round(ac.pax*(.62+Math.random()*.36)),kg:fr?Math.round(plOf(ac)*(.55+Math.random()*.43)/100)*100:0,cg:fr?cgPick():null,st:'plan',ev:rndEv()}}
 function pickCDest(ac,from,minD,maxD,minSz,ex){const c=APL.filter(a=>a.i!==from.i&&!(ex||[]).includes(a.i)&&a.rwy>=ac.rwy&&a.sz>=minSz).map(a=>({a,d:dist(from,a)})).filter(x=>x.d>=minD&&x.d<=Math.min(maxD,ac.range*.9));return c.length?wpick(c,x=>x.a.sz*(isCargoHub(x.a)?5:1)).a:null}
 function bCargo(k,earliest){const fl=fleetAc().filter(isFr);if(!fl.length)return null;const ac=pick(fl),g=alGroup(ac.cls),hub=A[AL.hub];
  if(g==='W'){const rep=r5(Math.max(keyMs(k,ri(19,22),pick([0,20,40])),earliest));if(dayKey(rep)!==k)return null;const a=pickCDest(ac,hub,1800,9000,2);if(!a)return null;const s1=chain(ac,[hub.i,a.i],rep+75*MIN)[0];if(s1.arr+30*MIN-rep>17*HR)return null;

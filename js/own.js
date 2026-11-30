@@ -23,12 +23,12 @@ function feedU(txt){feed(now(),(isMP()?O.pilot+': ':'')+txt)}
 function feed(t,txt){O.feed.unshift({t,txt});if(O.feed.length>60)O.feed.length=60}
 function fuelP(k){const ev=typeof evFuel==='function'?evFuel(keyMs(k,12)):1;return +(fuelB(k)*ev).toFixed(3)}
 function fuelB(k){if(!D_().fuel)return .8;const v=(hsh('f'+k)+hsh('f'+addDays(k,-1))+hsh('f'+addDays(k,-2)))/3;return +(.8*(1+(v-.5)*.5*D_().fuel)).toFixed(3)}
-const rotMin=(r,a)=>{const d=dist(A[O.hub],A[r.t]),bm=blockMin(d,a.kt),g=grpOf(a);return 2*bm+2*TURNO[g]};
+const rotMin=(r,a)=>{const g=grpOf(a);return bmFT(O.hub,r.t,a.kt)+bmFT(r.t,O.hub,a.kt)+2*TURNO[g]};
 function util(fid,skip){const f=fItem(fid),a=fAc(f);if(!a)return 0;return O.routes.filter(r=>r.fid===fid&&r!==skip).reduce((s,r)=>s+r.freq*rotMin(r,a)/60,0)}
 const need=()=>{const n={R:0,N:0,W:0};O.fleet.forEach(f=>{const a=fAc(f);if(a)n[grpOf(a)]+=CREWN[grpOf(a)]});return n};
 function dayInsts(r,k){const f=fItem(r.fid),a=fAc(f);if(!a)return[];const di=((Math.floor(keyMs(k,12)/DAY))%7+7)%7,n=Math.floor((di+1)*r.freq/7)-Math.floor(di*r.freq/7);if(!n)return[];
- const[h,m]=r.dep.split(':').map(Number),d=Math.round(dist(A[O.hub],A[r.t])),bm=blockMin(d,a.kt),tu=TURNO[grpOf(a)]*MIN;let t=keyMs(k,h,m);const out=[];
- for(let j=0;j<n;j++){const o={id:`${r.id}|${k}|${j}|o`,rid:r.id,f:O.hub,t:r.t,dep:t,arr:t+bm*MIN,bm,d,fid:r.fid,fn:String(r.fn+j*2)};const b={id:`${r.id}|${k}|${j}|r`,rid:r.id,f:r.t,t:O.hub,dep:o.arr+tu,arr:o.arr+tu+bm*MIN,bm,d,fid:r.fid,fn:String(r.fn+j*2+1)};out.push(o,b);t=b.arr+tu}
+ const[h,m]=r.dep.split(':').map(Number),d=Math.round(dist(A[O.hub],A[r.t])),bm=bmFT(O.hub,r.t,a.kt),bm2=bmFT(r.t,O.hub,a.kt),tu=TURNO[grpOf(a)]*MIN;let t=keyMs(k,h,m);const out=[];
+ for(let j=0;j<n;j++){const o={id:`${r.id}|${k}|${j}|o`,rid:r.id,f:O.hub,t:r.t,dep:t,arr:t+bm*MIN,bm,d,fid:r.fid,fn:String(r.fn+j*2)};const b={id:`${r.id}|${k}|${j}|r`,rid:r.id,f:r.t,t:O.hub,dep:o.arr+tu,arr:o.arr+tu+bm2*MIN,bm:bm2,d,fid:r.fid,fn:String(r.fn+j*2+1)};out.push(o,b);t=b.arr+tu}
  return out.filter(x=>x.dep>=r.created)}
 function mxInsts(){const out=[];for(const f of O.fleet){const m=f.mx;if(!m||m.k==='A'||!m.d)continue;const b={rid:null,fid:f.id,bm:m.bm,d:m.d,ferry:1};out.push(Object.assign({id:`MX|${f.id}|${m.n}|o`,f:O.hub,t:m.mro,dep:m.od,arr:m.oa,fn:'9'+pad(m.n%100)+'1'},b),Object.assign({id:`MX|${f.id}|${m.n}|r`,f:m.mro,t:O.hub,dep:m.rd,arr:m.ra,fn:'9'+pad(m.n%100)+'2'},b))}return out}
 const mxEnd=m=>m.k==='A'?m.until:m.ra;
@@ -53,12 +53,12 @@ function settle(x,self){const L=led(monthKey(x.dep)),why=cxReason(x);if(why&&!se
  if(f0){f0.aBh=(f0.aBh||0)+x.bm/60;f0.cBh=(f0.cBh||0)+x.bm/60}
  if(e.cargo){L.rev.cargo=(L.rev.cargo||0)+e.crg;L.kg=(L.kg||0)+e.kg;L.kgc=(L.kgc||0)+e.cap}else{L.rev.tix+=e.tix;L.rev.anc+=e.anc;L.pax+=e.pax;L.seats+=e.seats}L.fl++;if(!late)L.otp++;
  if(self&&self.save){L.rev.oth+=self.save}const rs=x.rid?(O.rs[x.rid]||(O.rs[x.rid]={fl:0,pax:0,seats:0,profit:0})):{fl:0,pax:0,seats:0,profit:0};rs.fl++;rs.pax+=e.cargo?e.kg:e.pax;rs.seats+=e.cargo?e.cap:e.seats;rs.profit+=e.profit;
- O.money+=e.profit+(self&&self.save||0);const f=fItem(x.fid);if(f)f.bh=(f.bh||0)+x.bm/60;O.rep=clamp(O.rep+(late?-.15:.06),0,100);
+ const inc=aoBonus(x,e);if(inc){L.rev.inc=(L.rev.inc||0)+inc;rs.profit+=inc;O.money+=inc}O.money+=e.profit+(self&&self.save||0);const f=fItem(x.fid);if(f)f.bh=(f.bh||0)+x.bm/60;O.rep=clamp(O.rep+(late?-.15:.06),0,100);
  feed(x.arr,`${O.air.icao}${x.fn} ${x.f}–${x.t}${self?' (geflogen von '+O.pilot+')':''}: ${e.cargo?(e.kg/1000).toFixed(1)+'/'+(e.cap/1000).toFixed(0)+' t '+CG[e.cg].n:e.pax+'/'+e.seats+' Pax'}, ${e.profit>=0?'+':''}${eur(e.profit)}${late?', verspätet':''}.`);return e}
 function chargeDay(k){const L=led(k.slice(0,7)),staff=Object.keys(O.crews).reduce((s,g)=>s+O.crews[g]*CREWC[g],0)/30,lease=O.fleet.filter(f=>f.mode==='lease').reduce((s,f)=>s+f.lease,0)/30,
  ins=O.fleet.reduce((s,f)=>{const a=fAc(f);return s+(a?acVal(a)*.0006:0)},0)/30;let loan=0;if(O.loan.rem>0){loan=Math.min(O.loan.pay/30,O.loan.rem*(1+.06/365));O.loan.rem=Math.max(0,O.loan.rem*(1+.06/365)-loan)}
  const od=O.money<0?-O.money*D_().od/30:0;L.cost.staff+=staff;L.cost.lease+=lease;L.cost.ins+=ins;L.cost.loan+=loan;L.cost.od+=od;O.money-=staff+lease+ins+loan+od;
- O.fleet.forEach(f=>{if(f.mode==='buy')f.age=(f.age||0)+1/365});rollEvents(k);O.extra=(O.extra||[]).filter(x=>x.arr>now()-3*DAY)}
+ O.fleet.forEach(f=>{if(f.mode==='buy')f.age=(f.age||0)+1/365});rollEvents(k);aoRoll(k);O.extra=(O.extra||[]).filter(x=>x.arr>now()-3*DAY)}
 function oSim(){const t=now();let ch=false;if(O.fleet.length&&!O.fleet.some(f=>f.from<=t)){const f=O.fleet.reduce((x,y)=>y.from<x.from?y:x);f.from=t;ch=true;feedU(`${f.reg} wurde vorzeitig ausgeliefert, dein erstes Flugzeug ist einsatzbereit.`)}const today=dayKey(t);if(!O.lastDay)O.lastDay=today;
  let guard=0;while(O.lastDay<today&&guard++<70){O.lastDay=addDays(O.lastDay,1);chargeDay(O.lastDay);ch=true}
  const from=Math.max(O.lastSim||t,t-60*DAY);if(t-from>=MIN){for(const x of insts(from,t,'arr')){const c=O.claims[x.id];if(c&&c.st!=='rel')continue;settle(x);ch=true}O.lastSim=t}
@@ -69,7 +69,7 @@ function oSim(){const t=now();let ch=false;if(O.fleet.length&&!O.fleet.some(f=>f
  if(O.market.day!==today){genMarket();ch=true}return ch}
 function startMx(f,k,to){const a=fAc(f),g=grpOf(a),t=now(),n=f.mxn=(f.mxn||0)+1;let cost;
  if(k==='A'){f.mx={k,n,from:t,until:t+10*HR};cost=ACHK[g]}
- else{const mro=k==='P2F'?'EDDC':(O.hub==='EDDH'?'EINN':'EDDH'),d=O.hub===mro?0:Math.round(dist(A[O.hub],A[mro])),bm=d?blockMin(d,a.kt):0,od=r5(t+4*HR),oa=od+bm*MIN,rd=oa+(k==='P2F'?7:3)*DAY;f.mx={k,n,mro,from:od,d,bm,od,oa,rd,ra:rd+bm*MIN,to:to||null};cost=k==='P2F'?P2FC[g]||P2FC.N:CCHK[g]}
+ else{const mro=k==='P2F'?'EDDC':(O.hub==='EDDH'?'EINN':'EDDH'),d=O.hub===mro?0:Math.round(dist(A[O.hub],A[mro])),bm=d?bmFT(O.hub,mro,a.kt):0,od=r5(t+4*HR),oa=od+bm*MIN,rd=oa+(k==='P2F'?7:3)*DAY;f.mx={k,n,mro,from:od,d,bm,od,oa,rd,ra:rd+bm*MIN,to:to||null};cost=k==='P2F'?P2FC[g]||P2FC.N:CCHK[g]}
  O.money-=cost;led(monthKey(t)).cost.mx+=cost;feedU(`${f.reg}: ${mxName(f.mx)} geplant (${eur(cost)}). ${k==='A'?'10 Stunden am Boden.':'Überführung am '+fT(f.mx.od)+', zurück ab '+fT(f.mx.ra)+'.'}`)}
 function oConvert(id){const f=fItem(id),a=fAc(f),tk=a&&convKey(a);if(!tk)return;if((O.ctype||'pax')==='pax')return toast('Stell die Firma unter „Firma“ erst auf Fracht oder Mischbetrieb.');if(f.mx)return toast('Das Flugzeug ist gerade in der Wartung.');
  const c=P2FC[grpOf(a)]||P2FC.N;if(O.money<c&&O.diff!=='easy')return toast(`Der Umbau kostet ${mio(c)}.`);startMx(f,'P2F',tk);saveAll();render();toast('Umbau beauftragt. Die Überführung nach Dresden steht im Flugplan.')}
@@ -102,7 +102,7 @@ function oTop(){const L=led(monthKey(now())),pr=pnl(L).res;
  stats:[['Konto',`<span class="${O.money<0?'warn':''}">${mio(O.money)}</span>`],['Ergebnis Monat',`${pr>=0?'+':''}${mio(pr)}`],['Flotte',`${O.fleet.length} <small>· ${O.routes.length} Strecken</small>`],['Zeit',clockHTML(),'clk'],['Kraftstoff',`${fuelP(dayKey(now())).toLocaleString('de-DE')} <small>€/kg</small>`]]})
  +tabsHTML([['dash','Übersicht'],['plan','Flugplan'],['flight',O.active?'Aktiver Flug ●':'Flug'],['fleet','Flotte & Markt'],['routes','Strecken'],['staff','Personal'],['fin','Finanzen'],['log','Logbuch'],['company','Firma']],O.tab)}
 function netMap(key,hi){const hub=A[O.hub];mapQueue({key,routes:O.routes.map(r=>({a:hub,b:A[r.t],hi:r.id===hi})),marks:[{a:hub,cls:'here',label:hub.i+' · '+hub.c,bold:1},...O.routes.map(r=>({a:A[r.t],label:r.t,bold:r.id===hi}))]})}
-function pnl(L){const rev=L.rev.tix+L.rev.anc+(L.rev.cargo||0)+L.rev.oth,cost=Object.values(L.cost).reduce((a,b)=>a+b,0);return{rev,cost,res:rev-cost}}
+function pnl(L){const rev=L.rev.tix+L.rev.anc+(L.rev.cargo||0)+L.rev.oth+(L.rev.inc||0),cost=Object.values(L.cost).reduce((a,b)=>a+b,0);return{rev,cost,res:rev-cost}}
 function oDash(){const L=led(monthKey(now())),P=pnl(L),up=insts(now(),now()+12*HR,'dep').slice(0,6);netMap('own-net');if(MQ){const live=Object.values(O.claims).filter(c=>c.st==='air'||c.st==='plan');live.forEach(c=>{MQ.routes.push({a:A[c.x.f],b:A[c.x.t],hi:1});MQ.marks.push({a:A[c.x.t],label:`${O.air.icao}${c.x.fn} · ${c.pilot||''}`,bold:1})})}
  const hint=!O.fleet.length?'Starte im Tab „Flotte & Markt“: Kauf oder least dein erstes Flugzeug.':!O.routes.length?'Leg im Tab „Strecken“ deine erste Strecke an.':Object.keys(need()).some(g=>O.crews[g]<need()[g])?'Dir fehlen Crews. Im Tab „Personal“ stellst du sie mit einem Klick ein.':null;
  return `${O.note?`<p class="notice">${esc(O.note)} <button data-a="onote">OK</button></p>`:''}${hint?`<p class="notice"><span><b>Nächster Schritt:</b> ${hint}</span></p>`:''}
@@ -145,7 +145,7 @@ function routeForm(){const fl=O.fleet.filter(f=>fAc(f));if(!fl.length)return'<p 
  <p class="small" id="rprev"></p><div id="rweek"></div><div class="btns" style="margin:0"><button class="pri">Strecke eröffnen</button><button type="button" data-a="rfree">Nächste freie Zeit</button></div></form>`}
 function destOpts(fid){const a=fAc(fItem(fid)),hub=A[O.hub];if(!a)return'';const L=APL.filter(x=>x.i!==hub.i&&x.rwy>=a.rwy&&dist(hub,x)<=a.range*.9&&dist(hub,x)>=80).map(x=>({x,d:Math.round(dist(hub,x))}));const best=L.filter(o=>!O.routes.some(r=>r.t===o.x.i)).sort((p,q)=>(q.x.sz-p.x.sz)||(Math.abs(p.d-Math.min(900,a.range*.4))-Math.abs(q.d-Math.min(900,a.range*.4))))[0];return L.sort((p,q)=>p.x.c.localeCompare(q.x.c,'de')).map(o=>`<option value="${o.x.i}"${best&&o===best?' selected':''}>${esc(o.x.c)} · ${o.x.i} · ${o.d} nm${CURF[o.x.i]&&CURF[o.x.i].w.some(w=>w[2]==='h')?' · Sperrzeit':''}</option>`).join('')}
 function routePreview(){const p=$('#rprev');if(!p)return;const fid=$('#rfid').value,t=$('#rt').value,freq=+($('[name=freq]').value)||1,tier=$('[name=tier]').value,f=fItem(fid),a=fAc(f);if(!a||!t)return;
- const r={id:'tmp',t,fid,freq,tier,dep:'07:00',fn:0,created:0},rot=rotMin(r,a),u=util(fid)+freq*rot/60,x={id:'tmp|x',rid:'tmp',d:Math.round(dist(A[O.hub],A[t])),bm:blockMin(dist(A[O.hub],A[t]),a.kt),dep:now(),fid,t};
+ const r={id:'tmp',t,fid,freq,tier,dep:'07:00',fn:0,created:0},rot=rotMin(r,a),u=util(fid)+freq*rot/60,x={id:'tmp|x',rid:'tmp',d:Math.round(dist(A[O.hub],A[t])),bm:bmFT(O.hub,t,a.kt),dep:now(),fid,t};
  O.routes.push(r);const e=econX(x);O.routes.pop();
  p.innerHTML=`Blockzeit ${dur(x.bm)} je Richtung · Umlauf ${dur(rot)} · Flugzeug danach <b class="${u>140?'neg':''}">${Math.round(u)} / 140 h pro Woche</b> · erwartet ca. <b>${Math.round(e.lf*100)} %</b> Auslastung, <b class="${e.profit<0?'neg':'pos'}">${e.profit>=0?'+':''}${eur(e.profit)}</b> pro Flug (ohne Fixkosten).${cfText(O.hub)?`<br>${O.hub}: ${cfText(O.hub)}`:''}${cfText(t)?`<br>${t}: ${cfText(t)}`:''}`;
  const c=routeCheck(fid,t,freq,$('[name=dep]').value||'07:00'),w=$('#rweek');if(w)w.innerHTML=weekHTML(c)+(c.hard.length?`<p class="small"><b class="neg">So geht es nicht:</b><br>${cfGrp(c.hard).slice(0,4).join('<br>')}${cfGrp(c.hard).length>4?`<br>… und ${cfGrp(c.hard).length-4} weitere`:''}</p>`:'')+(c.soft.length?`<p class="small"><b>Hinweis:</b> ${cfGrp(c.soft).slice(0,3).join('<br>')}</p>`:'')}
@@ -168,9 +168,9 @@ function weekHTML(c){const hub=O.hub;const row=k=>{const d0=keyMs(k,0),d1=keyMs(
 function rFree(){const fid=$('#rfid').value,t=$('#rt').value,freq=+($('[name=freq]').value)||1,inp=$('[name=dep]'),s=_cm(inp.value||'07:00');
  for(const strict of[1,0])for(let i=0;i<288;i++){const m=(s+i*5)%1440,v=pad(Math.floor(m/60))+':'+pad(m%60),c=routeCheck(fid,t,freq,v);if(!c.hard.length&&!(strict&&c.soft.length)){inp.value=v;routePreview();return toast(i?`Abflug auf ${v} Uhr gesetzt.`:'Die Abflugzeit passt schon.')}}
  toast('Diese Woche gibt es keine passende Lücke. Weniger Flüge pro Woche oder ein anderes Flugzeug.')}
-function oRoutes(){netMap('own-routes');return `<div class="fl"><section>${routeForm()}</section><section>${mapHTML()}</section></div>
+function oRoutes(){netMap('own-routes');return `${aoHTML()}<div class="fl"><section>${routeForm()}</section><section>${mapHTML()}</section></div>
  <h2 style="margin-top:28px">Strecken</h2>${O.routes.length?`<div class="scroll"><table class="stack"><thead><tr><th>Strecke</th><th>Flugzeug</th><th class="num">Pro Woche</th><th class="num">Abflug</th><th>Preis</th><th class="num">Auslastung</th><th class="num">Ergebnis bisher</th><th>Konkurrenz</th><th></th></tr></thead><tbody>
- ${O.routes.map(r=>{const f=fItem(r.fid),s=O.rs[r.id];return `<tr><td><b>${O.hub} ⇄ ${r.t}</b><br><span class="small">${esc(A[r.t].c)} · ${esc(O.air.icao)}${r.fn}/${r.fn+1}</span></td><td>${f?esc(f.reg):'–'}</td>
+ ${O.routes.map(r=>{const f=fItem(r.fid),s=O.rs[r.id];return `<tr><td><b>${O.hub} ⇄ ${r.t}</b><br><span class="small">${esc(A[r.t].c)} · ${esc(O.air.icao)}${r.fn}/${r.fn+1}</span>${r.inc&&now()<r.inc.until?`<br><span class="small pos">${AOK[r.inc.kind]}${r.inc.kind!=='bonus'?'':' gebunden'} bis ${fDay(dayKey(r.inc.until))} · mind. ${r.inc.minF}×/Woche</span>`:''}</td><td>${f?esc(f.reg):'–'}</td>
  <td class="num"><button data-a="ofreq" data-id="${r.id}|-1" aria-label="Weniger">−</button> ${r.freq} <button data-a="ofreq" data-id="${r.id}|1" aria-label="Mehr">+</button></td><td class="num">${r.dep}</td><td>${TIER[r.tier].n}</td>
  <td class="num">${s&&s.seats?Math.round(s.pax/s.seats*100)+' %':'–'}</td><td class="num ${s&&s.profit<0?'neg':''}">${s?eur(s.profit):'–'}</td><td>${(O.comp||{})[r.t]?`<span class="neg small">${esc(O.comp[r.t].n)} (−${Math.round(O.comp[r.t].s*100)} %)</span>`:'<span class="small">keine</span>'}</td><td><button data-a="odelr" data-id="${r.id}">Einstellen</button></td></tr>`}).join('')}</tbody></table></div>`:'<p class="empty">Noch keine Strecken.</p>'}`}
 function oStaff(){const nd=need();return `<h2>Personal</h2><p class="small" style="margin-top:-6px">Pro Flugzeug brauchst du etwa ${CREWN.R} Crews (Langstrecke ${CREWN.W}). Eine Crew umfasst Cockpit und Kabine. Einstellen kostet einmalig ${eur(HIRE)} Schulung. Fehlen Crews, fallen Flüge aus.</p>
@@ -179,7 +179,7 @@ function oStaff(){const nd=need();return `<h2>Personal</h2><p class="small" styl
  <p class="small">Personalkosten aktuell: ${eur(Object.keys(O.crews).reduce((s,g)=>s+O.crews[g]*CREWC[g],0))} pro Monat.</p>`}
 const CN={fuel:'Kraftstoff',fees:'Gebühren & Handling',mx:'Wartung',staff:'Personal',lease:'Leasing',loan:'Kredit',ins:'Versicherung',od:'Dispozinsen'};
 function oFin(){const ks=Object.keys(O.led).sort().reverse(),cur=monthKey(now()),L=led(cur),P=pnl(L),hist=ks.slice(0,6).reverse(),mx=Math.max(1,...hist.map(k=>Math.abs(pnl(O.led[k]).res)));
- return `<div class="fl"><section class="card"><h3>${fMonth(cur)} (laufend)</h3><table><tbody><tr><td>Ticketumsatz</td><td class="num">${eur(L.rev.tix)}</td></tr><tr><td>Zusatzerlöse</td><td class="num">${eur(L.rev.anc)}</td></tr>${L.rev.cargo?`<tr><td>Frachterlöse</td><td class="num">${eur(L.rev.cargo)}</td></tr>`:''}${L.rev.oth?`<tr><td>Gesparte Crewkosten</td><td class="num">${eur(L.rev.oth)}</td></tr>`:''}
+ return `<div class="fl"><section class="card"><h3>${fMonth(cur)} (laufend)</h3><table><tbody><tr><td>Ticketumsatz</td><td class="num">${eur(L.rev.tix)}</td></tr><tr><td>Zusatzerlöse</td><td class="num">${eur(L.rev.anc)}</td></tr>${L.rev.cargo?`<tr><td>Frachterlöse</td><td class="num">${eur(L.rev.cargo)}</td></tr>`:''}${L.rev.oth?`<tr><td>Gesparte Crewkosten</td><td class="num">${eur(L.rev.oth)}</td></tr>`:''}${L.rev.inc?`<tr><td>Flughafen-Förderung</td><td class="num">${eur(L.rev.inc)}</td></tr>`:''}
  ${Object.keys(CN).filter(k=>L.cost[k]).map(k=>`<tr><td>${CN[k]}</td><td class="num neg">−${eur(L.cost[k])}</td></tr>`).join('')}<tr><th>Ergebnis</th><th class="num ${P.res<0?'neg':'pos'}">${eur(P.res)}</th></tr>
  ${L.capex?`<tr><td class="small">Flugzeugkäufe (nicht im Ergebnis)</td><td class="num small">${eur(L.capex)}</td></tr>`:''}</tbody></table>
  <p class="small">${L.fl} Flüge · ${L.cx} ausgefallen · Sitzauslastung ${L.seats?Math.round(L.pax/L.seats*100):0} %${L.kgc?' · Frachtauslastung '+Math.round(L.kg/L.kgc*100)+' %':''} · Pünktlichkeit ${L.fl?Math.round(L.otp/L.fl*100):0} %</p></section>
@@ -208,3 +208,40 @@ function oFlightFO(c){const x=c.x,f=fItem(x.fid),a=fAc(f),F=A[x.f],T=A[x.t];mapQ
  <p class="small">Du fliegst rechts. Der Kapitän drückt Off-/On-Block und macht das Debriefing. Danach landet der Flug automatisch in deinem Logbuch.</p></section>
  <section class="card"><h3>Status</h3><div class="phase"><div><b>${c.st==='plan'?'Im Briefing':c.st==='air'?'Unterwegs seit '+fH(c.off):'Gelandet, Debriefing läuft'}</b></div></div>
  <div class="btns"><button data-a="oabort">Nicht mehr mitfliegen</button></div></section></div>${mapHTML()}`}
+
+/* ---------- Flughäfen werben um neue Strecken ---------- */
+const AOK={fee:'Gebührenrabatt',bonus:'Startbonus',guar:'Auslastungsgarantie'};
+function aoTxt(o){return o.kind==='fee'?`${o.pct} % Rabatt auf die Flughafengebühren für ${o.mo} Monate`:o.kind==='bonus'?`einen Startbonus von ${eur(o.cash)} (Strecke ${o.mo} Monate halten)`:`eine Auslastungsgarantie von ${o.lf} % für ${o.mo} Monate`}
+function aoRoll(k){O.aoff=(O.aoff||[]).filter(o=>o.exp>now());const fl=O.fleet.map(fAc).filter(Boolean);if(!fl.length||O.aoff.length>=3||Math.random()>.35)return;
+ const maxR=Math.max(...fl.map(a=>a.range))*.9,minRwy=Math.min(...fl.map(a=>a.rwy)),hub=A[O.hub],served=new Set([O.hub,...O.routes.map(r=>r.t),...O.aoff.map(o=>o.ap)]);
+ const c=APL.filter(a=>!served.has(a.i)&&a.rwy>=minRwy).map(a=>({a,d:dist(hub,a)})).filter(x=>x.d>=120&&x.d<=maxR);if(!c.length)return;
+ const ap=wpick(c,x=>x.a.sz<=1?5:x.a.sz===2?3:x.a.sz===3?1:.25).a,at=keyMs(k,ri(8,18),pick([0,15,30,45])),kind=pick(['fee','fee','bonus','guar']);
+ const o={id:nid('AO'),ap:ap.i,kind,mo:pick([6,9,12]),minF:ap.sz<=1?pick([3,4,5,7]):pick([5,7,10,14]),at,exp:at+3*DAY};
+ if(kind==='fee')o.pct=pick([30,40,50,60,70]);if(kind==='bonus')o.cash=ri(5,25)*10000;if(kind==='guar')o.lf=65;
+ O.aoff.push(o);feed(at,`${ap.c} (${ap.i}) bietet dir ${aoTxt(o)} an, wenn du mindestens ${o.minF}× pro Woche hinfliegst.`)}
+function aoBonus(x,e){const r=x.rid&&O.routes.find(q=>q.id===x.rid);if(!r||!r.inc||x.dep>r.inc.until||e.ferry)return 0;const i=r.inc;
+ if(i.kind==='fee')return Math.round(e.fees*i.pct/100);
+ if(i.kind==='guar'){const g=i.lf/100;if(e.cargo)return e.kg>0&&e.lf<g?Math.round((g*e.cap-e.kg)*e.crg/e.kg):0;return e.pax>0&&e.lf<g?Math.round((g*e.seats-e.pax)*(e.tix+e.anc)/e.pax):0}return 0}
+function aoApply(r){const ao=(O.aoff||[]).find(o=>o.ap===r.t&&o.exp>now());if(!ao)return'';if(r.freq<ao.minF)return ` Für die Förderung von ${A[r.t].c} brauchst du mindestens ${ao.minF} Flüge pro Woche.`;
+ r.inc={kind:ao.kind,pct:ao.pct,lf:ao.lf,cash:ao.cash,minF:ao.minF,from:now(),until:now()+ao.mo*30*DAY};if(ao.cash){O.money+=ao.cash;const L=led(monthKey(now()));L.rev.inc=(L.rev.inc||0)+ao.cash}
+ O.aoff=O.aoff.filter(o=>o!==ao);feed(now(),`Förderung von ${A[r.t].c} angenommen: ${aoTxt(ao)}.`);return ` Förderung aktiv: ${AOK[ao.kind]}.`}
+function aoBreak(r,why){if(!r||!r.inc||now()>=r.inc.until){if(r)delete r.inc;return}const i=r.inc;let t=`${why}: Die Förderung von ${A[r.t].c} endet.`;
+ if(i.cash){const back=Math.round(i.cash*(i.until-now())/(i.until-i.from));O.money-=back;const L=led(monthKey(now()));L.rev.inc=(L.rev.inc||0)-back;t+=` Du zahlst ${eur(back)} vom Startbonus zurück.`}delete r.inc;feed(now(),t);toast(t)}
+function aoTake(id){const o=(O.aoff||[]).find(x=>x.id===id);if(!o)return;const ap=A[o.ap],f=O.fleet.find(f=>{const a=fAc(f);return a&&ap.rwy>=a.rwy&&dist(A[O.hub],ap)<=a.range*.9});
+ if(!f)return toast('Keins deiner Flugzeuge kann diesen Flughafen anfliegen.');O.tab='routes';render();const s=$('#rfid');if(!s)return;s.value=f.id;$('#rt').innerHTML=destOpts(f.id);$('#rt').value=o.ap;$('[name=freq]').value=o.minF;routePreview();
+ $('[data-f=oroute]').scrollIntoView({behavior:'smooth',block:'start'});toast('Strecke vorbereitet. Wähle die Abflugzeit und eröffne sie.')}
+function aoHTML(){const L=(O.aoff||[]).filter(o=>o.exp>now());if(!L.length)return'';return `<h2 style="margin-bottom:12px">Angebote von Flughäfen</h2><div class="g3" style="margin-bottom:28px">${L.map(o=>{const ap=A[o.ap];return `<section class="card"><h3>${esc(ap.c)} <span class="small">${o.ap}</span></h3>
+ <p style="margin:6px 0"><b>${AOK[o.kind]}:</b> ${aoTxt(o)}.</p><p class="small" style="margin:0">Bedingung: mindestens ${o.minF} Flüge pro Woche · ${Math.round(dist(A[O.hub],ap))} nm ab ${O.hub}${cfText(o.ap)?' · '+cfText(o.ap):''}<br>Gilt bis ${fT(o.exp)}</p>
+ <div class="btns" style="margin:10px 0 0"><button class="pri" data-a="aotake" data-id="${o.id}">Annehmen</button><button data-a="aodel" data-id="${o.id}">Ablehnen</button></div></section>`}).join('')}</div>`}
+/* ---------- Bilanz nach Offline-Zeit ---------- */
+const SEEN='leftseat-seen';let OFFB=null;
+function ownTot(){let fl=0,cx=0,pax=0,kg=0,rev=0,cost=0;for(const k in O.led){const L=O.led[k],p=pnl(L);fl+=L.fl;cx+=L.cx;pax+=L.pax;kg+=L.kg||0;rev+=p.rev;cost+=p.cost}return{fl,cx,pax,kg,rev,cost,money:O.money}}
+function offCheck(){if(SH.mode!=='own'||!O||!O.air||!O.air.n||(isMP()&&!MPX.ok))return false;const id=O.mpAid||'local',all=ld(SEEN)||{},s=all[id],t=now(),c=ownTot();let ch=false;
+ if(s&&t-s.t>30*MIN&&!s.fly&&!O.active){OFFB={from:s.t,to:t,fl:c.fl-s.fl,cx:c.cx-s.cx,pax:c.pax-s.pax,kg:c.kg-s.kg,rev:c.rev-s.rev,cost:c.cost-s.cost,m0:s.money,m1:c.money,
+  ev:O.feed.filter(f=>f.t>s.t&&f.t<=t&&!/ Pax|\d t |fällt aus/.test(f.txt)).slice(0,6).map(f=>f.txt)};ch=true}
+ all[id]=Object.assign({t,fly:!!O.active},c);sv(SEEN,all);return ch}
+const gapTxt=ms=>{const m=Math.round(ms/MIN),d=Math.floor(m/1440),h=Math.floor(m%1440/60),mi=m%60;return d?`${d} ${d>1?'Tage':'Tag'} ${h} h`:h?`${h} h ${mi} min`:`${mi} min`};
+function offCard(){const b=OFFB;if(!b)return'';const res=b.rev-b.cost;return `<section class="card offb" style="margin-bottom:24px"><h3>Während du weg warst (${gapTxt(b.to-b.from)})</h3>
+ <dl class="offg"><div><dt>Flüge</dt><dd>${b.fl}${b.cx?` <span class="small neg">(${b.cx} ausgefallen)</span>`:''}</dd></div><div><dt>Passagiere</dt><dd>${b.pax.toLocaleString('de-DE')}</dd></div>${b.kg?`<div><dt>Fracht</dt><dd>${(b.kg/1000).toLocaleString('de-DE',{maximumFractionDigits:1})} t</dd></div>`:''}
+ <div><dt>Einnahmen</dt><dd>${eur(b.rev)}</dd></div><div><dt>Kosten</dt><dd>−${eur(b.cost)}</dd></div><div><dt>Ergebnis</dt><dd class="${res<0?'neg':'pos'}">${res>=0?'+':''}${eur(res)}</dd></div><div><dt>Kontostand</dt><dd>${eur(b.m0)} → <b>${eur(b.m1)}</b></dd></div></dl>
+ ${b.ev.length?`<p class="small" style="margin:10px 0 0"><b>Außerdem:</b><br>${b.ev.map(esc).join('<br>')}</p>`:''}<div class="btns" style="margin:12px 0 0"><button data-a="offok">Alles klar</button></div></section>`}
