@@ -12,8 +12,11 @@ function dist(a,b){const p1=rad(a.lat),p2=rad(b.lat),h=Math.sin((p2-p1)/2)**2+Ma
 function wpick(arr,w){if(!arr.length)return null;const ws=arr.map(w),t=ws.reduce((x,y)=>x+y,0);let r=Math.random()*t;for(let i=0;i<arr.length;i++){r-=ws[i];if(r<=0)return arr[i]}return arr[arr.length-1]}
 const amer=a=>a.lon<-30;
 /* Blockzeit: Umweg über Luftstraßen (+5 % und 30 nm für SID/STAR), Rollzeit 22 min, Wind (westwärts +5 %, ostwärts −3 %) */
-const windF=(a,b)=>{if(!a||!b)return 1;let dl=b.lon-a.lon;if(dl>180)dl-=360;if(dl<-180)dl+=360;return dl<-3?1.05:dl>3?.97:1};
-const blockMin=(d,kt,wf=1)=>Math.round((d*1.05+30)/(kt*.87)*60*wf+22);
+/* Wind wirkt nur anteilig nach Ost-West-Anteil der Strecke */
+const windF=(a,b)=>{if(!a||!b)return 1;let dl=b.lon-a.lon;if(dl>180)dl-=360;if(dl<-180)dl+=360;const dx=dl*Math.cos((a.lat+b.lat)/2*Math.PI/180),dy=b.lat-a.lat,h=Math.hypot(dx,dy);if(h<.1)return 1;const ew=clamp((Math.abs(dx)/h-.5)/.5,0,1);return 1+(dx<0?.05:-.03)*ew};
+const blockMin=(d,kt,wf=1)=>Math.round((d*1.05+30)/(kt*.87)*60*wf+22+(d<500?5:0));
+/* Kurs in Grad (0–360) */
+const brg=(a,b)=>{const r=Math.PI/180,y=Math.sin((b.lon-a.lon)*r)*Math.cos(b.lat*r),x=Math.cos(a.lat*r)*Math.sin(b.lat*r)-Math.sin(a.lat*r)*Math.cos(b.lat*r)*Math.cos((b.lon-a.lon)*r);return(Math.atan2(y,x)/r+360)%360};
 const bmFT=(f,t,kt)=>blockMin(dist(A[f],A[t]),kt,windF(A[f],A[t]));
 
 /* ---------- Echtzeit (deutsche Zeit + UTC) ---------- */
@@ -66,8 +69,13 @@ function afBlock(a,op,id){return `<table><tbody>${afRows(a,op).map(r=>`<tr><td>$
 const SBHOW=sb=>`<p class="small">In SimBrief unter „Airframes“ ein neues Airframe auf Basis von ${esc(sb)} anlegen, diese Werte eintragen und speichern. Trägst du die Airframe-ID hier ein, nutzt jeder Flugplan direkt dein Airframe. So geht's auch mit fiktiven Mustern. Die Gewichte sind Richtwerte, gleich sie mit deinem Add-on ab.</p>`;
 function sbLink(p){const d=new Date(p.dep),M=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
  const q={airline:p.airline,fltnum:p.fltnum,type:p.type,orig:p.orig,dest:p.dest,date:pad(d.getUTCDate())+M[d.getUTCMonth()]+String(d.getUTCFullYear()).slice(2),deph:d.getUTCHours(),depm:d.getUTCMinutes(),steh:Math.floor(p.bm/60),stem:p.bm%60,reg:p.reg,pax:p.pax,fl:'FL'+p.fl,cpt:String(p.cpt||'').toUpperCase()};
- q.units='KGS';if(p.kg)q.cargo=(p.kg/1000).toFixed(1);if(p.altn)q.altn=p.altn;return'https://dispatch.simbrief.com/options/custom?'+new URLSearchParams(q).toString()}
-function cruiseFL(d,ac){const c=ac.ceil||410;return Math.min(c,d<250?250:d<600?350:d<1500?(c>=430?410:c):c)}
+ if(SH.sbOpt)delete q.fl;q.units='KGS';if(p.kg)q.cargo=(p.kg/1000).toFixed(1);if(p.altn)q.altn=p.altn;return'https://dispatch.simbrief.com/options/custom?'+new URLSearchParams(q).toString()}
+/* Reiseflughöhe: Band nach Entfernung, Halbkreisregel (ostwärts ungerade, westwärts gerade), schwer = tiefer, Zufall je Flug */
+function cruiseFL(d,ac,f,t,seed=.5,load=0){const c=ac.ceil||410;let lo,hi;if(d<120){lo=150;hi=220}else if(d<250){lo=230;hi=290}else if(d<450){lo=290;hi=350}else if(d<800){lo=330;hi=390}else{lo=c>=450?390:350;hi=c}
+ if(load>.85&&d>1500)hi-=20;hi=Math.min(hi,c);lo=Math.min(lo,hi);const east=f&&t&&A[f]&&A[t]?brg(A[f],A[t])<180:true,ok=x=>((x/10)%2===1)===east,lv=[];
+ for(let x=lo;x<=hi;x+=10)if(ok(x))lv.push(x);if(!lv.length)lv.push(ok(hi)?hi:hi-10);return lv[Math.min(lv.length-1,Math.floor(seed*lv.length))]}
+const sbOptHTML=()=>`<label class="chk small"><input type="checkbox" id="sbopt"${SH.sbOpt?' checked':''}> Flughöhe von SimBrief optimieren lassen (inkl. Step Climbs)</label>`;
+const flTxt=fl=>SH.sbOpt?`von SimBrief optimiert (Vorschlag FL${fl})`:'FL'+fl;
 function altnFor(t,rwy){const x=APL.filter(a=>a.i!==t.i&&a.rwy>=rwy).map(a=>({a,d:dist(t,a)})).sort((p,q)=>p.d-q.d)[0];return x||null}
 
 /* Werkstatt (geteilt zwischen beiden Karrieren) */

@@ -36,3 +36,6 @@
 ].forEach(a=>{ACS.push(a);if(!SBT.includes(a.sb))SBT.push(a.sb)});
 SBT.sort();
 Object.assign(CONV,{'757-200':'757-200F','747-400':'747-400F'});
+/* Übliche Reisegeschwindigkeit (TAS) statt Höchstgeschwindigkeit bei Regionaljets */
+const KTU={'ERJ-135':415,'ERJ-140':415,'ERJ-145':415,'ERJ-145XR':415,'E170':430,'E175':430,'E190':435,'E195':435,'CRJ900':440};
+ACS.forEach(a=>{if(a.seg==='air'&&a.mfr!=='ATR'&&KTU[a.n])a.kt=KTU[a.n]});
