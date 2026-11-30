@@ -63,6 +63,9 @@ Drei getrennte Karrieren, alle in Echtzeit: **Privatjet-Charter**, **Airline (An
 ## Starten
 `index.html` im Browser öffnen. Keine Installation nötig.
 
+## Neue Version veröffentlichen
+In `index.html` hängt an jeder Datei eine Versionsnummer (`?v=…`). Bei jedem Update wird sie erhöht, damit Browser und GitHub Pages sofort die neuen Dateien laden statt alter aus dem Zwischenspeicher.
+
 ## Aufbau
 - `index.html`, `style.css`
 - `js/world.js` – Kartendaten (Natural Earth 1:50m, gemeinfrei)
