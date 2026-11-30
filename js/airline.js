@@ -64,10 +64,11 @@ function genRoster(){const today=dayKey(now());let ch=false;
   if(!p&&!ofr&&r<.2&&!covered(k1)&&!covered(k2))p=bLong(k,earliest);
   if(!p&&!ofr&&r<.5&&!covered(k1)&&!isOffDay(k1))p=bNight(k,earliest);
   if(!p&&r>.9)p=bRes(k);if(!p&&!ofr)p=bShort(k,earliest);if(!p)p=(ofr?bCargo:bShort)(k,earliest);
+  if(p&&!cfOk(p)){p=null;for(let t=0;t<5&&!p;t++){const q=(ofr?bCargo:bShort)(k,earliest);if(cfOk(q))p=q}if(!p)p=bRes(k)}
   if(p&&p.days.some(d=>d!==k&&covered(d)))p=null;AL.pr.push(p||bFree(k))}
  const cut=now()-3*DAY;AL.pr=AL.pr.filter(p=>p.end>cut||p.secs.some(s=>s.st==='act'));AL.pr.sort((a,b)=>a.rep-b.rep);return ch}
 function genPool(){const today=dayKey(now());if(AL.pool.day===today&&AL.pool.list.length)return;const list=[];
- for(let n=0;n<10&&list.length<4;n++){const k=addDays(today,ri(1,7)),r=Math.random();const fr=fleetAc().some(isFr),ofr=fr&&!fleetAc().some(a=>!isFr(a));let p=(fr&&(ofr||r<.35))?bCargo(k,now()+2*HR):r<.3?bLong(k,now()+2*HR):r<.55?bNight(k,now()+2*HR):bShort(k,now()+2*HR);if(p)list.push(p)}AL.pool={day:today,list}}
+ for(let n=0;n<10&&list.length<4;n++){const k=addDays(today,ri(1,7)),r=Math.random();const fr=fleetAc().some(isFr),ofr=fr&&!fleetAc().some(a=>!isFr(a));let p=(fr&&(ofr||r<.35))?bCargo(k,now()+2*HR):r<.3?bLong(k,now()+2*HR):r<.55?bNight(k,now()+2*HR):bShort(k,now()+2*HR);if(cfOk(p))list.push(p)}AL.pool={day:today,list}}
 function takeCheck(p){const cs=conflicts(p);if(cs.some(started))return'Kollidiert mit einem Dienst, der schon läuft.';if(cs.length&&swapsLeft()<=0)return'Diesen Monat sind keine Tausche mehr frei.';
  if(prevEnd(p.rep,cs)+12*HR>p.rep)return'Zu wenig Ruhezeit nach deinem vorherigen Dienst.';if(p.end+12*HR>nextRep(p.end,cs))return'Zu wenig Ruhezeit vor deinem nächsten Dienst.';if(p.rep<now()+HR)return'Dieser Dienst beginnt zu bald.';return null}
 function aTake(id){const p=AL.pool.list.find(x=>x.id===id);if(!p)return;const err=takeCheck(p);if(err)return toast(err);const cs=conflicts(p);if(cs.length)AL.swaps.n++;
