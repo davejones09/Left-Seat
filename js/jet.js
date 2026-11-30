@@ -16,7 +16,7 @@ const tierOk=t=>t===1||(t===2&&jRank()>=1)||(t===3&&jRank()>=3&&J.quals.includes
 function missing(f,t){const m=new Set([...f.q,...t.q]);if(amer(f)!==amer(t))m.add('ocean');return[...m].filter(q=>!J.quals.includes(q))}
 const okDest=(f,a)=>{const d=dist(f,a);return a.i!==f.i&&d>=60&&d<=J.ac.range*.9&&a.rwy>=J.ac.rwy};
 const bsize=()=>J.rep<20?3:J.rep<40?4:J.rep>=80?7:6;
-const jBm=d=>blockMin(d,J.ac.kt);
+const jBm=(d,f,t)=>f&&t?bmFT(f,t,J.ac.kt):blockMin(d,J.ac.kt);
 const jCap=()=>plOf(J.ac);
 function mkOffer(c,f,t,type,tour,dep){if(c.k==='crg'){const cg=pick(c.cg),kg=Math.round(ri(c.kg[0],Math.min(c.kg[1],jCap()))/10)*10;return{id:J.seq++,fn:String(ri(100,989)),c:c.id,f,t,d:Math.round(dist(A[f],A[t])),pax:0,kg,cg,dep:dep??r5(now()+(c.urgent?ri(9,24):ri(9,132))*5*MIN),type:type==='charter'?'cargo':type,tour,note:CG[cg].note}}
  const pax=ri(c.p[0],Math.min(c.p[1],J.ac.pax));
@@ -31,8 +31,8 @@ function genOffer(){const from=A[J.loc];const c=wpick(CU.filter(c=>tierOk(c.t)&&
  const a=wpick(cand,a=>(c.pref.some(t=>a.tags.includes(t))?3:1)*(missing(from,a).length?.3:1)*(c.far?Math.min(3,dist(from,a)/800):1)*(a.sz>=2?1.4:1)*(J.hot&&a.i===J.hot.ap?6:1));
  return mkOffer(c,from.i,a.i,c.k==='med'?'med':'charter',null)}
 function jFill(){const t=now(),n0=J.offers.length;J.offers=J.offers.filter(o=>o.f===J.loc&&t<=o.dep+60*MIN);const ch=J.offers.length!==n0;let reg=J.offers.filter(o=>!o.ex).length,n=0,add=0;
- while(reg<bsize()&&n++<40){const o=genOffer();if(o&&o.type!=='med'&&cfSec({f:o.f,t:o.t,dep:o.dep,arr:o.dep+jBm(o.d)*MIN}))continue;if(o){J.offers.push(o);reg++;add++}}return ch||add>0}
-function econ(o){const bm=jBm(o.d),bh=bm/60,cl=CL[J.ac.cls],m=RK[jRank()][2];
+ while(reg<bsize()&&n++<40){const o=genOffer();if(o&&o.type!=='med'&&cfSec({f:o.f,t:o.t,dep:o.dep,arr:o.dep+jBm(o.d,o.f,o.t)*MIN}))continue;if(o){J.offers.push(o);reg++;add++}}return ch||add>0}
+function econ(o){const bm=jBm(o.d,o.f,o.t),bh=bm/60,cl=CL[J.ac.cls],m=RK[jRank()][2];
  if(o.type==='ferry'||o.type==='empty'){const v=Math.round(cl.rate*bh/10)*10;return{bm,value:v,base:Math.round(cl.h*bh*m*(o.type==='empty'?.75:.6))+(o.home?150:0),bonus:o.pax?Math.round(v*.012):0,tip:0}}
  const hf=J.hot&&o.t===J.hot.ap?1.2:1;
  const c=CX[o.c],value=Math.round(cl.rate*bh/10)*10,tf=[0,1,1.3,1.7][c.t];
@@ -49,9 +49,9 @@ function dutyCheck(dep,bm){const report=Math.max(now(),dep-45*MIN),end=dep+bm*MI
  if(!(ds&&J.lastEnd&&report-J.lastEnd<12*HR)){ds=report;sec=0}
  if(end-ds>maxFDP(ds,sec+1))return{err:`Das überschreitet deine maximale Dienstzeit. Ausgeruht bist du ab ${fT(J.lastEnd+12*HR)}.`};return{ds,sec}}
 function jAccept(id){const o=J.offers.find(x=>x.id===id);if(!o||J.active)return;const l=lockOf(o);if(l.length)return toast('Gesperrt: '+l.join(', '));
- const dc=dutyCheck(o.dep,jBm(o.d));if(dc.err)return toast(dc.err);J.dutyStart=dc.ds;J.sectors=dc.sec;
+ const dc=dutyCheck(o.dep,jBm(o.d,o.f,o.t));if(dc.err)return toast(dc.err);J.dutyStart=dc.ds;J.sectors=dc.sec;
  o.st='plan';J.active=o;J.offers=J.offers.filter(x=>x!==o);J.last=null;J.tab='flight';saveAll();render();scrollTo(0,0)}
-function jFerry(to){if(J.active)return;const d=Math.round(dist(A[J.loc],A[to])),dep=r5(now()+30*MIN);const dc=dutyCheck(dep,jBm(d));if(dc.err)return toast(dc.err);
+function jFerry(to){if(J.active)return;const d=Math.round(dist(A[J.loc],A[to])),dep=r5(now()+30*MIN);const dc=dutyCheck(dep,jBm(d,J.loc,to));if(dc.err)return toast(dc.err);
  J.dutyStart=dc.ds;J.sectors=dc.sec;J.active={id:J.seq++,fn:String(ri(990,999)),c:null,f:J.loc,t:to,d,pax:0,dep,type:'ferry',note:'Positionierungsflug ohne Passagiere.',st:'plan'};J.last=null;J.tab='flight';saveAll();render();scrollTo(0,0)}
 function jComplete(inp){const o=J.active,e=econ(o),g=grade(o,inp,e.bm),sc=g.score,c=CX[o.c],r0=jRank(),msgs=[];
  let bonus=Math.round(e.bonus*sc/100);if(inp.div)bonus=Math.round(bonus*.5);const tip=sc>=85?Math.round(e.tip*(sc-80)/20):0;
