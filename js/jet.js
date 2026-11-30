@@ -31,7 +31,7 @@ function genOffer(){const from=A[J.loc];const c=wpick(CU.filter(c=>tierOk(c.t)&&
  const a=wpick(cand,a=>(c.pref.some(t=>a.tags.includes(t))?3:1)*(missing(from,a).length?.3:1)*(c.far?Math.min(3,dist(from,a)/800):1)*(a.sz>=2?1.4:1)*(J.hot&&a.i===J.hot.ap?6:1));
  return mkOffer(c,from.i,a.i,c.k==='med'?'med':'charter',null)}
 function jFill(){const t=now(),n0=J.offers.length;J.offers=J.offers.filter(o=>o.f===J.loc&&t<=o.dep+60*MIN);const ch=J.offers.length!==n0;let reg=J.offers.filter(o=>!o.ex).length,n=0,add=0;
- while(reg<bsize()&&n++<40){const o=genOffer();if(o){J.offers.push(o);reg++;add++}}return ch||add>0}
+ while(reg<bsize()&&n++<40){const o=genOffer();if(o&&o.type!=='med'&&cfSec({f:o.f,t:o.t,dep:o.dep,arr:o.dep+jBm(o.d)*MIN}))continue;if(o){J.offers.push(o);reg++;add++}}return ch||add>0}
 function econ(o){const bm=jBm(o.d),bh=bm/60,cl=CL[J.ac.cls],m=RK[jRank()][2];
  if(o.type==='ferry'||o.type==='empty'){const v=Math.round(cl.rate*bh/10)*10;return{bm,value:v,base:Math.round(cl.h*bh*m*(o.type==='empty'?.75:.6))+(o.home?150:0),bonus:o.pax?Math.round(v*.012):0,tip:0}}
  const hf=J.hot&&o.t===J.hot.ap?1.2:1;

@@ -110,3 +110,18 @@ details{border-top:1px solid var(--line);padding:4px 0}
 .bars{display:grid;gap:8px}.brow{display:grid;grid-template-columns:70px minmax(0,1fr) 110px;gap:12px;align-items:center}.btrack{height:14px;background:var(--line);border-radius:7px;overflow:hidden}.btrack i{display:block;height:100%;background:var(--pet2)}.btrack i.bneg{background:var(--bad)}
 .code{font:700 24px 'Barlow Condensed',sans-serif;letter-spacing:2px}
 .b-cargo{background:var(--sand);color:var(--ink)}
+/* Wochenplan im Flugplan-Editor */
+.week{display:grid;gap:3px;margin-top:6px}
+.wr{display:grid;grid-template-columns:76px 1fr;align-items:center;gap:8px}
+.wd{font-size:13px;color:var(--mute);white-space:nowrap}
+.wt{position:relative;height:24px;background:var(--sea);border-radius:4px;overflow:hidden}
+.wh .wt{height:16px;background:none;overflow:visible}
+.wh em{position:absolute;top:0;font-size:11px;font-style:normal;color:var(--mute)}
+.cfb{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(45deg,color-mix(in srgb,var(--bad) 35%,transparent) 0 4px,transparent 4px 8px)}
+.cfb.s{background:repeating-linear-gradient(45deg,color-mix(in srgb,var(--mute) 30%,transparent) 0 4px,transparent 4px 8px)}
+.wb{position:absolute;top:3px;bottom:3px;border-radius:3px;font-size:10px;font-weight:600;line-height:18px;color:#fff;overflow:hidden;white-space:nowrap;padding:0 3px}
+.wb span{display:block;overflow:hidden}
+.wb.old,.sw.old{background:var(--mute)}.wb.mx,.sw.mx{background:var(--pet2)}.wb.new,.sw.new{background:var(--acc)}.wb.bad,.sw.bad{background:var(--bad)}.wb.warn{background:#c99a12}
+.wleg{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}.sw{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.sw.cf{background:repeating-linear-gradient(45deg,color-mix(in srgb,var(--bad) 45%,transparent) 0 3px,transparent 3px 6px);border:1px solid var(--line)}
+@media(max-width:560px){.wb span{display:none}.wr{grid-template-columns:60px 1fr}}
