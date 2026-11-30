@@ -23,7 +23,16 @@ Drei getrennte Karrieren, alle in Echtzeit: **Privatjet-Charter**, **Airline (An
 - Betrieb läuft im Hintergrund weiter und wird beim Öffnen nachgerechnet
 - Jeden Flug selbst fliegen (SimBrief, Off-/On-Block), spart Crewkosten
 - Monatsabschluss, Kredit, Kraftstoffpreis, Betriebsprotokoll
-- Geplant: Multiplayer, Cargo-Ops, Wartung & Überführungen, Empty Legs, Ereignisse
+- Geplant: Cargo-Ops, Wartung & Überführungen, Empty Legs, Ereignisse
+
+## Multiplayer (nur in der Claude-Version)
+- Inhaber-Airline online stellen → 6-stelliger Einladungscode
+- Mitspieler brauchen die App geteilt mit Stufe **Editor** und treten per Code bei
+- Rollen: Inhaber, Mitinhaber, Flottenchef, Netzplaner, Pilot
+- Gemeinsame Flotte, Strecken, Kasse; Flüge werden für andere gesperrt, sobald jemand sie übernimmt
+- Zusammen fliegen: einer als Kapitän, einer als First Officer, beide bekommen den Logbucheintrag
+- Online-Status, Live-Flüge auf der Karte, Betriebsprotokoll mit Namen
+- Der Hintergrundbetrieb läuft immer nur bei einem Spieler, damit nichts doppelt abgerechnet wird
 
 ## Für alle
 - Echtzeit (deutsche Zeit + UTC), Off-Block/On-Block per Knopf, Ruhezeiten laufen real
@@ -46,6 +55,7 @@ Drei getrennte Karrieren, alle in Echtzeit: **Privatjet-Charter**, **Airline (An
 - `js/jet.js` – Privatjet-Karriere
 - `js/airline.js` – Airline-Karriere (Angestellter)
 - `js/own.js` – Airline-Inhaber
+- `js/mp.js` – Multiplayer (gemeinsame Datenbank der Claude-Version)
 - `js/main.js` – Start, Ereignisse, Echtzeit-Takt
 
 Gewichte und Leistungsdaten sind Richtwerte für die Simulation.

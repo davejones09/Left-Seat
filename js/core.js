@@ -37,7 +37,7 @@ function ld(k){try{const j=localStorage.getItem(k);return j?JSON.parse(j):null}c
 function sv(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 let SH=ld(K.sh)||{mode:null,my:[],wsEdit:null};SH.my=SH.my||[];
 let J=ld(K.jet),AL=ld(K.air),O=ld(K.own);
-function saveAll(){sv(K.sh,SH);if(J)sv(K.jet,J);if(AL)sv(K.air,AL);if(O)sv(K.own,O)}
+function saveAll(){sv(K.sh,SH);if(J)sv(K.jet,J);if(AL)sv(K.air,AL);if(O){sv(K.own,O);if(typeof mpPush==='function'&&O.mpAid)mpPush()}}
 
 let _tt;function toast(m){const t=$('#toast');if(!t)return;t.textContent=m;t.classList.add('on');clearTimeout(_tt);_tt=setTimeout(()=>t.classList.remove('on'),4200)}
 
@@ -74,7 +74,7 @@ function vWorkshop(activeKeys){const ed=SH.wsEdit!=null?SH.my.find(a=>a.id===SH.
  <div class="g2"><label>Werte aus Vorlage übernehmen<select id="tpl"><option value="">Ohne Vorlage</option>${ACS.map((a,i)=>`<option value="${i}">${esc(acName(a))}</option>`).join('')}</select></label></div>
  <div id="wsf">${wsFields(ed)}</div><div class="btns" style="margin:0"><button class="pri">${ed?'Änderungen speichern':'Flugzeug anlegen'}</button>${ed?'<button type="button" data-a="wscancel">Abbrechen</button>':''}</div></form></section>`}
 function code(){try{return btoa(unescape(encodeURIComponent(JSON.stringify({SH,J,AL,O}))))}catch(e){return''}}
-function vSave(){return `<section class="card" style="margin-top:24px"><h3>Spielstand</h3><p class="small" style="margin-top:0">Beide Karrieren werden in diesem Browser gespeichert. Für ein anderes Gerät kopierst du den Code und fügst ihn dort ein.</p>
+function vSave(){return `<section class="card" style="margin-top:24px"><h3>Spielstand</h3><p class="small" style="margin-top:0">Alle Karrieren werden in diesem Browser gespeichert. Online-Airlines liegen zusätzlich in der gemeinsamen Datenbank. Für ein anderes Gerät kopierst du den Code und fügst ihn dort ein.</p>
  <textarea id="code" readonly>${code()}</textarea><div class="btns" style="margin-top:8px"><button data-a="copy" data-id="code">Code kopieren</button></div>
  <form data-f="imp" style="display:grid;gap:10px;margin-top:18px"><label>Spielstand laden<textarea name="c" placeholder="Code hier einfügen"></textarea></label><div><button>Laden</button></div></form>
  <div class="btns" style="margin-top:24px"><button data-a="reset">Diese Karriere zurücksetzen</button></div></section>`}
