@@ -7,6 +7,9 @@ Drei getrennte Karrieren, alle in Echtzeit: **Privatjet-Charter**, **Airline (An
 - Auftragsbörse am Standort mit echten Abflugzeiten, passend zu Reichweite, Piste und Pax
 - Folgeaufträge, Stammkunden, mehrteilige Touren, Medevac, Leerflüge
 - 6 Ränge, kaufbare Qualifikationen (Steilanflug, Gebirgsflugplätze, Ozean, VVIP)
+- Empty Legs: Rückführungen zur Basis und Positionierungen, bei denen bis zum Abflug Passagiere dazubuchen können
+- Rückführungsbonus, wenn der Jet nach über 24 h wieder an die Basis kommt
+- Großveranstaltungen (Messen, Formel 1, Festivals) mit mehr Aufträgen und 20 % Aufschlag
 
 ## Airline
 - Fiktive Airline mit Zufallsnamen (🎲) oder eigenem Namen, ICAO-Kürzel und Rufzeichen
@@ -26,7 +29,9 @@ Drei getrennte Karrieren, alle in Echtzeit: **Privatjet-Charter**, **Airline (An
 - Firmenart Passage, Fracht oder Mischbetrieb
 - Wartung: A-Check alle 500 Blockstunden, C-Check alle 3000 mit Überführung nach Hamburg/Shannon
 - Frachterumbau (P2F) in Dresden: 737-800 → 737-800BCF, A321neo → A321P2F, A300-600R → A300-600F
-- Geplant: Empty Legs, Ereignisse, Konkurrenz
+- Ereignisse: Kraftstoffpreis-Sprünge, Fluglotsenstreiks, Unwetter, technische Defekte (AOG), Großveranstaltungen
+- Anfragen für Sonderflüge (Fußballcharter, Hilfsflüge, Fracht-Großaufträge) zum Annehmen oder Ablehnen
+- Konkurrenz auf deinen Strecken, die mit günstigen Preisen und gutem Ruf wieder verschwindet
 
 ## Cargo-Ops (alle Karrieren)
 - Frachter: ATR 72-600F, 737-800BCF, A321P2F, A300-600F, 767-300F, A330-200F, 777F, 747-8F
@@ -67,6 +72,7 @@ Drei getrennte Karrieren, alle in Echtzeit: **Privatjet-Charter**, **Airline (An
 - `js/jet.js` – Privatjet-Karriere
 - `js/airline.js` – Airline-Karriere (Angestellter)
 - `js/own.js` – Airline-Inhaber
+- `js/events.js` – Empty Legs, Großveranstaltungen, Ereignisse, Anfragen, Konkurrenz
 - `js/mp.js` – Multiplayer (gemeinsame Datenbank der Claude-Version)
 - `js/main.js` – Start, Ereignisse, Echtzeit-Takt
 

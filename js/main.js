@@ -40,6 +40,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  case'odelr':if(!needP('net'))break;if(!arm('Wirklich einstellen?'))break;O.routes=O.routes.filter(x=>x.id!==id);feed(now(),'Strecke eingestellt.');saveAll();render();break;
  case'oloan':if(!needP('fin'))break;oLoan(+id);break;
  case'ofo':oJoinFO(id);break;
+ case'odeal':{if(!needP('net'))break;const[d,y]=id.split('|');oDeal(d,y==='1');break}
  case'oconv':if(!needP('fleet'))break;if(!arm('Wirklich umbauen?'))break;oConvert(id);break;
  case'mponline':mpGoOnline();break;
  case'mpleave':if(!arm('Wirklich verlassen?'))break;mpLeave();break;

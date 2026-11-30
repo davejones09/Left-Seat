@@ -28,14 +28,15 @@ function genTour(c){const n=ri(3,5),legs=[J.loc];let cur=A[J.loc];
 function genOffer(){const from=A[J.loc];const c=wpick(CU.filter(c=>tierOk(c.t)&&(c.k==='crg'?c.kg[0]<=jCap():c.p[0]<=J.ac.pax&&J.ac.pax>0)),c=>c.k==='med'?.35:c.k==='crg'?.45:1);if(!c)return null;
  if(c.tour&&Math.random()<.4){const o=genTour(c);if(o)return o}
  const cand=APL.filter(a=>okDest(from,a));if(!cand.length)return null;
- const a=wpick(cand,a=>(c.pref.some(t=>a.tags.includes(t))?3:1)*(missing(from,a).length?.3:1)*(c.far?Math.min(3,dist(from,a)/800):1)*(a.sz>=2?1.4:1));
+ const a=wpick(cand,a=>(c.pref.some(t=>a.tags.includes(t))?3:1)*(missing(from,a).length?.3:1)*(c.far?Math.min(3,dist(from,a)/800):1)*(a.sz>=2?1.4:1)*(J.hot&&a.i===J.hot.ap?6:1));
  return mkOffer(c,from.i,a.i,c.k==='med'?'med':'charter',null)}
 function jFill(){const t=now(),n0=J.offers.length;J.offers=J.offers.filter(o=>o.f===J.loc&&t<=o.dep+60*MIN);const ch=J.offers.length!==n0;let reg=J.offers.filter(o=>!o.ex).length,n=0,add=0;
  while(reg<bsize()&&n++<40){const o=genOffer();if(o){J.offers.push(o);reg++;add++}}return ch||add>0}
 function econ(o){const bm=jBm(o.d),bh=bm/60,cl=CL[J.ac.cls],m=RK[jRank()][2];
- if(o.type==='ferry')return{bm,value:0,base:Math.round(cl.h*bh*m*.6),bonus:0,tip:0};
+ if(o.type==='ferry'||o.type==='empty'){const v=Math.round(cl.rate*bh/10)*10;return{bm,value:v,base:Math.round(cl.h*bh*m*(o.type==='empty'?.75:.6))+(o.home?150:0),bonus:o.pax?Math.round(v*.012):0,tip:0}}
+ const hf=J.hot&&o.t===J.hot.ap?1.2:1;
  const c=CX[o.c],value=Math.round(cl.rate*bh/10)*10,tf=[0,1,1.3,1.7][c.t];
- const cgf=o.cg?CG[o.cg].pay*(c.urgent?1.35:1):1;return{bm,value,base:Math.round(cl.h*bh*m+75),bonus:Math.round(value*.015*tf*cgf*(o.type==='follow'?1.15:1)*(o.type==='med'?1.4:1)),tip:o.cg?0:Math.round([0,0,500,2000][c.t]*(J.quals.includes('vvip')?1.2:1))}}
+ const cgf=o.cg?CG[o.cg].pay*(c.urgent?1.35:1):1;return{bm,value,base:Math.round((cl.h*bh*m+75)*hf),bonus:Math.round(hf*value*.015*tf*cgf*(o.type==='follow'?1.15:1)*(o.type==='med'?1.4:1)),tip:o.cg?0:Math.round([0,0,500,2000][c.t]*(J.quals.includes('vvip')?1.2:1))}}
 function lockOf(o){const f=A[o.f],t=A[o.t];return[...missing(f,t).map(q=>QN[q]),...(o.d>J.ac.range*.9?['Reichweite']:[]),...(t.rwy<J.ac.rwy?['Piste zu kurz']:[]),...(o.pax>J.ac.pax?['Zu viele Passagiere']:[]),...(o.kg&&o.kg>jCap()?['Zu schwer für die Zuladung']:[])]}
 function landItems(fpm,add0,lm){const add=(t,v)=>add0(t,v<0&&lm?Math.round(v*lm):v);const f=Math.abs(fpm);if(f<=60)add('Butterweiche Landung',3);else if(f<=180)add('Saubere Landung',0);else if(f<=300)add('Landung etwas fest',-6);
  else if(f<=450)add('Harte Landung',-18);else if(f<=600)add('Sehr harte Landung, Inspektion fällig',-35);else add('Grenzlast überschritten',-55)}
@@ -54,12 +55,12 @@ function jFerry(to){if(J.active)return;const d=Math.round(dist(A[J.loc],A[to])),
  J.dutyStart=dc.ds;J.sectors=dc.sec;J.active={id:J.seq++,fn:String(ri(990,999)),c:null,f:J.loc,t:to,d,pax:0,dep,type:'ferry',note:'Positionierungsflug ohne Passagiere.',st:'plan'};J.last=null;J.tab='flight';saveAll();render();scrollTo(0,0)}
 function jComplete(inp){const o=J.active,e=econ(o),g=grade(o,inp,e.bm),sc=g.score,c=CX[o.c],r0=jRank(),msgs=[];
  let bonus=Math.round(e.bonus*sc/100);if(inp.div)bonus=Math.round(bonus*.5);const tip=sc>=85?Math.round(e.tip*(sc-80)/20):0;
- let rep=o.type==='ferry'?(sc<40?-3:0):Math.round((sc-62)/9);if(rep>0&&J.quals.includes('crm'))rep=Math.round(rep*1.25);
- const xp=Math.round(inp.block/60*25+sc*.6),total=e.base+bonus+tip;let tb=0;
+ let rep=(o.type==='ferry'||o.type==='empty')?(sc<40?-3:o.pax&&sc>=75?1:0):Math.round((sc-62)/9);if(rep>0&&J.quals.includes('crm'))rep=Math.round(rep*1.25);
+ const xp=Math.round(inp.block/60*25+sc*.6),hb=o.home?250:0,total=e.base+bonus+tip+hb;let tb=0;if(o.home)J.rep=clamp(J.rep+2,0,100);
  J.money+=total;J.rep=clamp(J.rep+rep,0,100);J.xp+=xp;
  if(c){const k=J.cl[c.id]||(J.cl[c.id]={rel:0,fl:0,sum:0});k.fl++;k.sum+=total;if(sc>=75)k.rel=Math.min(5,k.rel+1);else if(sc<50)k.rel=Math.max(0,k.rel-1)}
- J.log.unshift({at:o.off||now(),f:o.f,t:o.t,fn:J.icao+o.fn,ac:acName(J.ac),bm:inp.block,fpm:inp.fpm,sc,pay:total,c:c?c.n:'Leerflug'});
- J.lastEnd=(o.on||now())+30*MIN;J.sectors++;J.loc=o.t;J.offers=J.offers.filter(x=>x.f===J.loc);
+ J.log.unshift({at:o.off||now(),f:o.f,t:o.t,fn:J.icao+o.fn,ac:acName(J.ac),bm:inp.block,fpm:inp.fpm,sc,pay:total,c:c?c.n:o.type==='empty'?(o.pax?'Empty Leg · '+o.party:'Empty Leg'):'Leerflug'});
+ J.lastEnd=(o.on||now())+30*MIN;J.sectors++;J.loc=o.t;J.away=J.loc===J.base?null:(J.away||now());J.offers=J.offers.filter(x=>x.f===J.loc);
  if(o.type==='tour'){const T=o.tour;T.sum+=e.value;
   if(sc<50)msgs.push(`${c.n} hat die restliche Tour storniert.`);
   else if(T.i+2<T.legs.length){const n=mkOffer(c,T.legs[T.i+1],T.legs[T.i+2],'tour',{legs:T.legs,i:T.i+1,sum:T.sum},r5(now()+ri(14,22)*HR));n.ex=1;n.pax=o.pax;J.offers.unshift(n);
@@ -70,11 +71,11 @@ function jComplete(inp){const o=J.active,e=econ(o),g=grade(o,inp,e.bm),sc=g.scor
   const n=mkOffer(c,J.loc,to,'follow',null,r5(now()+ri(4,26)*HR));n.ex=1;n.ret=to===o.f;if(n.ret&&!n.kg)n.pax=o.pax;J.offers.unshift(n);
   msgs.push(`${c.n} bucht dich direkt wieder: ${n.ret?'Rückflug':'Weiterflug'} nach ${A[to].c}, Abflug ${fT(n.dep)}.`)}}
  const r1=jRank();if(r1>r0){msgs.push(`Beförderung! Du bist jetzt ${RK[r1][0]}.`);if(r1===1)msgs.push('Neue Kunden: Plattenlabels, Filmstudios, Sportteams und Touren.');if(r1===3)msgs.push('Mit der VVIP-Protokoll-Qualifikation fliegst du jetzt auch Staatsgäste.')}
- if(c&&J.cl[c.id].rel===3&&sc>=75)msgs.push(`${c.n} ist jetzt Stammkunde.`);
- J.last={o,sc,items:g.items,base:e.base,bonus,tip,tb,rep,xp,msgs};J.active=null;jFill();saveAll();render();scrollTo(0,0)}
+ if(c&&J.cl[c.id].rel===3&&sc>=75)msgs.push(`${c.n} ist jetzt Stammkunde.`);if(o.home)msgs.push('Jet zurück an der Basis: Rückführungsbonus und +2 Ruf.');if(o.pax&&!c)msgs.push(`Empty Leg mit ${o.party} geflogen: Bonus für die verkauften Plätze.`);
+ J.last={o,sc,items:g.items,base:e.base,bonus,tip,tb,hb,rep,xp,msgs};J.active=null;jFill();saveAll();render();scrollTo(0,0)}
 function jTick(){let ch=false;const t=now();
  if(J.active&&J.active.st==='plan'&&t>J.active.dep+60*MIN){J.note=`Der Auftrag ${J.active.f} → ${J.active.t} um ${fH(J.active.dep)} ist verfallen. Kein Problem, es gibt neue.`;J.active=null;ch=true}
- if(jFill())ch=true;return ch}
+ if(jFill())ch=true;if(jEmptyFill())ch=true;if(jHot())ch=true;return ch}
 function jDutyTxt(){const t=now();if(J.active&&J.active.st!=='plan')return'Im Flug';if(J.dutyStart&&J.lastEnd&&t-J.lastEnd<12*HR){const left=J.dutyStart+maxFDP(J.dutyStart,J.sectors+1)-t;
  return left>0?`Im Dienst · max. bis ${fH(J.dutyStart+maxFDP(J.dutyStart,J.sectors+1))}`:`Ruhe bis ${fH(J.lastEnd+12*HR)}`}return'Ausgeruht'}
 
@@ -83,12 +84,12 @@ function jTop(){const r=jRank(),rk=RK[r],nx=RK[r+1],h=A[J.loc];
  return headHTML({op:`${esc(J.op)} · ${esc(acName(J.ac))} · ${esc(J.ac.reg)}`,pilot:J.pilot,rank:rk[0],pr:nx?(J.xp-rk[1])/(nx[1]-rk[1])*100:100,xpTxt:nx?`${J.xp} / ${nx[1]} XP`:`${J.xp} XP · höchster Rang`,
  stats:[['Konto',eur(J.money)],['Ruf',`${J.rep}<small> / 100</small>`],['Standort',`${h.i} <small>${esc(h.c)}</small>`],['Zeit',clockHTML(),'clk'],['Dienst',`<small style="font-size:16px;opacity:1">${jDutyTxt()}</small>`,'duty']]})
  +tabsHTML([['board','Auftragsbörse'],['flight',J.active?'Aktiver Flug ●':'Flug'],['clients','Kunden'],['log','Logbuch'],['quals','Karriere'],['hangar','Hangar']],J.tab)}
-function badge(o){return o.cg?(CX[o.c]&&CX[o.c].urgent?'Fracht · AOG eilig':'Fracht · '+CG[o.cg].n):o.type==='tour'?`Tour · Leg ${o.tour.i+1}/${o.tour.legs.length-1}`:o.type==='follow'?(o.ret?'Folgeauftrag · Rückflug':'Folgeauftrag'):o.type==='med'?'Medevac · eilig':o.type==='ferry'?'Leerflug':'Charter'}
+function badge(o){return o.type==='empty'?(o.pax?'Empty Leg · gebucht':o.home?'Empty Leg · Rückführung':'Empty Leg'):o.type==='ferry'&&o.pax?'Leerflug · gebucht':o.cg?(CX[o.c]&&CX[o.c].urgent?'Fracht · AOG eilig':'Fracht · '+CG[o.cg].n):o.type==='tour'?`Tour · Leg ${o.tour.i+1}/${o.tour.legs.length-1}`:o.type==='follow'?(o.ret?'Folgeauftrag · Rückflug':'Folgeauftrag'):o.type==='med'?'Medevac · eilig':o.type==='ferry'?'Leerflug':'Charter'}
 function card(o){const c=CX[o.c],e=econ(o),f=A[o.f],t=A[o.t],l=lockOf(o);
  return `<article class="offer${o.id===J.sel?' on':''}${o.ex?' ex':''}" data-a="sel" data-id="${o.id}">
- <div class="oh"><span class="bd b-${o.type}">${badge(o)}</span><span class="cl">${esc(c.n)}</span></div>
+ <div class="oh"><span class="bd b-${o.type}">${badge(o)}</span><span class="cl">${c?esc(c.n):o.home?'Betreiber · zurück zur Basis':'Betreiber'}</span>${J.hot&&o.t===J.hot.ap&&c?'<span class="bd b-tour">+20 %</span>':''}</div>
  <div class="rt"><b>${f.i}</b><span class="ar"></span><b>${t.i}</b><span class="city">${esc(t.c)}</span></div>
- <div class="meta"><span>Abflug ${fT(o.dep)}</span><span>${o.d} nm</span><span>Block ${dur(e.bm)}</span><span>${o.kg?cgLine(o.kg,o.cg):o.pax+' Pax'}</span></div>
+ <div class="meta"><span>Abflug ${fT(o.dep)}</span><span>${o.d} nm</span><span>Block ${dur(e.bm)}</span><span>${o.kg?cgLine(o.kg,o.cg):o.type==='empty'&&!o.pax?'noch keine Buchung':o.pax+' Pax'}</span></div>
  <p class="note">${esc(o.note)}</p>${o.type==='tour'?`<p class="tour">Tourroute: ${o.tour.legs.slice(o.tour.i).join(' → ')}</p>`:''}
  <div class="of"><div class="pay"><b>${eur(e.base)}</b><small> Gage + bis ${eur(e.bonus+e.tip)} Bonus</small></div>
  ${l.length?`<span class="lock">Gesperrt: ${esc(l.join(', '))}</span>`:`<button class="pri" data-a="accept" data-id="${o.id}"${J.active?' disabled':''}>Annehmen</button>`}</div></article>`}
@@ -100,8 +101,8 @@ function jBoard(){const os=J.offers.slice().sort((a,b)=>(b.ex||0)-(a.ex||0)||a.d
  return `${J.note?`<p class="notice">${esc(J.note)} <button data-a="jnote">OK</button></p>`:''}<div class="boardg"><section class="mapc">${mapHTML(`<div id="selinfo">${selInfo(so)}</div>`)}
  <div class="acts">${J.active?'<p class="small">Du hast gerade einen aktiven Flug. Schließ ihn im Tab „Flug“ ab.</p>':''}
  <details><summary>Leerflug zur Positionierung</summary><form data-f="ferry" class="g2"><label>Ziel<select name="to">${fl.map(x=>`<option value="${x.a.i}">${x.a.i} · ${esc(x.a.c)} · ${x.d} nm</option>`).join('')}</select></label>
- <div style="align-self:end"><button class="pri"${J.active||!fl.length?' disabled':''}>Leerflug in 30 min</button></div></form><p class="small">60 % der Gage, kein Kundenbonus. Neue Aufträge kommen mit der Zeit von selbst rein.</p></details></div></section>
- <section><h2>Aufträge ab ${here.i}</h2>${os.length?os.map(card).join(''):'<p class="empty">Gerade keine Aufträge. Neue kommen mit der Zeit rein, oder du positionierst dich per Leerflug.</p>'}</section></div>`}
+ <div style="align-self:end"><button class="pri"${J.active||!fl.length?' disabled':''}>Leerflug in 30 min</button></div></form><p class="small">60 % der Gage. Bis zum Abflug können noch Passagiere das Empty Leg buchen, dann gibt's einen Bonus.</p></details></div></section>
+ <section>${J.hot?`<p class="notice"><span><b>${esc(J.hot.n)}</b> bis ${fT(J.hot.until)}: Aufträge nach ${esc(A[J.hot.ap].c)} mit 20 % Aufschlag.</span></p>`:''}<h2>Aufträge ab ${here.i}</h2>${os.length?os.map(card).join(''):'<p class="empty">Gerade keine Aufträge. Neue kommen mit der Zeit rein, oder du positionierst dich per Leerflug.</p>'}</section></div>`}
 function phaseBox(s,dep){const t=now();
  if(s.st==='plan'||s.ph==='plan')return `<div class="phase"><div><b>Geplanter Abflug ${fH(dep)}</b> <small>(${fZ(dep)})</small><br><span class="small">${t<dep?'noch '+dur((dep-t)/MIN):'seit '+dur((t-dep)/MIN)+' überfällig'}</span></div><button class="pri big" data-a="offblock">Off-Block</button></div>`;
  if(s.st==='air'||s.ph==='air')return `<div class="phase"><div><b>Off-Block ${fH(s.off)}</b><br><span class="small" id="runclk">Unterwegs seit ${dur((t-s.off)/MIN)}</span></div><button class="pri big" data-a="onblock">On-Block</button></div>`;
@@ -121,7 +122,7 @@ function jFlight(){if(!J.active)return J.last?jResult():`${J.note?`<p class="not
  mapQueue({key:'jetfl-'+o.id,routes:[{a:f,b:t,hi:1}],marks:[{a:f,cls:'here',label:f.i,bold:1},{a:t,label:t.i+' · '+t.c,bold:1}]});
  return `<div class="fl"><section class="card"><span class="bd b-${o.type}">${badge(o)}</span>
  <div class="big-rt" style="margin:12px 0 4px">${f.i}<span class="ar"></span>${t.i}</div><p class="city" style="margin:0 0 16px">${esc(f.c)} → ${esc(t.c)}</p>
- <dl class="kv"><dt>Flug</dt><dd>${esc(J.icao)}${esc(o.fn)} · ${esc(ac.reg)} · ${esc(ac.icao)}</dd><dt>Kunde</dt><dd>${c?esc(c.n):'Keiner (Positionierung)'}</dd><dt>Abflug</dt><dd>${fT(o.dep)} · ${fZ(o.dep)}</dd>
+ <dl class="kv"><dt>Flug</dt><dd>${esc(J.icao)}${esc(o.fn)} · ${esc(ac.reg)} · ${esc(ac.icao)}</dd><dt>Kunde</dt><dd>${c?esc(c.n):o.pax?'Empty Leg · '+esc(o.party):o.type==='empty'?'Empty Leg, noch keine Buchung':'Keiner (Positionierung)'}</dd><dt>Abflug</dt><dd>${fT(o.dep)} · ${fZ(o.dep)}</dd>
  <dt>Distanz</dt><dd>${o.d} nm</dd><dt>Blockzeit</dt><dd>${dur(e.bm)}</dd><dt>Reiseflughöhe</dt><dd>FL${fl}</dd><dt>Kraftstoff</dt><dd>ca. ${kg(fuel)}</dd>
  <dt>Ausweich</dt><dd>${alt?`${alt.a.i} · ${esc(alt.a.c)} (${Math.round(alt.d)} nm)`:'–'}</dd>${o.kg?`<dt>Fracht</dt><dd>${cgLine(o.kg,o.cg)}</dd>`:`<dt>Passagiere</dt><dd>${o.pax}${o.pax?` · ca. ${o.pax*95} kg`:''}</dd>`}<dt>Piste Ziel</dt><dd>${t.rwy} m</dd><dt>Hinweis</dt><dd>${esc(o.note)}</dd></dl>
  <div class="btns"><button data-a="copy" data-id="plan">Flugplan kopieren</button><a class="btnl" href="${esc(sb)}" target="_blank" rel="noopener">Flugplan in SimBrief erstellen</a></div>
@@ -137,7 +138,7 @@ function resultHTML(L,title,extraRows){const tot=L.total;
  <section class="card"><h3>Abrechnung</h3><table><tbody>${extraRows.map(r=>`<tr><td>${r[0]}</td><td class="num">${eur(r[1])}</td></tr>`).join('')}<tr><th>Gesamt</th><th class="num">${eur(tot)}</th></tr>
  <tr><td>Ruf</td><td class="num ${L.rep>0?'pos':L.rep<0?'neg':''}">${L.rep>0?'+':''}${L.rep}</td></tr><tr><td>Erfahrung</td><td class="num">+${L.xp} XP</td></tr></tbody></table>
  <div class="btns"><button class="pri" data-a="tab" data-id="${SH.mode==='jet'?'board':'roster'}">${SH.mode==='jet'?'Zur Auftragsbörse':'Zum Dienstplan'}</button></div></section></div>`}
-function jResult(){const L=J.last;L.total=L.base+L.bonus+L.tip+L.tb;return resultHTML(L,`Gelandet in ${esc(A[L.o.t].c)} · ${L.o.f} → ${L.o.t}`,[['Gage',L.base],['Kundenbonus',L.bonus],['Trinkgeld',L.tip],...(L.tb?[['Tourbonus',L.tb]]:[])])}
+function jResult(){const L=J.last;L.total=L.base+L.bonus+L.tip+L.tb+(L.hb||0);return resultHTML(L,`Gelandet in ${esc(A[L.o.t].c)} · ${L.o.f} → ${L.o.t}`,[['Gage',L.base],[L.o.c?'Kundenbonus':'Empty-Leg-Bonus',L.bonus],['Trinkgeld',L.tip],...(L.tb?[['Tourbonus',L.tb]]:[]),...(L.hb?[['Rückführungsbonus',L.hb]]:[])])}
 function jClients(){return `<h2>Kunden</h2><p class="small" style="margin-top:-6px">Ab drei Sternen ist ein Kunde Stammkunde und bucht dich deutlich öfter direkt wieder.</p>
  <table class="stack"><thead><tr><th>Kunde</th><th>Segment</th><th>Beziehung</th><th class="num">Flüge</th><th class="num">Verdient</th><th>Status</th></tr></thead><tbody>
  ${CU.map(c=>{const k=J.cl[c.id]||{rel:0,fl:0,sum:0},ok=tierOk(c.t);return `<tr><td><b>${esc(c.n)}</b></td><td>${{biz:'Geschäftskunde',fam:'Privat',art:'Kultur & Medien',med:'Medizin',vip:'VVIP',spt:'Sport',crg:'Fracht'}[c.k]}${c.tour?' · Touren':''}</td>
