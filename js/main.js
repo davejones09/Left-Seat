@@ -7,28 +7,38 @@ function render(){
  if(!SH.mode)return renderChoose();
  let html;
  if(SH.mode==='jet'){if(!J||!J.ac)return jSetup();const v={board:jBoard,flight:jFlight,clients:jClients,log:()=>logHTML(J.log),quals:jQuals,hangar:jHangar}[J.tab]||jBoard;const body=v();html=jTop()+`<main class="band"><div class="wrap">${body}</div></main>`}
+ else if(SH.mode==='own'){if(!O||!O.air||!O.air.n)return oSetup();const v={dash:oDash,plan:oPlan,flight:oFlight,fleet:oFleet,routes:oRoutes,staff:oStaff,fin:oFin,log:()=>logHTML(O.log),company:oCompany}[O.tab]||oDash;const body=v();html=oTop()+`<main class="band"><div class="wrap">${body}</div></main>`}
  else{if(!AL||!AL.fleet.length)return aSetup();const v={roster:aRoster,flight:aFlight,swap:aSwap,log:()=>logHTML(AL.log),career:aCareer,company:aCompany}[AL.tab]||aRoster;const body=v();html=aTop()+`<main class="band"><div class="wrap">${body}</div></main>`}
- $('#app').innerHTML=html;updSpec();mapMount()}
-const cur=()=>SH.mode==='jet'?J:AL;
+ $('#app').innerHTML=html;updSpec();routePreview();mapMount()}
+const cur=()=>SH.mode==='jet'?J:SH.mode==='own'?O:AL;
 function tick(){if(!SH.mode)return;let ch=false;
- if(SH.mode==='jet'&&J&&J.ac)ch=jTick();else if(SH.mode==='air'&&AL&&AL.fleet.length)ch=aTick();
- const c=$('#clk');if(c)c.innerHTML=clockHTML();const d=$('#duty');if(d)d.innerHTML=`<small style="font-size:16px;opacity:1">${SH.mode==='jet'?(J&&J.ac?jDutyTxt():''):(AL&&AL.fleet.length?aDutyTxt():'')}</small>`;
- const rc=$('#runclk');if(rc){const s=SH.mode==='jet'?J.active:(curSec()||{}).s;if(s&&s.off)rc.textContent='Unterwegs seit '+dur((now()-s.off)/MIN)}
+ if(SH.mode==='jet'&&J&&J.ac)ch=jTick();else if(SH.mode==='air'&&AL&&AL.fleet.length)ch=aTick();else if(SH.mode==='own'&&O&&O.air&&O.air.n)ch=oSim();
+ const c=$('#clk');if(c)c.innerHTML=clockHTML();const d=$('#duty');if(d)d.innerHTML=`<small style="font-size:16px;opacity:1">${SH.mode==='jet'?(J&&J.ac?jDutyTxt():''):(AL&&AL.fleet&&AL.fleet.length?aDutyTxt():'')}</small>`;
+ const rc=$('#runclk');if(rc){const s=SH.mode==='jet'?J.active:SH.mode==='own'?(O&&O.claims[O.active]):(curSec()||{}).s;if(s&&s.off)rc.textContent='Unterwegs seit '+dur((now()-s.off)/MIN)}
  if(ch){saveAll();if(!inputBusy()&&!$('[data-f=deb]'))render()}}
 function parseBlock(v){v=String(v).trim();return v.includes(':')?(+v.split(':')[0])*60+(+v.split(':')[1]||0):+v}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id;const S=cur();
  const arm=txt=>{if(!b.dataset.armed){b.dataset.armed=1;b.textContent=txt;return false}return true};
  switch(a){
- case'pickmode':SH.mode=id;saveAll();render();break;
- case'mode':SH.mode=SH.mode==='jet'?'air':'jet';if(SH.mode==='air'&&AL&&AL.fleet.length)aTick();if(SH.mode==='jet'&&J&&J.ac)jTick();saveAll();render();scrollTo(0,0);break;
+ case'pickmode':SH.mode=id;tick();saveAll();render();break;
+ case'mode':SH.mode=null;saveAll();render();scrollTo(0,0);break;
  case'tab':S.tab=id;saveAll();render();break;
  case'sel':J.sel=+id;render();break;
  case'psel':if(e.target.closest('button'))break;AL.sel=id;render();break;
  case'accept':e.stopPropagation();jAccept(+id);break;
  case'jnote':J.note=null;saveAll();render();break;
  case'anote':AL.note=null;saveAll();render();break;
- case'offblock':{const s=SH.mode==='jet'?J.active:curSec().s;s.off=now();if(SH.mode==='jet')s.st='air';else s.ph='air';saveAll();render();break}
- case'onblock':{const s=SH.mode==='jet'?J.active:curSec().s;s.on=now();if(SH.mode==='jet')s.st='deb';else s.ph='deb';saveAll();render();break}
+ case'offblock':{const s=SH.mode==='jet'?J.active:SH.mode==='own'?O.claims[O.active]:curSec().s;s.off=now();if(SH.mode==='air')s.ph='air';else s.st='air';saveAll();render();break}
+ case'onblock':{const s=SH.mode==='jet'?J.active:SH.mode==='own'?O.claims[O.active]:curSec().s;s.on=now();if(SH.mode==='air')s.ph='deb';else s.st='deb';saveAll();render();break}
+ case'onote':O.note=null;saveAll();render();break;
+ case'oclaim':oClaim(id);break;
+ case'oabort':oAbort();break;
+ case'obuy':case'olease':{const mm=O.market.list.find(x=>x.id===id);if(mm)oAcquire(mm,a==='obuy'?'buy':'lease');break}
+ case'odisp':if(!arm('Wirklich?'))break;oDispose(id);break;
+ case'ocrew':{const[g,v]=id.split('|');oCrew(g,v==='='?need()[g]:O.crews[g]+(+v));break}
+ case'ofreq':{const[rid,v]=id.split('|'),r=O.routes.find(x=>x.id===rid);if(!r)break;const nf=clamp(r.freq+(+v),1,28),a=fAc(fItem(r.fid));if(+v>0&&util(r.fid,r)+nf*rotMin(r,a)/60>140)return toast('Das Flugzeug ist dann über 140 h pro Woche ausgelastet.');r.freq=nf;saveAll();render();break}
+ case'odelr':if(!arm('Wirklich einstellen?'))break;O.routes=O.routes.filter(x=>x.id!==id);feed(now(),'Strecke eingestellt.');saveAll();render();break;
+ case'oloan':oLoan(+id);break;
  case'jabort':J.active=null;saveAll();render();toast('Erledigt. Ohne Folgen.');break;
  case'aabort':aAbort();break;
  case'astart':{const[p,i]=id.split('|');aStart(p,i);break}
@@ -41,11 +51,12 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  case'copy':{const t=$('#'+id);if(!t)break;try{navigator.clipboard.writeText(t.value).then(()=>toast('Kopiert.'),()=>toast('Kopieren nicht erlaubt. Bitte manuell markieren.'))}catch(x){toast('Kopieren nicht erlaubt.')}break}
  case'wsedit':SH.wsEdit=+id;render();$('[data-f=ws]')?.scrollIntoView();break;
  case'wscancel':SH.wsEdit=null;render();break;
- case'wsdel':{const used=(J&&J.ac&&J.ac.key==='m'+id)||(AL&&AL.fleet.some(f=>f.key==='m'+id));if(used)return toast('Das Muster ist gerade im Einsatz. Wechsle oder entferne es zuerst.');if(!arm('Wirklich löschen?'))break;SH.my=SH.my.filter(x=>x.id!==+id);if(SH.wsEdit===+id)SH.wsEdit=null;saveAll();render();break}
- case'reset':if(!arm('Wirklich diese Karriere löschen?'))break;if(SH.mode==='jet'){J=null;try{localStorage.removeItem(K.jet)}catch(x){}}else{AL=null;try{localStorage.removeItem(K.air)}catch(x){}}saveAll();render();break;
+ case'wsdel':{const used=(J&&J.ac&&J.ac.key==='m'+id)||(AL&&AL.fleet.some(f=>f.key==='m'+id))||(O&&O.fleet.some(f=>f.key==='m'+id));if(used)return toast('Das Muster ist gerade im Einsatz. Wechsle oder entferne es zuerst.');if(!arm('Wirklich löschen?'))break;SH.my=SH.my.filter(x=>x.id!==+id);if(SH.wsEdit===+id)SH.wsEdit=null;saveAll();render();break}
+ case'reset':if(!arm('Wirklich diese Karriere löschen?'))break;if(SH.mode==='jet'){J=null;try{localStorage.removeItem(K.jet)}catch(x){}}else if(SH.mode==='own'){O=null;try{localStorage.removeItem(K.own)}catch(x){}}else{AL=null;try{localStorage.removeItem(K.air)}catch(x){}}saveAll();render();break;
  case'mz':MP&&MP.zoom(+id>0?1.5:1/1.5);break;
  case'mfit':MP&&MP.fit();break}});
-document.addEventListener('change',e=>{if(e.target.id==='acsel')updSpec();if(e.target.id==='tpl'&&e.target.value!==''){const p=JSON.parse(JSON.stringify(ACS[+e.target.value]));p.n=p.n+' Variante';$('#wsf').innerHTML=wsFields(p)}});
+document.addEventListener('input',e=>{if(e.target.closest('[data-f=oroute]'))routePreview()});
+document.addEventListener('change',e=>{if(e.target.id==='rfid'){$('#rt').innerHTML=destOpts(e.target.value)}if(e.target.closest('[data-f=oroute]'))routePreview();if(e.target.id==='acsel')updSpec();if(e.target.id==='tpl'&&e.target.value!==''){const p=JSON.parse(JSON.stringify(ACS[+e.target.value]));p.n=p.n+' Variante';$('#wsf').innerHTML=wsFields(p)}});
 const up3=v=>String(v||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,3);
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,fd=new FormData(f),k=f.dataset.f;
  if(k==='jstart'){const key=fd.get('ac');let a=key==='new'?readWs(fd):getAc(key);if(typeof a==='string')return toast(a);const base=fd.get('base');if(A[base].rwy<a.rwy)return toast(`Die Piste in ${A[base].c} ist zu kurz für die ${a.n}.`);
@@ -58,7 +69,11 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,fd=ne
   SH.mode='air';genRoster();genPool();saveAll();render();toast('Willkommen an Bord! Dein Dienstplan steht.')}
  else if(k==='ferry')jFerry(fd.get('to'));
  else if(k==='deb'){const bl=parseBlock(fd.get('block')),fpm=+fd.get('fpm');if(!(bl>0&&bl<1500))return toast('Blockzeit bitte als h:mm eingeben, z. B. 1:25.');if(!(fpm>=0))return toast('Bitte die Landerate eintragen.');
-  const inp={block:Math.round(bl),fpm,fuel:+fd.get('fuel')||0,punct:+fd.get('punct')||0,pa:fd.has('pa'),ga:fd.has('ga'),turb:fd.has('turb'),lim:fd.has('lim'),div:fd.has('div')};SH.mode==='jet'?jComplete(inp):aComplete(inp)}
+  const inp={block:Math.round(bl),fpm,fuel:+fd.get('fuel')||0,punct:+fd.get('punct')||0,pa:fd.has('pa'),ga:fd.has('ga'),turb:fd.has('turb'),lim:fd.has('lim'),div:fd.has('div')};SH.mode==='jet'?jComplete(inp):SH.mode==='own'?oComplete(inp):aComplete(inp)}
+ else if(k==='ostart'){O=oFresh();O.pilot=String(fd.get('pilot')).trim();O.air={n:String(fd.get('an')).trim(),icao:up3(fd.get('ai'))||'XXX',cs:String(fd.get('ac2')).trim().toUpperCase()};O.hub=O.loc=fd.get('hub');O.model=fd.get('model')||'lc';O.diff=fd.get('diff')||'easy';O.money=DIFF[O.diff].cap;O.lastSim=now();O.lastDay=dayKey(now());genMarket();SH.mode='own';O.tab='fleet';saveAll();render();toast('Airline gegründet! Jetzt brauchst du ein Flugzeug.')}
+ else if(k==='oorder')oOrderNew(fd.get('k'),fd.get('m'));
+ else if(k==='oroute'){const fid=fd.get('fid'),t=fd.get('t'),freq=clamp(+fd.get('freq')||1,1,28),f=fItem(fid),a=fAc(f);if(!a||!t)return;const r={id:'R'+O.seq++,t,fid,freq,dep:fd.get('dep')||'07:00',tier:fd.get('tier'),fn:O.fnc,created:now()};if(util(fid)+freq*rotMin(r,a)/60>140)return toast('So viele Flüge schafft das Flugzeug nicht. Weniger pro Woche oder ein anderes Flugzeug.');O.fnc+=10;O.routes.push(r);feed(now(),`Neue Strecke ${O.hub} ⇄ ${t} mit ${f.reg}, ${freq}× pro Woche.`);saveAll();render();toast('Strecke eröffnet. Die ersten Flüge stehen im Flugplan.')}
+ else if(k==='oair'){O.air={n:String(fd.get('an')).trim()||O.air.n,icao:up3(fd.get('ai'))||O.air.icao,cs:String(fd.get('ac2')).trim().toUpperCase()||O.air.cs};saveAll();render();toast('Gespeichert.')}
  else if(k==='jac'){if(J.active)return;const key=fd.get('ac'),a=getAc(key);if(!a)return;a.reg=String(fd.get('reg')).trim().toUpperCase()||genReg(a.mtow);a.sbid=String(fd.get('sbid')).trim();
   J.regs[key]={reg:a.reg,sbid:a.sbid};const chg=key!==J.ac.key;J.ac=a;J.op=String(fd.get('op')).trim()||J.op;J.icao=up3(fd.get('icao'))||J.icao;
   if(chg){J.offers=J.offers.filter(o=>o.ex);jFill()}saveAll();render();toast(chg?'Flugzeug gewechselt, die Börse wurde aktualisiert.':'Gespeichert.')}
@@ -69,5 +84,5 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,fd=ne
  else if(k==='afleet'){AL.fleet.forEach(fe=>{const r=fd.get('reg_'+fe.key),s=fd.get('sbid_'+fe.key);if(r!=null)fe.reg=String(r).trim().toUpperCase()||fe.reg;if(s!=null)fe.sbid=String(s).trim()});saveAll();render();toast('Flotte gespeichert.')}
  else if(k==='aadd'){const key=fd.get('k'),a=getAc(key);if(!a)return;AL.fleet.push({key,reg:genReg(a.mtow),sbid:''});saveAll();render();toast(acName(a)+' ist jetzt in der Flotte.')}
  else if(k==='imp'){try{const j=JSON.parse(decodeURIComponent(escape(atob(String(fd.get('c')).trim()))));
-  if(j.SH){SH=j.SH;J=j.J;AL=j.AL}else if(j.ac){J=jMigrateV1(j);SH.mode='jet'}else throw 0;saveAll();render();toast('Spielstand geladen.')}catch(x){toast('Der Code ist ungültig.')}}});
+  if(j.SH){SH=j.SH;J=j.J;AL=j.AL;O=j.O||null}else if(j.ac){J=jMigrateV1(j);SH.mode='jet'}else throw 0;saveAll();render();toast('Spielstand geladen.')}catch(x){toast('Der Code ist ungültig.')}}});
 render();tick();setInterval(tick,30000);

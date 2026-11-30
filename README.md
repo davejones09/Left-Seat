@@ -1,7 +1,7 @@
 # Left Seat
 
 Karriere-Modus für Flugsimulatoren (X-Plane, MSFS & Co.) aus Sicht des Kapitäns.
-Zwei getrennte Karrieren, beide in Echtzeit: **Privatjet-Charter** und **Airline**.
+Drei getrennte Karrieren, alle in Echtzeit: **Privatjet-Charter**, **Airline (Angestellter)** und **Airline (Inhaber)**.
 
 ## Privatjet-Charter
 - Auftragsbörse am Standort mit echten Abflugzeiten, passend zu Reichweite, Piste und Pax
@@ -15,7 +15,17 @@ Zwei getrennte Karrieren, beide in Echtzeit: **Privatjet-Charter** und **Airline
 - Tauschbörse mit Monatslimit, Dienstplan-Wünsche (früh/spät, kurze Dienste, keine Langstrecke)
 - Gehalt, Flugstundenzulage, Nachtzuschlag, Spesen, Leistungsprämie, OTP
 
-## Für beide
+## Airline-Inhaber
+- Gründung mit Geschäftsmodell (Low-Cost/Full-Service) und Schwierigkeit (Entspannt/Normal/Profi)
+- Flugzeugmarkt mit täglichen Angeboten: neu oder gebraucht, kaufen oder leasen; Neubestellung inkl. eigener Muster
+- Crews pro Flugzeugklasse, ein Klick auf Bedarf
+- Strecken ab Hub mit Frequenz, Abflugzeit, Preisstufe und Vorschau auf Auslastung und Ergebnis
+- Betrieb läuft im Hintergrund weiter und wird beim Öffnen nachgerechnet
+- Jeden Flug selbst fliegen (SimBrief, Off-/On-Block), spart Crewkosten
+- Monatsabschluss, Kredit, Kraftstoffpreis, Betriebsprotokoll
+- Geplant: Multiplayer, Cargo-Ops, Wartung & Überführungen, Empty Legs, Ereignisse
+
+## Für alle
 - Echtzeit (deutsche Zeit + UTC), Off-Block/On-Block per Knopf, Ruhezeiten laufen real
 - Verpasste Flüge verfallen ohne Folgen – niemand wird gezwungen
 - Vereinfachte EASA-Dienstzeitgrenzen
@@ -34,7 +44,8 @@ Zwei getrennte Karrieren, beide in Echtzeit: **Privatjet-Charter** und **Airline
 - `js/data.js` – Flughäfen, Flugzeuge, Kunden, Namenslisten
 - `js/core.js` – Zeit, Speicher, Karte, gemeinsame Bausteine
 - `js/jet.js` – Privatjet-Karriere
-- `js/airline.js` – Airline-Karriere
+- `js/airline.js` – Airline-Karriere (Angestellter)
+- `js/own.js` – Airline-Inhaber
 - `js/main.js` – Start, Ereignisse, Echtzeit-Takt
 
 Gewichte und Leistungsdaten sind Richtwerte für die Simulation.

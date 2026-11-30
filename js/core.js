@@ -32,12 +32,12 @@ const fMonth=k=>MON[+k.slice(5,7)-1]+' '+k.slice(0,4);
 function maxFDP(startMs,sectors,cap){const h=lp(startMs).h;let b=h>=6&&h<14?13:h>=14&&h<18?12:11;b=Math.max(9,b-.5*Math.max(0,sectors-2));if(cap)b=Math.min(b,cap);return b*HR}
 
 /* ---------- Speicher ---------- */
-const K={jet:'leftseat-jet',air:'leftseat-air',sh:'leftseat-shared'};
+const K={jet:'leftseat-jet',air:'leftseat-air',own:'leftseat-own',sh:'leftseat-shared'};
 function ld(k){try{const j=localStorage.getItem(k);return j?JSON.parse(j):null}catch(e){return null}}
 function sv(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 let SH=ld(K.sh)||{mode:null,my:[],wsEdit:null};SH.my=SH.my||[];
-let J=ld(K.jet),AL=ld(K.air);
-function saveAll(){sv(K.sh,SH);if(J)sv(K.jet,J);if(AL)sv(K.air,AL)}
+let J=ld(K.jet),AL=ld(K.air),O=ld(K.own);
+function saveAll(){sv(K.sh,SH);if(J)sv(K.jet,J);if(AL)sv(K.air,AL);if(O)sv(K.own,O)}
 
 let _tt;function toast(m){const t=$('#toast');if(!t)return;t.textContent=m;t.classList.add('on');clearTimeout(_tt);_tt=setTimeout(()=>t.classList.remove('on'),4200)}
 
@@ -73,7 +73,7 @@ function vWorkshop(activeKeys){const ed=SH.wsEdit!=null?SH.my.find(a=>a.id===SH.
  <form data-f="ws" style="display:grid;gap:14px;margin-top:16px"><h3 style="font-size:20px;margin:0">${ed?'Bearbeiten: '+esc(ed.n):'Neues Flugzeug'}</h3>
  <div class="g2"><label>Werte aus Vorlage übernehmen<select id="tpl"><option value="">Ohne Vorlage</option>${ACS.map((a,i)=>`<option value="${i}">${esc(acName(a))}</option>`).join('')}</select></label></div>
  <div id="wsf">${wsFields(ed)}</div><div class="btns" style="margin:0"><button class="pri">${ed?'Änderungen speichern':'Flugzeug anlegen'}</button>${ed?'<button type="button" data-a="wscancel">Abbrechen</button>':''}</div></form></section>`}
-function code(){try{return btoa(unescape(encodeURIComponent(JSON.stringify({SH,J,AL}))))}catch(e){return''}}
+function code(){try{return btoa(unescape(encodeURIComponent(JSON.stringify({SH,J,AL,O}))))}catch(e){return''}}
 function vSave(){return `<section class="card" style="margin-top:24px"><h3>Spielstand</h3><p class="small" style="margin-top:0">Beide Karrieren werden in diesem Browser gespeichert. Für ein anderes Gerät kopierst du den Code und fügst ihn dort ein.</p>
  <textarea id="code" readonly>${code()}</textarea><div class="btns" style="margin-top:8px"><button data-a="copy" data-id="code">Code kopieren</button></div>
  <form data-f="imp" style="display:grid;gap:10px;margin-top:18px"><label>Spielstand laden<textarea name="c" placeholder="Code hier einfügen"></textarea></label><div><button>Laden</button></div></form>
@@ -142,10 +142,11 @@ function mapMount(){const cv=$('#map');if(!cv||!MQ){MQ=null;MP=null;return}prepW
 function clockHTML(){const t=now();return `${fT(t)} <small>· ${fZ(t)}</small>`}
 function tabsHTML(tabs,cur){return `<nav class="tabs"><div class="scroll">${tabs.map(t=>`<button data-a="tab" data-id="${t[0]}" class="${cur===t[0]?'on':''}">${t[1]}</button>`).join('')}</div></nav>`}
 function headHTML(o){return `<header class="top"><div class="tin"><div class="who"><div class="op">${o.op}</div><h1>Kpt. ${esc(o.pilot)}</h1>
- <div class="rk"><span>${esc(o.rank)}</span><div class="bar"><i style="width:${o.pr}%"></i></div><small>${o.xpTxt}</small><button class="mode" data-a="mode">${SH.mode==='jet'?'Zur Airline-Karriere':'Zur Privatjet-Karriere'}</button></div></div>
+ <div class="rk"><span>${esc(o.rank)}</span><div class="bar"><i style="width:${o.pr}%"></i></div><small>${o.xpTxt}</small><button class="mode" data-a="mode">Karriere wechseln</button></div></div>
  <dl class="stats">${o.stats.map(s=>`<div><dt>${s[0]}</dt><dd${s[2]?` id="${s[2]}"`:''}>${s[1]}</dd></div>`).join('')}</dl></div></header>`}
-function renderChoose(){$('#app').innerHTML=`<header class="top hero"><div class="tin"><div class="who"><div class="op">Karriere-Modus für deinen Flugsimulator</div><h1>Left Seat</h1>
- <p>Du sitzt links. Wähle, wo deine Karriere startet. Beide Karrieren laufen getrennt und in Echtzeit, du kannst jederzeit wechseln.</p></div></div></header>
- <main class="band"><div class="wrap g2">
- <button class="choice" data-a="pickmode" data-id="jet"><b>Privatjet-Charter</b><span>Aufträge von Geschäftsleuten, Familien, Touren und Königshäusern. Du wählst, was du fliegst.</span></button>
- <button class="choice" data-a="pickmode" data-id="air"><b>Airline</b><span>Eigene fiktive Airline, Firmenflotte, Dienstplan mit Tauschbörse, Gehalt und Rangaufstieg.</span></button></div></main>`}
+function renderChoose(){const C=[['jet','Privatjet-Charter','Aufträge von Geschäftsleuten, Familien, Touren und Königshäusern. Du wählst, was du fliegst.',J&&J.ac],
+ ['air','Airline · Angestellter','Fiktive Airline, Firmenflotte, Dienstplan mit Tauschbörse, Gehalt und Rangaufstieg.',AL&&AL.fleet&&AL.fleet.length],
+ ['own','Airline · Inhaber','Eigene Airline gründen: Flugzeuge kaufen oder leasen, Crews einstellen, Strecken eröffnen und selbst mitfliegen.',O&&O.air&&O.air.n]];
+ $('#app').innerHTML=`<header class="top hero"><div class="tin"><div class="who"><div class="op">Karriere-Modus für deinen Flugsimulator</div><h1>Left Seat</h1>
+ <p>Du sitzt links. Wähle deine Karriere. Alle laufen getrennt und in Echtzeit, du kannst jederzeit wechseln.</p></div></div></header>
+ <main class="band"><div class="wrap g3">${C.map(c=>`<button class="choice" data-a="pickmode" data-id="${c[0]}"><b>${c[1]}</b><span>${c[2]}</span><em>${c[3]?'Weiterspielen':'Neu starten'}</em></button>`).join('')}</div></main>`}

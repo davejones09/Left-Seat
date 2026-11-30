@@ -168,7 +168,7 @@ function jSetup(){$('#app').innerHTML=`<header class="top hero"><div class="tin"
  <main class="band"><div class="wrap fl"><form data-f="jstart" class="card" style="display:grid;gap:14px"><h3>Neue Privatjet-Karriere</h3>
  <label>Dein Name<input name="pilot" required value="${esc(AL?AL.pilot:'')}" autocomplete="name"></label><div class="g2"><label>Betreiber<input name="op" value="Hanisch Airways"></label><label>Betreiber-ICAO (für SimBrief)<input name="icao" maxlength="3" value="HAN"></label></div>
  ${acSelect('p2','jet',1)}<div id="wsnew" hidden>${wsFields({n:'',mfr:'',cls:'M',icao:'',sb:'',range:3000,kt:460,mach:.8,pax:9,rwy:1400,burn:900,oew:10000,mzfw:12000,mtow:17000,mlw:15000,fuel:6000,ceil:450})}</div>
- <label>Heimatbasis<select name="base">${apOpts('EDDF')}</select></label><div class="btns" style="margin:0"><button class="pri big">Karriere starten</button>${AL?'<button type="button" data-a="mode">Zurück zur Airline</button>':''}</div></form>
+ <label>Heimatbasis<select name="base">${apOpts('EDDF')}</select></label><div class="btns" style="margin:0"><button class="pri big">Karriere starten</button><button type="button" data-a="mode">Zurück</button></div></form>
  <section class="card"><h3>So läuft's</h3><dl class="kv"><dt>Echtzeit</dt><dd>Aufträge haben echte Abflugzeiten. Off-Block und On-Block drückst du live, daraus ergeben sich Blockzeit und Pünktlichkeit.</dd>
  <dt>Börse</dt><dd>An deinem Standort warten Charteraufträge, passend zu Reichweite, Piste und Passagieren deines Jets. Verpasst du einen, verfällt er einfach.</dd>
  <dt>Geld</dt><dd>Gage nach Blockzeit und Rang, dazu Kundenbonus und Trinkgeld je nach Bewertung.</dd>

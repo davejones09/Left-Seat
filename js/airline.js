@@ -168,7 +168,7 @@ function aSetup(){const r=rndAirline();$('#app').innerHTML=`<header class="top h
  <label>Basis (Hub)<select name="hub">${apOpts('EDDF',a=>a.sz>=2)}</select></label>
  ${fleetPick(['p'+ACS.findIndex(a=>a.n==='E190'),'p'+ACS.findIndex(a=>a.n==='A320neo')])}
  <h3 style="font-size:20px;margin:0">Dienstplan-Wünsche</h3>${prefFields({time:'egal',short:false,avoidLong:false})}
- <div class="btns" style="margin:0"><button class="pri big">Karriere starten</button>${J?'<button type="button" data-a="mode">Zurück zum Privatjet</button>':''}</div></form>
+ <div class="btns" style="margin:0"><button class="pri big">Karriere starten</button><button type="button" data-a="mode">Zurück</button></div></form>
  <section class="card"><h3>So läuft's</h3><dl class="kv"><dt>Dienstplan</dt><dd>Für die nächsten 8 Tage: Umläufe, Nightstops, Langstrecken mit Layover, Reserve und freie Tage. Flugzeugtyp und Kennzeichen teilt der Plan zu.</dd>
  <dt>Echtzeit</dt><dd>Flüge stehen zu echten Uhrzeiten im Plan. Ruhezeiten laufen echt ab. Verpasst du etwas, verfällt es ohne Folgen.</dd>
  <dt>Tauschen</dt><dd>Zu lange Dienste gibst du in der Tauschbörse ab und übernimmst offene Dienste von Kollegen.</dd>
