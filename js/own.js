@@ -59,7 +59,7 @@ function chargeDay(k){const L=led(k.slice(0,7)),staff=Object.keys(O.crews).reduc
  ins=O.fleet.reduce((s,f)=>{const a=fAc(f);return s+(a?acVal(a)*.0006:0)},0)/30;let loan=0;if(O.loan.rem>0){loan=Math.min(O.loan.pay/30,O.loan.rem*(1+.06/365));O.loan.rem=Math.max(0,O.loan.rem*(1+.06/365)-loan)}
  const od=O.money<0?-O.money*D_().od/30:0;L.cost.staff+=staff;L.cost.lease+=lease;L.cost.ins+=ins;L.cost.loan+=loan;L.cost.od+=od;O.money-=staff+lease+ins+loan+od;
  O.fleet.forEach(f=>{if(f.mode==='buy')f.age=(f.age||0)+1/365});rollEvents(k);O.extra=(O.extra||[]).filter(x=>x.arr>now()-3*DAY)}
-function oSim(){const t=now();let ch=false;const today=dayKey(t);if(!O.lastDay)O.lastDay=today;
+function oSim(){const t=now();let ch=false;if(O.fleet.length&&!O.fleet.some(f=>f.from<=t)){const f=O.fleet.reduce((x,y)=>y.from<x.from?y:x);f.from=t;ch=true;feedU(`${f.reg} wurde vorzeitig ausgeliefert, dein erstes Flugzeug ist einsatzbereit.`)}const today=dayKey(t);if(!O.lastDay)O.lastDay=today;
  let guard=0;while(O.lastDay<today&&guard++<70){O.lastDay=addDays(O.lastDay,1);chargeDay(O.lastDay);ch=true}
  const from=Math.max(O.lastSim||t,t-60*DAY);if(t-from>=MIN){for(const x of insts(from,t,'arr')){const c=O.claims[x.id];if(c&&c.st!=='rel')continue;settle(x);ch=true}O.lastSim=t}
  for(const id in O.claims){const c=O.claims[id];if(c.st==='plan'&&t>c.x.dep+60*MIN){c.st='rel';if(O.active===id)O.active=null;if(c.x.arr<=t)settle(c.x);O.note=`${O.air.icao}${c.x.fn} hat eine Crew der Firma übernommen.`;ch=true}
@@ -76,9 +76,9 @@ function oConvert(id){const f=fItem(id),a=fAc(f),tk=a&&convKey(a);if(!tk)return;
 function genMarket(){const pool=ACS.filter(a=>a.seg==='air'&&ctOk(a)),list=[];for(let i=0;i<8;i++){const a=pick(pool),k='p'+ACS.indexOf(a),nw=Math.random()<.3,age=nw?0:ri(3,22);
  list.push({id:nid('M'),key:k,age,price:Math.round(acVal(a)*(nw?1:ageF(age))/1e5)*1e5,lease:leaseOf(a,age),dl:nw?2*DAY:6*HR})}O.market={day:dayKey(now()),list}}
 function oAcquire(m,mode){const a=getAc(m.key);if(!a)return;const cost=mode==='buy'?m.price:m.lease*2;if(O.money<cost&&!(O.diff==='easy'&&mode==='lease'))return toast(`Dafür fehlen ${eur(cost-O.money)}. Nimm einen Kredit auf oder least stattdessen.`);
- O.money-=cost;const L=led(monthKey(now()));if(mode==='buy')L.capex+=cost;else L.cost.lease+=cost;
- const f={id:nid('F'),key:m.key,reg:genReg(a.mtow),mode,age:m.age,val:mode==='buy'?m.price:0,lease:mode==='buy'?0:m.lease,from:now()+m.dl,bh:0};O.fleet.push(f);
- O.market.list=O.market.list.filter(x=>x!==m);feedU(`${acName(a)} ${f.reg} ${mode==='buy'?'gekauft':'geleast'}, verfügbar ab ${fT(f.from)}.`);saveAll();render();toast(`${acName(a)} ${f.reg} kommt am ${fT(f.from)}. Denk an Crews und eine Strecke.`)}
+ const first=!O.fleet.some(f=>f.from<=now());O.money-=cost;const L=led(monthKey(now()));if(mode==='buy')L.capex+=cost;else L.cost.lease+=cost;
+ const f={id:nid('F'),key:m.key,reg:genReg(a.mtow),mode,age:m.age,val:mode==='buy'?m.price:0,lease:mode==='buy'?0:m.lease,from:first?now():now()+m.dl,bh:0};O.fleet.push(f);
+ O.market.list=O.market.list.filter(x=>x!==m);feedU(`${acName(a)} ${f.reg} ${mode==='buy'?'gekauft':'geleast'}, verfügbar ab ${fT(f.from)}.`);saveAll();render();toast(first?`${acName(a)} ${f.reg} ist sofort einsatzbereit. Denk an Crews und eine Strecke.`:`${acName(a)} ${f.reg} kommt am ${fT(f.from)}. Denk an Crews und eine Strecke.`)}
 function oOrderNew(key,mode){const a=getAc(key);if(!a)return;oAcquire({key,age:0,price:acVal(a),lease:leaseOf(a,0),dl:2*DAY},mode)}
 function oDispose(id){const f=fItem(id);if(!f)return;if(O.routes.some(r=>r.fid===id))return toast('Das Flugzeug fliegt noch Strecken. Entferne oder verlege sie zuerst.');
  const a=fAc(f),L=led(monthKey(now()));if(f.mode==='buy'){const v=Math.round((a?acVal(a):f.val)*ageF(f.age||0)*.92/1e5)*1e5;O.money+=v;L.capex-=v;feedU(`${f.reg} verkauft für ${eur(v)}.`)}
