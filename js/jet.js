@@ -114,18 +114,18 @@ function debForm(bm,punct,airline){return `<form data-f="deb" style="display:gri
  <fieldset><legend>Besonderheiten</legend>${[['pa','Begrüßung und Kabinenansagen gemacht'],['ga','Durchgestartet'],['turb','Unruhiger Flug / Turbulenzen'],['lim','Limits überschritten (Overspeed, Stall-Warnung, Querlage)'],['div','Ausweichflughafen angeflogen']].map(x=>`<label class="chk"><input type="checkbox" name="${x[0]}">${x[1]}</label>`).join('')}</fieldset>
  <div class="btns" style="margin:0"><button class="pri big">Flug abschließen</button></div></form>`}
 function jFlight(){if(!J.active)return J.last?jResult():`${J.note?`<p class="notice">${esc(J.note)} <button data-a="jnote">OK</button></p>`:''}<p class="empty">Kein aktiver Flug. Nimm in der Auftragsbörse einen Auftrag an.</p>`;
- const o=J.active,f=A[o.f],t=A[o.t],e=econ(o),c=CX[o.c],ac=J.ac,fl=cruiseFL(o.d,ac);
+ const o=J.active,f=A[o.f],t=A[o.t],e=econ(o),c=CX[o.c],ac=J.ac,fl=cruiseFL(o.d,ac,o.f,o.t,hsh(String(o.id)+'fl'));
  const fuel=Math.round((ac.burn*e.bm/60+ac.burn*.75+100)/50)*50,alt=altnFor(t,ac.rwy);
- const plan=`Flug ${J.icao}${o.fn} · ${ac.reg} (${ac.icao})\n${f.i} → ${t.i}  (${f.c} → ${t.c})\nAbflug: ${fT(o.dep)} (${fZ(o.dep)})\nKunde: ${c?c.n:'Leerflug'}\nDistanz: ${o.d} nm · Blockzeit geplant: ${hm(e.bm)} h\nReiseflughöhe: FL${fl}\nKraftstoff: ca. ${fuel} kg inkl. 45 min Reserve\nAusweichflughafen: ${alt?alt.a.i+' ('+alt.a.c+')':'–'}\n${o.kg?'Fracht: '+cgLine(o.kg,o.cg):'Pax: '+o.pax+' · Zuladung ca. '+o.pax*95+' kg'}\nHinweis: ${o.note}`;
+ const plan=`Flug ${J.icao}${o.fn} · ${ac.reg} (${ac.icao})\n${f.i} → ${t.i}  (${f.c} → ${t.c})\nAbflug: ${fT(o.dep)} (${fZ(o.dep)})\nKunde: ${c?c.n:'Leerflug'}\nDistanz: ${o.d} nm · Blockzeit geplant: ${hm(e.bm)} h\nReiseflughöhe: ${flTxt(fl)}\nKraftstoff: ca. ${fuel} kg inkl. 45 min Reserve\nAusweichflughafen: ${alt?alt.a.i+' ('+alt.a.c+')':'–'}\n${o.kg?'Fracht: '+cgLine(o.kg,o.cg):'Pax: '+o.pax+' · Zuladung ca. '+o.pax*95+' kg'}\nHinweis: ${o.note}`;
  const sb=sbLink({airline:J.icao,fltnum:o.fn,type:ac.sbid||ac.sb,orig:o.f,dest:o.t,dep:o.dep,bm:e.bm,reg:ac.reg,pax:o.pax,kg:o.kg,fl,altn:alt?alt.a.i:'',cpt:J.pilot});
  let pun=0;if(o.off){const dl=(o.off-o.dep)/MIN;pun=dl<=5?0:dl<=30?1:2}
  mapQueue({key:'jetfl-'+o.id,routes:[{a:f,b:t,hi:1}],marks:[{a:f,cls:'here',label:f.i,bold:1},{a:t,label:t.i+' · '+t.c,bold:1}]});
  return `<div class="fl"><section class="card"><span class="bd b-${o.type}">${badge(o)}</span>
  <div class="big-rt" style="margin:12px 0 4px">${f.i}<span class="ar"></span>${t.i}</div><p class="city" style="margin:0 0 16px">${esc(f.c)} → ${esc(t.c)}</p>
  <dl class="kv"><dt>Flug</dt><dd>${esc(J.icao)}${esc(o.fn)} · ${esc(ac.reg)} · ${esc(ac.icao)}</dd><dt>Kunde</dt><dd>${c?esc(c.n):o.pax?'Empty Leg · '+esc(o.party):o.type==='empty'?'Empty Leg, noch keine Buchung':'Keiner (Positionierung)'}</dd><dt>Abflug</dt><dd>${fT(o.dep)} · ${fZ(o.dep)}</dd>
- <dt>Distanz</dt><dd>${o.d} nm</dd><dt>Blockzeit</dt><dd>${dur(e.bm)}</dd><dt>Reiseflughöhe</dt><dd>FL${fl}</dd><dt>Kraftstoff</dt><dd>ca. ${kg(fuel)}</dd>
+ <dt>Distanz</dt><dd>${o.d} nm</dd><dt>Blockzeit</dt><dd>${dur(e.bm)}</dd><dt>Reiseflughöhe</dt><dd>${flTxt(fl)}</dd><dt>Kraftstoff</dt><dd>ca. ${kg(fuel)}</dd>
  <dt>Ausweich</dt><dd>${alt?`${alt.a.i} · ${esc(alt.a.c)} (${Math.round(alt.d)} nm)`:'–'}</dd>${o.kg?`<dt>Fracht</dt><dd>${cgLine(o.kg,o.cg)}</dd>`:`<dt>Passagiere</dt><dd>${o.pax}${o.pax?` · ca. ${o.pax*95} kg`:''}</dd>`}<dt>Piste Ziel</dt><dd>${t.rwy} m</dd><dt>Hinweis</dt><dd>${esc(o.note)}</dd></dl>
- <div class="btns"><button data-a="copy" data-id="plan">Flugplan kopieren</button><a class="btnl" href="${esc(sb)}" target="_blank" rel="noopener">Flugplan in SimBrief erstellen</a></div>
+ <div class="btns"><button data-a="copy" data-id="plan">Flugplan kopieren</button><a class="btnl" href="${esc(sb)}" target="_blank" rel="noopener">Flugplan in SimBrief erstellen</a></div>${sbOptHTML()}
  <textarea id="plan" hidden readonly>${esc(plan)}</textarea></section>
  <section class="card"><h3>Ablauf</h3>${phaseBox(o,o.dep)}
  ${o.st==='deb'?`<h3 style="margin-top:20px">Debriefing</h3>${debForm(Math.round((o.on-o.off)/MIN),pun,0)}`:`<p class="small">Drück Off-Block, wenn du im Sim vom Gate rollst, und On-Block an der Parkposition. Daraus ergeben sich Blockzeit und Pünktlichkeit.</p>`}
