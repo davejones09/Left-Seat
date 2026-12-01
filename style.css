@@ -184,3 +184,13 @@ details{border-top:1px solid var(--line);padding:4px 0}
 .catf{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px}.catf label{display:grid;gap:4px;font-size:13px}
 .cat{display:grid;gap:8px}.catc{padding:10px 14px}.catc summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
 .dsk{margin-top:10px}.ds summary{cursor:pointer;margin-top:4px}
+
+/* Flugserien */
+.gopen .glab{background:color-mix(in srgb,var(--sand) 60%,var(--card))}.gopen .gtrk{background:color-mix(in srgb,var(--sand) 35%,transparent)!important}
+.tpls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0 6px}
+.gtpl{display:inline-flex;flex-direction:column;align-items:flex-start;gap:1px;min-height:44px;padding:6px 12px;border:2px dashed #c8302b;border-radius:8px;background:var(--card);color:var(--ink);font-weight:700;font-size:13px;cursor:grab;touch-action:none;user-select:none;box-shadow:none}
+.gtpl small{font-weight:500;color:var(--mute);font-size:11px}
+.gtpl.ghost{position:fixed;z-index:99;pointer-events:none;background:#c8302b;color:#fff;border-style:solid;opacity:.92;box-shadow:0 8px 20px rgba(0,0,0,.3)}
+.wdsel{display:flex;gap:6px;flex-wrap:wrap}.wdsel button{min-width:44px;min-height:40px;padding:0 8px;box-shadow:none}.wdsel button.on{background:#c8302b;color:#fff;border-color:#c8302b}
+.scal .mhead{margin:0 0 6px}.scg{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.scg em{font-style:normal;font-size:11px;color:var(--mute);text-align:center}
+.scg button{min-height:38px;padding:0;box-shadow:none;font-size:13px}.scg button.on{background:#c8302b;color:#fff;border-color:#c8302b}.scg button.past{opacity:.35}

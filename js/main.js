@@ -4,7 +4,7 @@
 if(J&&J.ac&&!getAc(J.ac.key)&&J.ac.key)J.ac.key='p2';
 const inputBusy=()=>{const a=document.activeElement;return a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)};
 function render(){
- if(typeof DRAG!=='undefined'&&DRAG&&DRAG.on)return;
+ if(typeof DRAG!=='undefined'&&DRAG&&DRAG.on||typeof TDRAG!=='undefined'&&TDRAG&&TDRAG.on)return;
  if(!SH.mode)return renderChoose();
  let html;
  if(SH.mode==='jet'){if(!J||!J.ac)return jSetup();const v={board:jBoard,flight:jFlight,clients:jClients,log:()=>logHTML(J.log),quals:jQuals,hangar:jHangar}[J.tab]||jBoard;const body=v();html=jTop()+`<main class="band"><div class="wrap">${body}</div></main>`}
@@ -20,7 +20,7 @@ function tick(){if(!SH.mode)return;let ch=false;
 function parseBlock(v){v=String(v).trim();return v.includes(':')?(+v.split(':')[0])*60+(+v.split(':')[1]||0):+v}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id;const S=cur();
  const arm=txt=>{if(!b.dataset.armed){b.dataset.armed=1;b.textContent=txt;return false}return true};
- window.armB=arm;if(/^(dsp|dsc|dwh|dni|drel|dmx|dsheet|plv|mnav|mgo|onew)/.test(a)&&dspAct(a,id))return;
+ window.armB=arm;if(/^(dsp|dsc|dwh|dni|drel|dmx|dsheet|dser|plv|mnav|mgo|onew)/.test(a)&&dspAct(a,id))return;
  switch(a){
  case'pickmode':SH.mode=id;tick();saveAll();render();break;
  case'mode':SH.mode=null;saveAll();render();scrollTo(0,0);break;
@@ -38,8 +38,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  case'obuy':case'olease':{if(!needP('fleet'))break;const mm=O.market.list.find(x=>x.id===id);if(mm)oAcquire(mm,a==='obuy'?'buy':'lease');break}
  case'odisp':if(!needP('fleet'))break;if(!arm('Wirklich?'))break;oDispose(id);break;
  case'ocrew':{if(!needP('staff'))break;const[g,v]=id.split('|');oCrew(g,v==='='?need()[g]:O.crews[g]+(+v));break}
- case'ofreq':{if(!needP('net'))break;const[rid,v]=id.split('|'),r=O.routes.find(x=>x.id===rid);if(!r)break;const nf=clamp(r.freq+(+v),1,28),a=fAc(fItem(r.fid));if(+v>0&&util(r.fid,r)+nf*rotMin(r,a)/60>140)return toast('Das Flugzeug ist dann über 140 h pro Woche ausgelastet.');if(r.inc&&nf<r.inc.minF&&now()<r.inc.until){if(!arm('Förderung geht verloren. Nochmal?'))break;aoBreak(r,'Zu wenige Flüge')}r.freq=nf;saveAll();render();break}
- case'odelr':if(!needP('net'))break;if(!arm('Wirklich einstellen?'))break;aoBreak(O.routes.find(x=>x.id===id),'Strecke eingestellt');O.routes=O.routes.filter(x=>x.id!==id);feed(now(),'Strecke eingestellt.');saveAll();render();break;
+ case'rdisp':DSP.day=dayKey(now());DSP.sx=null;O.tab='disp';render();break;
+ case'odelr':if(!needP('net'))break;if(!arm('Wirklich einstellen?'))break;aoBreak(O.routes.find(x=>x.id===id),'Strecke eingestellt');routeDrop(id);O.routes=O.routes.filter(x=>x.id!==id);feed(now(),'Strecke eingestellt.');saveAll();render();break;
  case'oloan':if(!needP('fin'))break;oLoan(+id);break;
  case'ofo':oJoinFO(id);break;
  case'odeal':{if(!needP('net'))break;const[d,y]=id.split('|');oDeal(d,y==='1');break}
@@ -82,7 +82,7 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,fd=ne
  else if(k==='ostart'){O=oFresh();O.pilot=String(fd.get('pilot')).trim();O.air={n:String(fd.get('an')).trim(),icao:up3(fd.get('ai'))||'XXX',cs:String(fd.get('ac2')).trim().toUpperCase()};O.hub=O.loc=fd.get('hub');O.model=fd.get('model')||'lc';O.ctype=fd.get('ctype')||'pax';O.diff=fd.get('diff')||'easy';O.money=DIFF[O.diff].cap;O.lastSim=now();O.lastDay=dayKey(now());genMarket();SH.mode='own';O.tab='fleet';saveAll();render();toast('Airline gegründet! Jetzt brauchst du ein Flugzeug.')}
  else if(k==='mpjoin')mpJoin(fd.get('code'),String(fd.get('pilot')).trim());
  else if(k==='oorder'){if(!needP('fleet'))return;oOrderNew(fd.get('k'),fd.get('m'))}
- else if(k==='oroute'){if(!needP('net'))return;const fid=fd.get('fid'),t=fd.get('t'),freq=clamp(+fd.get('freq')||1,1,28),f=fItem(fid),a=fAc(f);if(!a||!t)return;const r={id:'R'+O.seq++,t,fid,freq,dep:fd.get('dep')||'07:00',tier:fd.get('tier'),fn:O.fnc,created:now()};const ck=routeCheck(fid,t,freq,r.dep);if(ck.hard.length)return toast('Das passt so nicht in den Plan. '+ck.hard[0]+'. Tipp: „Nächste freie Zeit“.');if(util(fid)+freq*rotMin(r,a)/60>140)return toast('So viele Flüge schafft das Flugzeug nicht. Weniger pro Woche oder ein anderes Flugzeug.');O.fnc+=10;O.routes.push(r);feed(now(),`Neue Strecke ${O.hub} ⇄ ${t} mit ${f.reg}, ${freq}× pro Woche.`);const ai=aoApply(r);saveAll();render();toast('Strecke eröffnet. Die ersten Flüge stehen im Flugplan.'+ai)}
+ else if(k==='oroute'){if(!needP('net'))return;const t=fd.get('t');if(!t||O.routes.some(r=>r.t===t))return toast('Diese Strecke gibt es schon.');if(!bestAc(t))return toast('Keins deiner Flugzeuge schafft dieses Ziel.');const r={id:'R'+O.seq++,t,tier:fd.get('tier'),fn:O.fnc,created:now()};O.fnc+=20;O.routes.push(r);feed(now(),`Neue Strecke ${O.hub} ⇄ ${t} eröffnet.`);const ai=aoApply(r);DSP.day=dayKey(now());DSP.sx=null;O.tab='disp';saveAll();render();toast('Strecke eröffnet. Zieh die Vorlage unten in der Disposition auf ein Flugzeug.'+ai)}
  else if(k==='oair'){if(!needP('company'))return;const ct=fd.get('ctype');if(ct&&ct!==O.ctype){O.ctype=ct;genMarket()}O.air={n:String(fd.get('an')).trim()||O.air.n,icao:up3(fd.get('ai'))||O.air.icao,cs:String(fd.get('ac2')).trim().toUpperCase()||O.air.cs};saveAll();render();toast('Gespeichert.')}
  else if(k==='jac'){if(J.active)return;const key=fd.get('ac'),a=getAc(key);if(!a)return;a.reg=String(fd.get('reg')).trim().toUpperCase()||genReg(a.mtow);a.sbid=String(fd.get('sbid')).trim();
   J.regs[key]={reg:a.reg,sbid:a.sbid};const chg=key!==J.ac.key;J.ac=a;J.op=String(fd.get('op')).trim()||J.op;J.icao=up3(fd.get('icao'))||J.icao;
