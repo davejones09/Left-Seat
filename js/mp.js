@@ -1,6 +1,6 @@
 /* Left Seat – Multiplayer für die Inhaber-Airline (nur in der Claude-Version: gemeinsame Datenbank) */
 const ROLES={owner:{n:'Inhaber',p:'*'},co:{n:'Mitinhaber',p:['fleet','net','staff','fin','company']},fleet:{n:'Flottenchef',p:['fleet','staff']},net:{n:'Netzplaner',p:['net']},pilot:{n:'Pilot',p:[]}};
-const SHARED=['events','deals','comp','extra','ctype','air','hub','diff','model','money','loan','fleet','crews','routes','led','rs','feed','claims','rep','market','lastSim','lastDay','seq','fnc','members','ovr','planRev','rel','relInit','graceUntil','mxp','autoRel','series','serInit'];
+const SHARED=['events','deals','comp','extra','ctype','air','hub','diff','model','money','loan','fleet','crews','routes','led','rs','feed','claims','rep','market','lastSim','lastDay','seq','fnc','members','ovr','planRev','rel','relInit','graceUntil','mxp','autoRel','series','serInit','crewx','ros','logo'];
 const MPX={tried:false,db:null,user:null,uid:null,ok:false,aid:null,rev:0,writing:false,dirty:false,last:'',members:{},unsub:[],lock:false,ptr:null,meAt:0,meLast:'',ro:false,loaded:false};
 const nid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const isMP=()=>!!(O&&O.mpAid);
@@ -33,7 +33,7 @@ async function mpTick(){if(!isMP()||!MPX.ok||!MPX.loaded)return;mpMe();
  if(MPX.lock&&oSim()){saveAll();softRender()}}
 const CODEC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 async function mpGoOnline(){if(!MPX.ok)return toast('Multiplayer geht nur in der Claude-Version.');if(isMP())return;
- const aid=Array.from({length:6},()=>CODEC[ri(0,CODEC.length-1)]).join('');O.mpAid=aid;O.members={[MPX.uid]:{role:'owner',pilot:O.pilot,joined:now()}};MPX.rev=0;MPX.last='';
+ const aid=Array.from({length:6},()=>CODEC[ri(0,CODEC.length-1)]).join('');if(O.crewx&&O.crewx.me){O.crewx[MPX.uid]=O.crewx.me;delete O.crewx.me}if(O.ros)O.ros.duties.forEach(d=>{if(d.uid==='me')d.uid=MPX.uid});O.mpAid=aid;O.members={[MPX.uid]:{role:'owner',pilot:O.pilot,joined:now()}};MPX.rev=0;MPX.last='';
  try{await MPX.db.doc('airlines/'+aid).set({state:pickShared(),rev:1,by:MPX.uid,at:now()});MPX.rev=1;MPX.last=JSON.stringify(pickShared());await MPX.db.doc('data/users/'+MPX.uid+'/profile').set({aid})}
  catch(e){O.mpAid=null;return toast('Online stellen hat nicht geklappt. Versuch es gleich nochmal.')}
  sv(K.own,O);mpConnect(aid);mpMe(1);render();toast(`Deine Airline ist online. Einladungscode: ${aid}`)}
