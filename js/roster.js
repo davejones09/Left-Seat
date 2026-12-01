@@ -46,7 +46,7 @@ function rosGive(i,u){const R=O.ros,d=R&&R.duties[i];if(!d)return;const c=crewLi
 const ROS={k:null,days:7,view:null};
 function rosHTML(){const C=crewList(),R=O.ros,me=myUid();if(!ROS.view)ROS.view=me;if(!ROS.k){const t=now();ROS.k=addDays(dayKey(t),(7-WDI(dayKey(t)))%7||7)}
  const crewCards=C.map(c=>{const ed=canEditCrew(c.uid),av=avOf(c);return `<section class="card"><h3>${esc(c.name)}${c.uid===me?' <span class="small">(du)</span>':''}</h3>
-  <p class="small" style="margin:4px 0 8px">Typenberechtigungen: ${c.rt.length?c.rt.map(k=>esc((getAc(k)||{}).icao||k)).join(', '):'<span class="warn">noch keine</span>'}</p>
+  <p class="small" id="rtx-${esc(c.uid)}" style="margin:4px 0 8px">Typenberechtigungen: ${c.rt.length?c.rt.map(k=>esc((getAc(k)||{}).icao||k)).join(', '):'<span class="warn">noch keine</span>'}</p>
   ${ed?`<details><summary class="small">Berechtigungen bearbeiten</summary><div class="rtl">${rtTypes().map(({k,a})=>`<label class="chk small"><input type="checkbox" data-rt="${c.uid}" value="${k}"${c.rt.includes(k)?' checked':''}> ${esc(acName(a))}</label>`).join('')}</div></details>
   <details><summary class="small">Verfügbarkeit</summary><div class="avl">${WDN2.map((w,i)=>`<div class="avr"><b>${w}</b><label class="chk small"><input type="checkbox" data-avon="${c.uid}|${i}"${av[i]?' checked':''}> verfügbar</label>${av[i]?`<input type="time" data-avf="${c.uid}|${i}" value="${hhmm(av[i][0])}"><span>–</span><input type="time" data-avt="${c.uid}|${i}" value="${av[i][1]>=1440?'23:59':hhmm(av[i][1])}">`:''}</div>`).join('')}</div><p class="small">Ein Dienst muss im Fenster seines Starttags beginnen und enden.</p></details>`:''}</section>`}).join('');
  let plan='';if(R){const mine=R.duties.map((d,i)=>Object.assign({i},d)).filter(d=>ROS.view==='*'||d.uid===ROS.view),bm=mine.reduce((s,d)=>s+d.bm,0),dh=mine.reduce((s,d)=>s+(d.end-d.start)/MIN,0);
@@ -105,9 +105,9 @@ function logoRead(file){const r=new FileReader();r.onload=()=>{const im=new Imag
 
 /* ---------- Ereignisse ---------- */
 document.addEventListener('change',e=>{if(SH.mode!=='own'||!O)return;const t=e.target,ds=t.dataset;
- if(ds.rt){if(!canEditCrew(ds.rt))return;const x=crewx(ds.rt);x.rt=t.checked?[...new Set(x.rt.concat(t.value))]:x.rt.filter(k=>k!==t.value);saveAll();render()}
+ if(ds.rt){if(!canEditCrew(ds.rt))return;LASTEDIT=Date.now();const x=crewx(ds.rt);x.rt=t.checked?[...new Set(x.rt.concat(t.value))]:x.rt.filter(k=>k!==t.value);saveAll();const p=document.getElementById('rtx-'+ds.rt);if(p)p.innerHTML='Typenberechtigungen: '+(x.rt.length?x.rt.map(k=>esc((getAc(k)||{}).icao||k)).join(', '):'<span class="warn">noch keine</span>')}
  else if(ds.avon||ds.avf||ds.avt){const[u,i]=(ds.avon||ds.avf||ds.avt).split('|');if(!canEditCrew(u))return;const x=crewx(u);x.av=x.av||AVDEF();const w=+i;
-  if(ds.avon)x.av[w]=t.checked?[0,1440]:null;else if(x.av[w]){if(ds.avf)x.av[w][0]=mm(t.value);else x.av[w][1]=t.value==='23:59'?1440:mm(t.value)}saveAll();render()}
+  LASTEDIT=Date.now();if(ds.avon)x.av[w]=t.checked?[0,1440]:null;else if(x.av[w]){if(ds.avf)x.av[w][0]=mm(t.value);else x.av[w][1]=t.value==='23:59'?1440:mm(t.value)}saveAll();if(ds.avon)render()}
  else if(t.id==='rosk'){ROS.k=t.value||ROS.k}else if(t.id==='rosd'){ROS.days=+t.value}
  else if(ds.give){if(t.value){rosGive(+ds.give,t.value);saveAll();render()}}
  else if(t.id==='logofile'&&t.files&&t.files[0]){if(!oc('company'))return;logoRead(t.files[0]);t.value=''}});

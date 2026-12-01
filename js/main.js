@@ -2,7 +2,16 @@
 (function migrate(){if(J)return;const o=ld('captains-career-v1');if(!o||!o.ac)return;
  (o.my||[]).forEach(a=>{if(!SH.my.some(x=>x.id===a.id))SH.my.push(Object.assign({seg:'own'},a))});J=jMigrateV1(o);if(!SH.mode)SH.mode='jet';saveAll()})();
 if(J&&J.ac&&!getAc(J.ac.key)&&J.ac.key)J.ac.key='p2';
-const inputBusy=()=>{const a=document.activeElement;return a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)};
+const inputBusy=()=>{const a=document.activeElement;return a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)&&!/checkbox|radio|button/.test(a.type||'')};
+/* Bearbeitung läuft: offener Editor-Bereich und letzte Eingabe vor weniger als 30 s */
+let LASTEDIT=0;const editing=()=>Date.now()-LASTEDIT<30000&&!!document.querySelector('details[open] .rtl,details[open] .avl');
+/* Zustand über Neuaufbau retten: aufgeklappte Bereiche und Fokus */
+const _ce=s=>window.CSS&&CSS.escape?CSS.escape(s):String(s).replace(/["\\]/g,'\\$&');
+function uiState(){const ds=[...document.querySelectorAll('#app details')],cnt={},open=new Set();ds.forEach(d=>{const s=d.querySelector('summary'),k=(s?s.textContent.trim():'')+'#';cnt[k]=(cnt[k]||0)+1;if(d.open)open.add(k+cnt[k])});
+ const a=document.activeElement;let foc=null;if(a&&a!==document.body&&a.closest&&a.closest('#app')){if(a.id)foc='#'+_ce(a.id);else{const k=Object.keys(a.dataset||{})[0];if(k)foc=`[data-${k.replace(/[A-Z]/g,m=>'-'+m.toLowerCase())}="${_ce(a.dataset[k])}"]`+(a.value&&a.type==='checkbox'?`[value="${_ce(a.value)}"]`:'')}}
+ let sel=null;try{if(a&&typeof a.selectionStart==='number')sel=[a.selectionStart,a.selectionEnd]}catch(_){}return{open,foc,sel}}
+function uiRestore(st){if(!st)return;const cnt={};document.querySelectorAll('#app details').forEach(d=>{const s=d.querySelector('summary'),k=(s?s.textContent.trim():'')+'#';cnt[k]=(cnt[k]||0)+1;if(st.open.has(k+cnt[k]))d.open=true});
+ if(st.foc){const e=document.querySelector(st.foc);if(e){try{e.focus({preventScroll:true});if(st.sel&&typeof e.setSelectionRange==='function')e.setSelectionRange(st.sel[0],st.sel[1])}catch(_){}}}}
 function render(){
  if(typeof DRAG!=='undefined'&&DRAG&&DRAG.on||typeof TDRAG!=='undefined'&&TDRAG&&TDRAG.on)return;
  if(!SH.mode)return renderChoose();
@@ -10,13 +19,13 @@ function render(){
  if(SH.mode==='jet'){if(!J||!J.ac)return jSetup();const v={board:jBoard,flight:jFlight,clients:jClients,log:()=>logHTML(J.log),quals:jQuals,hangar:jHangar}[J.tab]||jBoard;const body=v();html=jTop()+`<main class="band"><div class="wrap">${body}</div></main>`}
  else if(SH.mode==='own'){if(!O||!O.air||!O.air.n)return oSetup();if(isMP()&&!MPX.ok){$('#app').innerHTML=`<header class="top hero"><div class="tin"><div class="who"><div class="op">Online-Airline ${esc(O.mpAid)}</div><h1>${esc(O.air.n)}</h1><p>${MPX.tried?'Diese Airline ist online und läuft nur in der Claude-Version von Left Seat.':'Verbinde mit deiner Online-Airline …'}</p></div></div></header><main class="band"><div class="wrap"><button data-a="mode">Karriere wechseln</button></div></main>`;return}const v={dash:oDash,plan:oPlan,disp:oDisp,prot:oProt,flight:oFlight,fleet:oFleet,routes:oRoutes,staff:oStaff,fin:oFin,log:()=>logHTML(O.log),company:oCompany}[O.tab]||oDash;const body=v();html=oTop()+`<main class="band"><div class="wrap">${offCard()}${body}</div></main>`}
  else{if(!AL||!AL.fleet.length)return aSetup();const v={roster:aRoster,flight:aFlight,swap:aSwap,log:()=>logHTML(AL.log),career:aCareer,company:aCompany}[AL.tab]||aRoster;const body=v();html=aTop()+`<main class="band"><div class="wrap">${body}</div></main>`}
- $('#app').innerHTML=html;updSpec();routePreview();mapMount();if(typeof dspScroll==='function')dspScroll()}
+ const _st=uiState();$('#app').innerHTML=html;uiRestore(_st);updSpec();routePreview();mapMount();if(typeof dspScroll==='function')dspScroll()}
 const cur=()=>SH.mode==='jet'?J:SH.mode==='own'?O:AL;
 function tick(){if(!SH.mode)return;let ch=false;
  if(SH.mode==='jet'&&J&&J.ac)ch=jTick();else if(SH.mode==='air'&&AL&&AL.fleet.length)ch=aTick();else if(SH.mode==='own'&&O&&O.air&&O.air.n){if(isMP())mpTick();else ch=oSim();if(offCheck())ch=true}
  const c=$('#clk');if(c)c.innerHTML=clockHTML();const d=$('#duty');if(d)d.innerHTML=`<small style="font-size:16px;opacity:1">${SH.mode==='jet'?(J&&J.ac?jDutyTxt():''):(AL&&AL.fleet&&AL.fleet.length?aDutyTxt():'')}</small>`;
  const rc=$('#runclk');if(rc){const s=SH.mode==='jet'?J.active:SH.mode==='own'?(O&&O.claims[O.active]):(curSec()||{}).s;if(s&&s.off)rc.textContent='Unterwegs seit '+dur((now()-s.off)/MIN)}
- if(ch){saveAll();if(!inputBusy()&&!$('[data-f=deb]'))render()}else if(typeof MP!=='undefined'&&MP&&MP.draw&&MP.data&&MP.data.planesFn)MP.draw()}
+ if(ch){saveAll();if(!inputBusy()&&!editing()&&!$('[data-f=deb]'))render()}else if(typeof MP!=='undefined'&&MP&&MP.draw&&MP.data&&MP.data.planesFn)MP.draw()}
 function parseBlock(v){v=String(v).trim();return v.includes(':')?(+v.split(':')[0])*60+(+v.split(':')[1]||0):+v}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id;const S=cur();
  const arm=txt=>{if(!b.dataset.armed){b.dataset.armed=1;b.textContent=txt;return false}return true};
