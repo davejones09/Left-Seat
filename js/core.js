@@ -44,7 +44,10 @@ function sv(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 let SH=ld(K.sh)||{mode:null,my:[],wsEdit:null};SH.my=SH.my||[];
 let J=ld(K.jet),AL=ld(K.air),O=ld(K.own);
 let LASTSAVE=0;
-function saveAll(){sv(K.sh,SH);if(J)sv(K.jet,J);if(AL)sv(K.air,AL);if(O){sv(K.own,O);if(typeof mpPush==='function'&&O.mpAid)mpPush()}LASTSAVE=now();const e=document.getElementById('saved');if(e)e.textContent='Gespeichert '+fH(LASTSAVE)}
+/* Cloud-Spielstand (nur Claude-Version), Logik in mp.js */
+const CS={ready:false,loaded:false,timer:null,last:'',at:0,err:false};
+const savedTxt=()=>LASTSAVE?'Gespeichert '+fH(LASTSAVE)+(CS.at?' · Cloud':''):'Speichert automatisch';
+function saveAll(){sv(K.sh,SH);if(J)sv(K.jet,J);if(AL)sv(K.air,AL);if(O){sv(K.own,O);if(typeof mpPush==='function'&&O.mpAid)mpPush()}LASTSAVE=now();if(CS.ready)sv('leftseat-at',LASTSAVE);if(typeof csQueue==='function')csQueue();const e=document.getElementById('saved');if(e)e.textContent=savedTxt()}
 
 let _tt;function toast(m){const t=$('#toast');if(!t)return;t.textContent=m;t.classList.add('on');clearTimeout(_tt);_tt=setTimeout(()=>t.classList.remove('on'),4200)}
 
@@ -161,7 +164,7 @@ function mapMount(){const cv=$('#map');if(!cv||!MQ){MQ=null;MP=null;return}prepW
 function clockHTML(){const t=now();return `${fT(t)} <small>· ${fZ(t)}</small>`}
 function tabsHTML(tabs,cur){return `<nav class="tabs"><div class="scroll">${tabs.map(t=>`<button data-a="tab" data-id="${t[0]}" class="${cur===t[0]?'on':''}">${t[1]}</button>`).join('')}</div></nav>`}
 function headHTML(o){return `<header class="top"><div class="tin"><div class="who"><div class="op">${o.op}</div><h1>Kpt. ${esc(o.pilot)}</h1>
- <div class="rk"><span>${esc(o.rank)}</span><div class="bar"><i style="width:${o.pr}%"></i></div><small>${o.xpTxt}</small><button class="mode" data-a="mode">Karriere wechseln</button><small class="saved" id="saved">${LASTSAVE?'Gespeichert '+fH(LASTSAVE):'Speichert automatisch'}</small></div></div>
+ <div class="rk"><span>${esc(o.rank)}</span><div class="bar"><i style="width:${o.pr}%"></i></div><small>${o.xpTxt}</small><button class="mode" data-a="mode">Karriere wechseln</button><small class="saved" id="saved">${savedTxt()}</small></div></div>
  <dl class="stats">${o.stats.map(s=>`<div><dt>${s[0]}</dt><dd${s[2]?` id="${s[2]}"`:''}>${s[1]}</dd></div>`).join('')}</dl></div></header>`}
 function renderChoose(){const C=[['jet','Privatjet-Charter','Aufträge von Geschäftsleuten, Familien, Touren und Königshäusern. Du wählst, was du fliegst.',J&&J.ac],
  ['air','Airline · Angestellter','Fiktive Airline, Firmenflotte, Dienstplan mit Tauschbörse, Gehalt und Rangaufstieg.',AL&&AL.fleet&&AL.fleet.length],

@@ -10,9 +10,9 @@ const needP=p=>{if(oc(p))return true;toast(`Dafür fehlt dir die Berechtigung (R
 const pickShared=()=>{const s={};SHARED.forEach(k=>s[k]=O[k]);return s};
 const online=m=>m&&m.lastSeen&&now()-m.lastSeen<5*MIN;
 const mName=uid=>((O.members||{})[uid]||{}).pilot||((MPX.members[uid]||{}).pilot)||'Kollege';
-async function mpInit(){try{await mpInit2()}finally{MPX.tried=true;if(SH.mode==='own')render()}}
+async function mpInit(){try{await mpInit2()}finally{MPX.tried=true;if(!MPX.ok)CS.ready=true;if(SH.mode==='own')render()}}
 async function mpInit2(){try{const c=window.claude;if(!c||!c.use)return;const[db,user]=await Promise.all([c.use('db'),c.use('user')]);if(!db||!user)return;
- MPX.db=db;MPX.user=user;MPX.uid=await user.id();if(!MPX.uid)return;MPX.ok=true;
+ MPX.db=db;MPX.user=user;MPX.uid=await user.id();if(!MPX.uid)return;MPX.ok=true;await csLoad();
  try{const p=await db.doc('data/users/'+MPX.uid+'/profile').get();MPX.ptr=p.exists?(p.data().aid||null):null}catch(e){}
  if(isMP())mpConnect(O.mpAid)}catch(e){}}
 function mpConnect(aid){MPX.unsub.forEach(u=>u());MPX.unsub=[];MPX.aid=aid;MPX.loaded=false;const db=MPX.db;
@@ -66,3 +66,17 @@ function vMP(){if(!MPX.ok)return `<section class="card" style="margin-top:24px">
 function vJoin(){return `<form data-f="mpjoin" class="card" style="display:grid;gap:14px"><h3>Einer Airline beitreten</h3>${MPX.ok?`<p class="small" style="margin:0">Hat dich jemand eingeladen? Gib deinen Namen und den 6-stelligen Code ein.</p>
  <div class="g2"><label>Dein Name<input name="pilot" required value="${esc((AL&&AL.pilot)||(J&&J.pilot)||'')}"></label><label>Einladungscode<input name="code" maxlength="6" required placeholder="z. B. K7QF2M" style="text-transform:uppercase"></label></div><div><button class="pri">Beitreten</button></div>
  ${MPX.ptr?`<p class="small" style="margin:0">Du bist schon in der Airline <b>${esc(MPX.ptr)}</b>. <button type="button" data-a="mprejoin">Wieder verbinden</button></p>`:''}`:'<p class="small" style="margin:0">Beitreten geht nur in der Claude-Version von Left Seat.</p>'}</form>`}
+
+/* ---------- Cloud-Spielstand: privater Bereich pro Account (data/users/<uid>/save) ---------- */
+const csDoc=()=>MPX.db.doc('data/users/'+MPX.uid+'/save');
+const csState=()=>({SH,J,AL,O:O?Object.assign({},O,{feed:(O.feed||[]).slice(0,300)}):null});
+async function csLoad(){try{const s=await csDoc().get();const localAt=+(ld('leftseat-at')||0);
+  if(s.exists){const d=s.data();if(d&&d.body&&(d.at||0)>localAt+5000){const b=JSON.parse(d.body);if(b&&b.SH){SH=b.SH;SH.my=SH.my||[];J=b.J||null;AL=b.AL||null;O=b.O||null;
+   sv(K.sh,SH);if(J)sv(K.jet,J);else localStorage.removeItem(K.jet);if(AL)sv(K.air,AL);else localStorage.removeItem(K.air);if(O)sv(K.own,O);else localStorage.removeItem(K.own);sv('leftseat-at',d.at);
+   CS.last=d.body;CS.at=d.at;CS.ready=CS.loaded=true;render();toast('Spielstand aus der Cloud geladen.');return}}}
+  CS.ready=CS.loaded=true;csFlush()}catch(e){CS.ready=CS.loaded=true}}
+function csQueue(){if(!MPX.ok||!CS.loaded||CS.timer)return;CS.timer=setTimeout(csFlush,10000)}
+async function csFlush(){clearTimeout(CS.timer);CS.timer=null;if(!MPX.ok||!CS.loaded)return;const body=JSON.stringify(csState());if(body===CS.last)return;const at=now();
+ try{await csDoc().set({at,body});CS.last=body;CS.at=at;CS.err=false;const e=document.getElementById('saved');if(e)e.textContent=savedTxt()}
+ catch(e){if(!CS.err){CS.err=true;toast(e&&e.code==='quota_exceeded'?'Der Cloud-Speicher ist voll. Dein Stand liegt weiter im Browser, sichere ihn am besten als Datei.':'Cloud-Speichern hat gerade nicht geklappt. Es wird weiter versucht.')}}}
+addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')csFlush()});addEventListener('pagehide',()=>csFlush());
