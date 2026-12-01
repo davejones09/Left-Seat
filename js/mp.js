@@ -1,6 +1,6 @@
 /* Left Seat – Multiplayer für die Inhaber-Airline (nur in der Claude-Version: gemeinsame Datenbank) */
 const ROLES={owner:{n:'Inhaber',p:'*'},co:{n:'Mitinhaber',p:['fleet','net','staff','fin','company']},fleet:{n:'Flottenchef',p:['fleet','staff']},net:{n:'Netzplaner',p:['net']},pilot:{n:'Pilot',p:[]}};
-const SHARED=['events','deals','comp','extra','ctype','air','hub','diff','model','money','loan','fleet','crews','routes','led','rs','feed','claims','rep','market','lastSim','lastDay','seq','fnc','members','ovr','planRev'];
+const SHARED=['events','deals','comp','extra','ctype','air','hub','diff','model','money','loan','fleet','crews','routes','led','rs','feed','claims','rep','market','lastSim','lastDay','seq','fnc','members','ovr','planRev','rel','relInit','graceUntil','mxp','autoRel'];
 const MPX={tried:false,db:null,user:null,uid:null,ok:false,aid:null,rev:0,writing:false,dirty:false,last:'',members:{},unsub:[],lock:false,ptr:null,meAt:0,meLast:'',ro:false,loaded:false};
 const nid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const isMP=()=>!!(O&&O.mpAid);
