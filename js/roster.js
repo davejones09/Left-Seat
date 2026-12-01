@@ -49,13 +49,13 @@ function rosHTML(){const C=crewList(),R=O.ros,me=myUid();if(!ROS.view)ROS.view=m
   <p class="small" style="margin:4px 0 8px">Typenberechtigungen: ${c.rt.length?c.rt.map(k=>esc((getAc(k)||{}).icao||k)).join(', '):'<span class="warn">noch keine</span>'}</p>
   ${ed?`<details><summary class="small">Berechtigungen bearbeiten</summary><div class="rtl">${rtTypes().map(({k,a})=>`<label class="chk small"><input type="checkbox" data-rt="${c.uid}" value="${k}"${c.rt.includes(k)?' checked':''}> ${esc(acName(a))}</label>`).join('')}</div></details>
   <details><summary class="small">Verfügbarkeit</summary><div class="avl">${WDN2.map((w,i)=>`<div class="avr"><b>${w}</b><label class="chk small"><input type="checkbox" data-avon="${c.uid}|${i}"${av[i]?' checked':''}> verfügbar</label>${av[i]?`<input type="time" data-avf="${c.uid}|${i}" value="${hhmm(av[i][0])}"><span>–</span><input type="time" data-avt="${c.uid}|${i}" value="${av[i][1]>=1440?'23:59':hhmm(av[i][1])}">`:''}</div>`).join('')}</div><p class="small">Ein Dienst muss im Fenster seines Starttags beginnen und enden.</p></details>`:''}</section>`}).join('');
- let plan='';if(R){const mine=R.duties.map((d,i)=>Object.assign({i},d)).filter(d=>d.uid===ROS.view),bm=mine.reduce((s,d)=>s+d.bm,0),dh=mine.reduce((s,d)=>s+(d.end-d.start)/MIN,0);
+ let plan='';if(R){const mine=R.duties.map((d,i)=>Object.assign({i},d)).filter(d=>ROS.view==='*'||d.uid===ROS.view),bm=mine.reduce((s,d)=>s+d.bm,0),dh=mine.reduce((s,d)=>s+(d.end-d.start)/MIN,0);
   const rows=[];for(let n=0;n<R.days;n++){const k=addDays(R.from,n),ds=mine.filter(d=>d.k===k);rows.push(ds.length?ds.map(d=>`<tr><td><b>${fDay(k)}</b></td><td>${fH(d.start)}</td><td>${d.legs.map(x=>`<b>${esc(O.air.icao+x.fn)}</b> ${x.f}→${x.t} ${fH(x.dep)}–${fH(x.arr)} <span class="small">${esc((fItem(x.fid)||{}).reg||'')}</span>`).join('<br>')}${d.ns?`<br><span class="small warn">Nightstop ${d.at}</span>`:''}</td><td>${fH(d.end)}</td><td class="num">${hm((d.end-d.start)/MIN)}</td><td class="num">${hm(d.bm)}</td>
    <td>${(oc('staff')||d.uid===me)&&crewList().length>1?`<select data-give="${d.i}"><option value="">abgeben an …</option>${crewList().filter(c=>c.uid!==d.uid).map(c=>`<option value="${c.uid}">${esc(c.name)}</option>`).join('')}</select>`:''}</td></tr>`).join(''):`<tr class="free"><td><b>${fDay(k)}</b></td><td colspan="6"><b>FREI</b></td></tr>`)}
-  plan=`<div class="dsph" style="margin-top:18px"><div class="seg">${crewList().map(c=>`<button data-a="rosv" data-id="${c.uid}"${ROS.view===c.uid?' class="on"':''}>${esc(c.name)}</button>`).join('')}</div><span class="dspc"><button class="pri" data-a="rospdf">Als PDF herunterladen</button><button data-a="rosprint">Druckansicht</button></span></div>
+  plan=`<div class="dsph" style="margin-top:18px"><div class="seg">${crewList().map(c=>`<button data-a="rosv" data-id="${c.uid}"${ROS.view===c.uid?' class="on"':''}>${esc(c.name)}</button>`).join('')}${crewList().length>1?`<button data-a="rosv" data-id="*"${ROS.view==='*'?' class="on"':''}>Alle</button>`:''}</div><span class="dspc"><button class="pri" data-a="rospdf"${ROS.view==='*'?' disabled':''}>Als PDF herunterladen</button><button data-a="rosprint">Druckansicht</button></span></div>
   <p class="small">Zeitraum ${fDay(R.from)}–${fDay(addDays(R.from,R.days-1))} · erstellt ${fT(R.gen)}${R.by?' von '+esc(R.by):''} · ${hm(bm)} Block, ${hm(dh)} Dienst${R.open?` · ${R.open} Umläufe ohne Echtspieler (Firmen-Crews)`:''}</p>
   ${rosStale()?'<p class="dhint">Die Disposition hat sich geändert. Erstelle den Schichtplan neu, damit er wieder stimmt.</p>':''}
-  <div class="scroll"><table class="stack ros"><thead><tr><th>Tag</th><th>Check-in</th><th>Flüge</th><th>Check-out</th><th class="num">Dienst</th><th class="num">Block</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`}
+  ${rosBars(R,ROS.view)}<details class="rtab"><summary class="small">Als Tabelle mit allen Zeiten</summary><div class="scroll"><table class="stack ros"><thead><tr><th>Tag</th><th>Check-in</th><th>Flüge</th><th>Check-out</th><th class="num">Dienst</th><th class="num">Block</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table></div></details>`}
  return `<h2 style="margin-top:28px">Echtspieler &amp; Schichtpläne</h2><p class="small" style="margin-top:-6px">Trag deine Add-ons als Typenberechtigungen ein. Der Schichtplan verteilt disponierte Flüge fair auf euch, mit Ruhezeiten (12 h, im Hotel 10 h), höchstens 6 Diensttagen am Stück und mindestens 2 freien Tagen pro Woche. Was ihr davon fliegt, entscheidet ihr selbst, den Rest übernehmen Firmen-Crews.</p>
  <div class="g2">${crewCards}</div>
  <div class="card" style="margin-top:16px"><h3>Schichtplan erstellen</h3><div class="sgrid" style="margin-top:8px"><label class="small" for="rosk">Ab</label><input type="date" id="rosk" value="${ROS.k}"><label class="small" for="rosd">Dauer</label><select id="rosd">${[7,14].map(n=>`<option value="${n}"${ROS.days===n?' selected':''}>${n} Tage</option>`).join('')}</select></div>
@@ -66,7 +66,7 @@ function pdfMake(){const W=595.28,H=841.89,pages=[];let cur=null;const enc=s=>{c
  const esc2=bytes=>bytes.map(b=>b===40||b===41||b===92?'\\'+String.fromCharCode(b):b<32||b>126?'\\'+b.toString(8).padStart(3,'0'):String.fromCharCode(b)).join('');
  const col=c=>{const h=c.replace('#','');return[0,2,4].map(i=>(parseInt(h.substr(i,2),16)/255).toFixed(3)).join(' ')};
  const api={W,H,page(){cur=[];pages.push(cur);return api},text(x,y,s,o={}){cur.push(`BT /${o.b?'F2':'F1'} ${o.s||10} Tf ${col(o.c||'#13252a')} rg ${x.toFixed(2)} ${(H-y).toFixed(2)} Td (${esc2(enc(s))}) Tj ET`);return api},
-  rect(x,y,w,h,c){cur.push(`${col(c)} rg ${x.toFixed(2)} ${(H-y-h).toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re f`);return api},line(x1,y1,x2,y2,c,w=.5){cur.push(`${col(c)} RG ${w} w ${x1} ${H-y1} m ${x2} ${H-y2} l S`);return api},
+  rect(x,y,w,h,c){cur.push(`${col(c)} rg ${x.toFixed(2)} ${(H-y-h).toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re f`);return api},box(x,y,w,h,f,s){cur.push(`${col(f)} rg ${col(s)} RG .6 w ${x.toFixed(2)} ${(H-y-h).toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re B`);return api},line(x1,y1,x2,y2,c,w=.5){cur.push(`${col(c)} RG ${w} w ${x1} ${H-y1} m ${x2} ${H-y2} l S`);return api},
   img:null,image(x,y,w,h){if(api.img)cur.push(`q ${w} 0 0 ${h} ${x} ${H-y-h} cm /Im1 Do Q`);return api},
   width(s,size,b){let n=0;for(const ch of String(s))n+=(/[iIl.,:;|!'’]/.test(ch)?.28:/[mwMW]/.test(ch)?.85:/[A-ZÄÖÜ]/.test(ch)?.68:.55)*(b?1.05:1);return n*size},
   blob(){const objs=[],add=s=>{objs.push(s);return objs.length};const te=new TextEncoder();
@@ -83,15 +83,15 @@ const airLogo=()=>O.logo||null;
 function rosPdf(uid){const R=O.ros;if(!R)return;const c=crewList().find(q=>q.uid===uid)||{name:O.pilot,rt:[]},mine=R.duties.filter(d=>d.uid===uid),P=pdfMake(),red='#c8302b',ink='#13252a',mute='#5a6a6f',lg=jpegInfo(airLogo());if(lg)P.img=lg;
  const kw=(()=>{const d=new Date(keyMs(R.from,12)),t=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()));t.setUTCDate(t.getUTCDate()+4-(t.getUTCDay()||7));const y0=new Date(Date.UTC(t.getUTCFullYear(),0,1));return Math.ceil(((t-y0)/864e5+1)/7)})();
  let y=0;const head=()=>{P.page();P.rect(0,0,P.W,6,red);if(lg){const h=62,w=h*lg.w/lg.h;P.image(40,22,w,h)}P.text(lg?150:40,44,O.air.n,{s:18,b:1});P.text(lg?150:40,62,`Dienstplan KW ${kw} · ${fDay(R.from)}–${fDay(addDays(R.from,R.days-1))}`,{s:11,c:mute});
-  P.text(lg?150:40,80,`${c.name} · Typenberechtigungen: ${c.rt.map(k=>(getAc(k)||{}).icao||k).join(', ')||'–'}`,{s:10,c:mute});P.line(40,98,P.W-40,98,'#dde2df',1);y=118;
+  P.text(lg?150:40,80,`${c.name} · Typenberechtigungen: ${c.rt.map(k=>(getAc(k)||{}).icao||k).join(', ')||'–'}`,{s:10,c:mute});P.line(40,98,P.W-40,98,'#dde2df',1);y=118};const thead=()=>{
   const hd=[['Tag',40],['Check-in',108],['Flüge',158],['UTC',318],['Flugzeug',384],['Check-out',434],['Dienst',484],['Block',526]];P.rect(40,y-12,P.W-80,18,'#f4f2ed');hd.forEach(([t,x])=>P.text(x+3,y,t,{s:8.5,b:1,c:mute}));y+=16};
- head();let bm=0,dh=0;
- for(let n=0;n<R.days;n++){const k=addDays(R.from,n),ds=mine.filter(d=>d.k===k);if(!ds.length){if(y>780)head();P.text(43,y+4,fDay(k),{s:9.5,b:1});P.text(161,y+4,'FREI',{s:9.5,b:1,c:'#1b7a4d'});P.line(40,y+12,P.W-40,y+12,'#eeeeea');y+=22;continue}
-  for(const d of ds){const lines=d.legs.length+(d.ns?1:0),hgt=Math.max(22,lines*13+9);if(y+hgt>800)head();P.rect(40,y-6,3,hgt-4,red);P.text(47,y+4,fDay(k),{s:9.5,b:1});P.text(111,y+4,fH(d.start),{s:9.5});
+ head();y=pdfWeek(P,R,mine,y);if(y>640){P.page();y=50}thead();let bm=0,dh=0;
+ for(let n=0;n<R.days;n++){const k=addDays(R.from,n),ds=mine.filter(d=>d.k===k);if(!ds.length){if(y>780){head();thead()}P.text(43,y+4,fDay(k),{s:9.5,b:1});P.text(161,y+4,'FREI',{s:9.5,b:1,c:'#1b7a4d'});P.line(40,y+12,P.W-40,y+12,'#eeeeea');y+=22;continue}
+  for(const d of ds){const lines=d.legs.length+(d.ns?1:0),hgt=Math.max(22,lines*13+9);if(y+hgt>800){head();thead()}P.rect(40,y-6,3,hgt-4,red);P.text(47,y+4,fDay(k),{s:9.5,b:1});P.text(111,y+4,fH(d.start),{s:9.5});
    d.legs.forEach((x,i)=>{const ly=y+4+i*13;P.text(161,ly,O.air.icao+x.fn,{s:9.5,b:1});P.text(206,ly,`${x.f}-${x.t}  ${fH(x.dep)}-${fH(x.arr)}`,{s:9});P.text(321,ly,`${fZ(x.dep).replace(/Z$/,'')}-${fZ(x.arr)}`,{s:8,c:mute});P.text(387,ly,(fItem(x.fid)||{}).reg||'',{s:8.5,c:mute})});
    if(d.ns)P.text(161,y+4+d.legs.length*13,`Nightstop ${d.at} · ${(A[d.at]||{}).c||''}`,{s:8.5,c:'#a67c00'});P.text(437,y+4,fH(d.end),{s:9.5});P.text(487,y+4,hm((d.end-d.start)/MIN),{s:9.5});P.text(529,y+4,hm(d.bm),{s:9.5});
    P.line(40,y+hgt-8,P.W-40,y+hgt-8,'#eeeeea');y+=hgt;bm+=d.bm;dh+=(d.end-d.start)/MIN}}
- if(y>760)head();y+=10;P.rect(40,y-12,P.W-80,26,'#f4f2ed');P.text(48,y+4,`Summe: ${mine.length} Dienste · ${hm(bm)} h Block · ${hm(dh)} h Dienst`,{s:10,b:1});
+ if(y>760){head();thead()}y+=10;P.rect(40,y-12,P.W-80,26,'#f4f2ed');P.text(48,y+4,`Summe: ${mine.length} Dienste · ${hm(bm)} h Block · ${hm(dh)} h Dienst`,{s:10,b:1});
  P.text(40,826,`Erstellt ${fT(now())} mit Left Seat · Zeiten in deutscher Ortszeit, Spalte UTC in Weltzeit · Dienstbeginn 60 min vor Abflug, Dienstende 30 min nach Landung`,{s:7.5,c:mute});
  const blob=P.blob(),name=`Dienstplan-${O.air.icao}-${c.name.replace(/\s+/g,'_')}-KW${kw}.pdf`;try{const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);toast('PDF erstellt.')}catch(e){toast('Download nicht möglich, nimm die Druckansicht.')}return blob}
 function rosPrint(uid){const R=O.ros;if(!R)return;const c=crewList().find(q=>q.uid===uid)||{name:O.pilot,rt:[]},mine=R.duties.filter(d=>d.uid===uid);let rows='';
@@ -117,3 +117,24 @@ function rosAct(a,id){switch(a){
  case'rosprintx':{const b=document.querySelector('.printbox');if(b)b.remove();document.body.classList.remove('printing');return true}
  case'logoup':{const i=$('#logofile');if(i)i.click();return true}case'logodaju':if(!needP('company'))return true;O.logo=LOGO_DAJU;saveAll();break;case'logodel':if(!needP('company'))return true;O.logo=null;saveAll();break;
  default:return false}render();return true}
+
+/* Balkenansicht: Zeile pro Tag (bei „Alle“ pro Tag und Spieler), Dienst-Rahmen mit Flugbalken, Start oben, Ziel unten */
+function rosBars(R,view){const C=crewList(),pct=(ms,k)=>clamp((ms-keyMs(k,0))/DAY*100,0,100),rows=[];
+ const who=view==='*'?C:C.filter(c=>c.uid===view);
+ for(let n=0;n<R.days;n++){const k=addDays(R.from,n);for(const c of who){const ds=R.duties.map((d,i)=>Object.assign({i},d)).filter(d=>d.uid===c.uid&&d.k===k);
+  const inner=ds.map(d=>{const L=pct(d.start,k),W=Math.max(.8,pct(d.end,k)-L);return `<div class="rduty" style="left:${L}%;width:${W}%"></div>${d.legs.map(x=>{const l=pct(x.dep,k),w=Math.max(.6,pct(x.arr,k)-l);
+   return `<div class="rleg" style="left:${l}%;width:${w}%" title="${esc(O.air.icao+x.fn)} ${x.f}→${x.t} ${fH(x.dep)}–${fH(x.arr)}"><b class="ro">${x.f}</b><span>${esc(x.fn)}</span><b class="rd">${x.t}</b></div>`}).join('')}${d.ns?`<span class="rns" style="left:${Math.min(92,L+W+.6)}%">🏨 ${d.at}</span>`:''}`}).join('');
+  rows.push(`<div class="rrow${ds.length?'':' rfree'}"><div class="rlab"><b>${fDay(k)}</b>${view==='*'?`<span class="small">${esc(c.name)}</span>`:''}</div><div class="rtrk">${[6,12,18].map(h=>`<i class="rgl" style="left:${h/24*100}%"></i>`).join('')}${ds.length?inner:'<span class="rfr">FREI</span>'}</div></div>`)}}
+ return `<div class="rbars"><div class="rrow rhead"><div class="rlab"></div><div class="rtrk">${[0,6,12,18,24].map(h=>`<em style="left:${h/24*100}%">${pad(h)}</em>`).join('')}</div></div>${rows.join('')}</div>
+ <p class="small wleg"><span><i class="sw pln"></i>Flug (Start oben, Ziel unten)</span><span><i class="sw rdw"></i>Dienst (Check-in bis Check-out)</span><span>🏨 Nightstop</span></p>`}
+/* Wochengrafik für das PDF; gibt die neue y-Position zurück */
+function pdfWeek(P,R,mine,y){const red='#c8302b',ink='#13252a',mute='#5a6a6f',x0=110,x1=P.W-40,sc=(x1-x0)/1440,RH=40;P.text(40,y,'Wochenübersicht',{s:11,b:1});y+=14;
+ for(let h=0;h<=24;h+=3)P.text(x0+h*60*sc-(h?4:0),y,pad(h),{s:7.5,c:mute});y+=6;
+ for(let n=0;n<R.days;n++){const k=addDays(R.from,n),ds=mine.filter(d=>d.k===k),t0=keyMs(k,0),X=ms=>x0+clamp((ms-t0)/MIN,0,1440)*sc;if(y+RH>790){P.page();y=50}
+  P.rect(x0,y,x1-x0,RH,'#f4f2ed');for(let h=3;h<24;h+=3)P.line(x0+h*60*sc,y,x0+h*60*sc,y+RH,'#dde2df',.4);P.text(40,y+23,fDay(k),{s:9,b:1});
+  if(!ds.length)P.text(x0+6,y+23,'FREI',{s:9,b:1,c:'#1b7a4d'});
+  for(const d of ds){P.box(X(d.start),y+3,Math.max(2,X(d.end)-X(d.start)),RH-6,'#ffffff','#b4b2a9');
+   for(const x of d.legs){const a=X(x.dep),w=Math.max(2,X(x.arr)-a);P.rect(a,y+15,w,10,red);P.text(a+1.5,y+22.5,x.fn,{s:6,b:1,c:'#ffffff'});P.text(a,y+12,x.f,{s:6,b:1,c:ink});P.text(a+w-P.width(x.t,6),y+33,x.t,{s:6,c:mute})}
+   if(d.ns)P.text(Math.min(x1-30,X(d.end)+3),y+23,'Hotel',{s:7.5,c:'#a67c00'})}
+  y+=RH+4}
+ y+=10;P.rect(40,y-7,10,8,red);P.text(54,y,'Flug',{s:8,c:mute});P.box(90,y-7,10,8,'#ffffff','#b4b2a9');P.text(104,y,'Dienst (Check-in bis Check-out)',{s:8,c:mute});P.text(250,y,'Hotel = Nightstop',{s:8,c:'#a67c00'});return y+22}

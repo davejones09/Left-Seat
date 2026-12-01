@@ -204,3 +204,27 @@ details{border-top:1px solid var(--line);padding:4px 0}
 .printbox{position:fixed;inset:0;z-index:200;background:#fff;color:#111;overflow:auto;padding:16px}.pbar{display:flex;gap:8px;justify-content:flex-end;margin-bottom:12px}
 .psheet{max-width:800px;margin:0 auto;font-family:Helvetica,Arial,sans-serif}.psheet img{max-height:80px;float:right}.psheet h1{margin:0;color:#111}.psheet table{width:100%;border-collapse:collapse;margin-top:16px;font-size:13px}.psheet th,.psheet td{border-bottom:1px solid #ddd;padding:6px;text-align:left;vertical-align:top}
 @media print{body.printing>*:not(.printbox){display:none!important}.printbox{position:static;padding:0}.pbar{display:none}}
+
+/* Schichtplan als Balken */
+.rbars{border:1px solid var(--line);border-radius:12px;background:var(--card);overflow-x:auto;margin:6px 0 8px}
+.rrow{display:grid;grid-template-columns:92px 1fr;border-bottom:1px solid var(--line);min-height:50px}.rrow:last-child{border-bottom:0}
+.rlab{padding:6px 10px;display:flex;flex-direction:column;justify-content:center;font-size:13px;line-height:1.25;border-right:1px solid var(--line)}
+.rtrk{position:relative;background:color-mix(in srgb,var(--sea) 40%,transparent)}.rgl{position:absolute;top:0;bottom:0;width:1px;background:var(--line)}
+.rhead{min-height:24px}.rhead .rtrk{background:none}.rhead em{position:absolute;top:5px;font-style:normal;font-size:11px;color:var(--mute);transform:translateX(-50%)}.rhead em:first-child{transform:none;padding-left:3px}.rhead em:last-child{transform:translateX(-100%);padding-right:3px}
+.rduty{position:absolute;top:4px;bottom:4px;background:var(--card);border:1px solid var(--bord);border-radius:5px}
+.rleg{position:absolute;top:19px;height:13px;background:#c8302b;border-radius:3px;color:#fff;font-size:9px;font-weight:700;line-height:13px;overflow:visible;white-space:nowrap}
+.rleg span{display:block;padding-left:2px;overflow:hidden}.rleg .ro{position:absolute;left:0;bottom:14px;font-size:9px;color:var(--ink)}.rleg .rd{position:absolute;right:0;top:14px;font-size:9px;font-weight:500;color:var(--mute)}
+.rns{position:absolute;top:17px;font-size:11px;color:#a67c00;white-space:nowrap}
+.rfree .rtrk{background:color-mix(in srgb,var(--ok) 7%,transparent)}.rfr{position:absolute;left:10px;top:15px;font-weight:700;font-size:13px;color:var(--ok)}
+.sw.rdw{background:var(--card);border:1px solid var(--bord)}.rtab{margin-top:8px}.rtab summary{cursor:pointer}
+@media(max-width:560px){.rrow{grid-template-columns:66px 1fr;min-width:620px}.rlab{position:sticky;left:0;z-index:2;background:var(--card)}.rlab{padding:4px 6px;font-size:11px}.rleg .ro,.rleg .rd{font-size:8px}.rleg span{font-size:8px}}
+/* Betriebsprotokoll */
+.pfil{display:grid;gap:10px;margin-bottom:8px}.pchips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.pchip{min-height:36px;padding:0 10px;border-radius:999px;font-size:13px;box-shadow:none;opacity:.55}.pchip.on{opacity:1;border-color:var(--ink)}.pchip b{margin-left:4px}
+.prow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.prow input{flex:1;min-width:200px;min-height:40px}.prow select{min-height:40px}
+.pday{margin:16px 0 6px;font-size:13px;color:var(--mute);text-transform:none}
+.prot{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}.prot.cmp{border-top:0}
+.pl{display:grid;grid-template-columns:44px 22px 1fr;gap:4px;padding:7px 4px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.4;align-items:baseline}
+.pt{font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}.pi{font-size:13px}
+.pc-dis .px{color:var(--bad)}.pc-dis{background:color-mix(in srgb,var(--bad) 6%,transparent)}.pc-mx .px{color:var(--ink)}
+.pchip.pc-dis.on{border-color:var(--bad)}.pchip.pc-mx.on{border-color:#c99a12}.pchip.pc-flt.on{border-color:#c8302b}

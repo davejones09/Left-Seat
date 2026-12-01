@@ -23,7 +23,7 @@ const seatsOf=a=>isFr(a)?0:Math.round(a.pax*M_().seat);
 const grpOf=a=>alGroup(a.cls);
 function led(k){return O.led[k]||(O.led[k]={kg:0,kgc:0,rev:{tix:0,anc:0,cargo:0,oth:0},cost:{fuel:0,fees:0,mx:0,staff:0,lease:0,loan:0,ins:0,od:0},capex:0,fl:0,cx:0,pax:0,seats:0,otp:0})}
 function feedU(txt){feed(now(),(isMP()?O.pilot+': ':'')+txt)}
-function feed(t,txt){O.feed.unshift({t,txt});if(O.feed.length>60)O.feed.length=60}
+function feed(t,txt,c){O.feed.unshift({t,txt,c:c||fcat(txt)});if(O.feed.length>600)O.feed.length=600}
 function fuelP(k){const ev=typeof evFuel==='function'?evFuel(keyMs(k,12)):1;return +(fuelB(k)*ev).toFixed(3)}
 function fuelB(k){if(!D_().fuel)return .8;const v=(hsh('f'+k)+hsh('f'+addDays(k,-1))+hsh('f'+addDays(k,-2)))/3;return +(.8*(1+(v-.5)*.5*D_().fuel)).toFixed(3)}
 const rotMin=(r,a)=>{const g=grpOf(a);return bmFT(O.hub,r.t,a.kt)+bmFT(r.t,O.hub,a.kt)+2*TURNO[g]};
@@ -129,7 +129,7 @@ function oComplete(inp){const c=O.claims[O.active];if(!c)return;const x=c.x,item
 function oTop(){const L=led(monthKey(now())),pr=pnl(L).res;
  return headHTML({op:`${isMP()?ROLES[myRole()].n+' · Online '+esc(O.mpAid)+' · '+onlineTxt():'Inhaber'} · ${esc(O.air.n)} · ${esc(O.air.icao)} · „${esc(O.air.cs)}“ · ${M_().n} · ${D_().n}`,pilot:O.pilot,rank:isMP()?ROLES[myRole()].n:'Inhaber',pr:Math.min(100,O.rep),xpTxt:`Ruf ${Math.round(O.rep)} / 100`,
  stats:[['Konto',`<span class="${O.money<0?'warn':''}">${mio(O.money)}</span>`],['Ergebnis Monat',`${pr>=0?'+':''}${mio(pr)}`],['Flotte',`${O.fleet.length} <small>· ${O.routes.length} Strecken</small>`],['Zeit',clockHTML(),'clk'],['Kraftstoff',`${fuelP(dayKey(now())).toLocaleString('de-DE')} <small>€/kg</small>`]]})
- +tabsHTML([['dash','Übersicht'],['plan','Flugplan'],['disp','Disposition'],['flight',O.active?'Aktiver Flug ●':'Flug'],['fleet','Flotte & Markt'],['routes','Strecken'],['staff','Personal'],['fin','Finanzen'],['log','Logbuch'],['company','Firma']],O.tab)}
+ +tabsHTML([['dash','Übersicht'],['plan','Flugplan'],['disp','Disposition'],['flight',O.active?'Aktiver Flug ●':'Flug'],['fleet','Flotte & Markt'],['routes','Strecken'],['staff','Personal'],['fin','Finanzen'],['log','Logbuch'],['prot','Protokoll'],['company','Firma']],O.tab)}
 function netMap(key,hi){const hub=A[O.hub];if(typeof _lp!=='undefined')_lp.t=0;mapQueue({key,planesFn:livePlanes,routes:O.routes.map(r=>({a:hub,b:A[r.t],hi:r.id===hi})),marks:[{a:hub,cls:'here',label:hub.i+' · '+hub.c,bold:1},...O.routes.map(r=>({a:A[r.t],label:r.t,bold:r.id===hi}))]})}
 function pnl(L){const rev=L.rev.tix+L.rev.anc+(L.rev.cargo||0)+L.rev.oth+(L.rev.inc||0),cost=Object.values(L.cost).reduce((a,b)=>a+b,0);return{rev,cost,res:rev-cost}}
 function oDash(){const L=led(monthKey(now())),P=pnl(L),up=insts(now(),now()+12*HR,'dep').slice(0,6);netMap('own-net');if(MQ){const live=Object.values(O.claims).filter(c=>c.st==='air'||c.st==='plan');live.forEach(c=>{MQ.routes.push({a:A[c.x.f],b:A[c.x.t],hi:1});MQ.marks.push({a:A[c.x.t],label:`${O.air.icao}${c.x.fn} · ${c.pilot||''}`,bold:1})})}
@@ -139,7 +139,7 @@ function oDash(){const L=led(monthKey(now())),P=pnl(L),up=insts(now(),now()+12*H
  <div><b>${L.seats?Math.round(L.pax/L.seats*100)+' %':'–'}</b><span>Sitzauslastung</span></div>${L.kgc?`<div><b>${Math.round(L.kg/L.kgc*100)} %</b><span>Frachtauslastung</span></div>`:''}<div><b>${L.fl?Math.round(L.otp/L.fl*100)+' %':'–'}</b><span>Pünktlichkeit</span></div><div><b>${L.fl}</b><span>Flüge diesen Monat</span></div>${O.loan.rem>0?`<div><b>${mio(O.loan.rem)}</b><span>Kredit offen</span></div>`:''}</div>
  ${relHint()}<div class="boardg"><section class="mapc">${mapHTML(`<div class="sel"><b>Streckennetz ab ${O.hub}</b><span>${O.routes.length} Strecken · ${O.fleet.length} Flugzeuge</span></div>`)}</section>
  <section><h2>Nächste Abflüge</h2>${up.length?`<table><tbody>${up.map(x=>`<tr><td><b>${esc(O.air.icao)}${x.fn}</b></td><td>${x.f} → ${x.t}</td><td class="num">${fH(x.dep)}</td><td>${cxReason(x)?'<span class="neg small">fällt aus</span>':''}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">Keine Abflüge in den nächsten 12 Stunden.</p>'}
- ${vEvents()}${vCrewBox()}<h2 style="margin-top:24px">Betriebsprotokoll</h2>${O.feed.length?`<ul class="feed">${O.feed.slice(0,14).map(f=>`<li><span class="small">${fT(f.t)}</span> ${esc(f.txt)}</li>`).join('')}</ul>`:'<p class="empty">Noch ruhig hier.</p>'}</section></div>`}
+ ${vEvents()}${vCrewBox()}<h2 style="margin-top:24px">Betriebsprotokoll</h2>${O.feed.length?`${protList(O.feed.slice().sort((a,b)=>b.t-a.t).slice(0,8),true)}<p><button class="lnk" data-a="tab" data-id="prot">Ganzes Protokoll mit Filtern</button></p>`:'<p class="empty">Noch ruhig hier.</p>'}</section></div>`}
 function oPlan(){if(PLV==='month')return oMonth();const t=now(),xs=insts(t-2*HR,t+48*HR,'dep');netMap('own-plan');
  return `${plvBar()}<h2>Flugplan · nächste 48 Stunden</h2><p class="small" style="margin-top:-6px">Jeden Flug kannst du selbst übernehmen. Dann fliegst du ihn im Sim, sparst die Crewkosten und deine Leistung zählt für den Ruf. Fliegst du nicht, macht es eine Crew der Firma.</p>
  ${xs.length?`<div class="scroll"><table class="stack"><thead><tr><th>Flug</th><th>Strecke</th><th class="num">Abflug</th><th class="num">Ankunft</th><th>Flugzeug</th><th>Status</th></tr></thead><tbody>${xs.map(x=>{const f=fItem(x.fid),a=fAc(f),cx=cxReason(x),c=O.claims[x.id];
