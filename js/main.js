@@ -29,7 +29,7 @@ function tick(){if(!SH.mode)return;let ch=false;
 function parseBlock(v){v=String(v).trim();return v.includes(':')?(+v.split(':')[0])*60+(+v.split(':')[1]||0):+v}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id;const S=cur();
  const arm=txt=>{if(!b.dataset.armed){b.dataset.armed=1;b.textContent=txt;return false}return true};
- window.armB=arm;if(/^(dsp|dsc|dwh|dni|drel|dmx|dsheet|dser|plv|mnav|mgo|onew)/.test(a)&&dspAct(a,id))return;if(/^(ros|logo)/.test(a)&&rosAct(a,id))return;if(/^prot/.test(a)&&protAct(a,id))return;
+ window.armB=arm;if(/^(dsp|dsc|dwh|dni|drel|dmx|dsheet|dser|plv|mnav|mgo|onew)/.test(a)&&dspAct(a,id))return;if(/^(ros|logo)/.test(a)&&rosAct(a,id))return;if(/^prot/.test(a)&&protAct(a,id))return;if(/^ops/.test(a)&&opsAct(a,id))return;
  switch(a){
  case'pickmode':SH.mode=id;tick();saveAll();render();break;
  case'mode':SH.mode=null;saveAll();render();scrollTo(0,0);break;
@@ -91,7 +91,7 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,fd=ne
  else if(k==='ostart'){O=oFresh();O.pilot=String(fd.get('pilot')).trim();O.air={n:String(fd.get('an')).trim(),icao:up3(fd.get('ai'))||'XXX',cs:String(fd.get('ac2')).trim().toUpperCase()};O.hub=O.loc=fd.get('hub');O.model=fd.get('model')||'lc';O.ctype=fd.get('ctype')||'pax';O.diff=fd.get('diff')||'easy';O.money=DIFF[O.diff].cap;O.lastSim=now();O.lastDay=dayKey(now());genMarket();SH.mode='own';O.tab='fleet';saveAll();render();toast('Airline gegründet! Jetzt brauchst du ein Flugzeug.')}
  else if(k==='mpjoin')mpJoin(fd.get('code'),String(fd.get('pilot')).trim());
  else if(k==='oorder'){if(!needP('fleet'))return;oOrderNew(fd.get('k'),fd.get('m'))}
- else if(k==='oroute'){if(!needP('net'))return;const t=fd.get('t');if(!t||O.routes.some(r=>r.t===t))return toast('Diese Strecke gibt es schon.');if(!bestAc(t))return toast('Keins deiner Flugzeuge schafft dieses Ziel.');const r={id:'R'+O.seq++,t,tier:fd.get('tier'),fn:O.fnc,created:now()};O.fnc+=20;O.routes.push(r);feed(now(),`Neue Strecke ${O.hub} ⇄ ${t} eröffnet.`);const ai=aoApply(r);DSP.day=dayKey(now());DSP.sx=null;O.tab='disp';saveAll();render();toast('Strecke eröffnet. Zieh die Vorlage unten in der Disposition auf ein Flugzeug.'+ai)}
+ else if(k==='oroute'){openRoute(fd.get('t'),fd.get('tier'))}
  else if(k==='oair'){if(!needP('company'))return;const ct=fd.get('ctype');if(ct&&ct!==O.ctype){O.ctype=ct;genMarket()}O.air={n:String(fd.get('an')).trim()||O.air.n,icao:up3(fd.get('ai'))||O.air.icao,cs:String(fd.get('ac2')).trim().toUpperCase()||O.air.cs};saveAll();render();toast('Gespeichert.')}
  else if(k==='jac'){if(J.active)return;const key=fd.get('ac'),a=getAc(key);if(!a)return;a.reg=String(fd.get('reg')).trim().toUpperCase()||genReg(a.mtow);a.sbid=String(fd.get('sbid')).trim();
   J.regs[key]={reg:a.reg,sbid:a.sbid};const chg=key!==J.ac.key;J.ac=a;J.op=String(fd.get('op')).trim()||J.op;J.icao=up3(fd.get('icao'))||J.icao;
