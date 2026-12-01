@@ -44,6 +44,12 @@ function dayInsts(S,k,wu){const R=serEff(S,k);if(!serOn(R,k))return[];const OV=D
   const rd=Math.max(t+bm*MIN+tu+lay+(ov.rsh||0)*MIN,s+bm*MIN+tu),fn=+S.fn;
   out.push({id:`${S.id}|${k}|0|o`,rid:S.rid,sid:S.id,f:O.hub,t:S.t,dep:s,arr:s+bm*MIN,bm,d,fid:un&&!fid?null:fid,fn:String(fn),un},{id:`${S.id}|${k}|0|r`,rid:S.rid,sid:S.id,f:S.t,t:O.hub,dep:rd,arr:rd+bm2*MIN,bm:bm2,d,fid:un&&!fidR?null:fidR,fn:String(fn+1),un})}
  return out.filter(x=>wu||!x.un)}
+/* Einmalig: offene Serien aus der Umstellung enden am 06.12.; nur per Tag zugeteilte Tage ab 07.12. bleiben */
+function openCut(){const cut='2026-12-07',last='2026-12-06',ov=O.ovr||{};O.series=(O.series||[]).filter(S=>{if(S.fid||(S.chg||[]).some(c=>c.fid)||S.from!=='2026-12-04'||S.dates)return true;
+ const kept=Object.keys(ov).filter(k=>k.startsWith(S.id+'|')&&k.split('|')[1]>=cut&&ov[k].fid).map(k=>k.split('|')[1]);
+ if(S.from>=cut){if(!kept.length)return false;S.dates=kept.sort();S.wd=null;S.from=S.dates[0];S.to=S.dates[S.dates.length-1];return true}
+ if(kept.length){const days=[];for(let k=S.from;k<=last;k=addDays(k,1))if(serOn(S,k))days.push(k);S.dates=days.concat(kept).sort();S.wd=null;S.to=S.dates[S.dates.length-1]}else if(!S.to||S.to>last)S.to=last;return true});
+ if(O.draft&&O.draft.rt){const ids=new Set(O.series.map(S=>S.id));for(const k in O.draft.rt)if(!ids.has(k))delete O.draft.rt[k]}O.openCut=1}
 /* Flüge pro Woche einer Strecke (für die Nachfrage) */
 function rFreq(rid){let n=0;const k0=dayKey(now());for(const S of serAll())if(S.rid===rid)for(let i=0;i<7;i++){const k=addDays(k0,i),R=serEff(S,k);if(serOn(R,k)&&R.fid)n++}return Math.max(1,n)}
 /* Einmalige Umstellung alter Strecken (freq/dep/fid) auf Serien; ab Stichtag ohne Flugzeug („Offene Flüge“) */
@@ -88,7 +94,7 @@ function chargeDay(k){const L=led(k.slice(0,7)),staff=Object.keys(O.crews).reduc
  ins=O.fleet.reduce((s,f)=>{const a=fAc(f);return s+(a?acVal(a)*.0006:0)},0)/30;let loan=0;if(O.loan.rem>0){loan=Math.min(O.loan.pay/30,O.loan.rem*(1+.06/365));O.loan.rem=Math.max(0,O.loan.rem*(1+.06/365)-loan)}
  const od=O.money<0?-O.money*D_().od/30:0;L.cost.staff+=staff;L.cost.lease+=lease;L.cost.ins+=ins;L.cost.loan+=loan;L.cost.od+=od;O.money-=staff+lease+ins+loan+od;
  O.fleet.forEach(f=>{if(f.mode==='buy')f.age=(f.age||0)+1/365});rollEvents(k);aoRoll(k);dspPrune();nightstops(k);relPrune();for(const r of O.routes)if(r.inc&&r.inc.check&&now()>r.inc.check&&now()<r.inc.until&&rFreq(r.id)<r.inc.minF*2&&insts(now(),now()+7*DAY,'dep').filter(x=>x.rid===r.id&&x.f===O.hub).length<r.inc.minF)aoBreak(r,'Zu wenige Flüge');O.extra=(O.extra||[]).filter(x=>x.arr>now()-3*DAY)}
-function oSim(){const t=now();let ch=false;if(!O.serInit){serInit();ch=true}if(!O.relInit){relInit();ch=true}if(mxpTick(t))ch=true;if(autoRelTick(t))ch=true;while(O.fleet.filter(f=>f.from<=t).length<2&&O.fleet.some(f=>f.from>t)){const f=O.fleet.filter(f=>f.from>t).reduce((x,y)=>y.from<x.from?y:x);f.from=t;ch=true;feedU(`${f.reg} wurde vorzeitig ausgeliefert. Die ersten beiden Flugzeuge sind sofort einsatzbereit.`)}const today=dayKey(t);if(!O.lastDay)O.lastDay=today;
+function oSim(){const t=now();let ch=false;if(!O.serInit){serInit();ch=true}if(O.serInit&&!O.openCut){openCut();ch=true}if(!O.relInit){relInit();ch=true}if(mxpTick(t))ch=true;if(autoRelTick(t))ch=true;while(O.fleet.filter(f=>f.from<=t).length<2&&O.fleet.some(f=>f.from>t)){const f=O.fleet.filter(f=>f.from>t).reduce((x,y)=>y.from<x.from?y:x);f.from=t;ch=true;feedU(`${f.reg} wurde vorzeitig ausgeliefert. Die ersten beiden Flugzeuge sind sofort einsatzbereit.`)}const today=dayKey(t);if(!O.lastDay)O.lastDay=today;
  let guard=0;while(O.lastDay<today&&guard++<70){O.lastDay=addDays(O.lastDay,1);chargeDay(O.lastDay);ch=true}
  const from=Math.max(O.lastSim||t,t-60*DAY);if(t-from>=MIN){for(const x of insts(from,t,'arr')){const c=O.claims[x.id];if(c&&c.st!=='rel')continue;if(!isRel(x))continue;settle(x);ch=true}O.lastSim=t}
  for(const id in O.claims){const c=O.claims[id];if(c.st==='plan'&&t>c.x.dep+60*MIN){c.st='rel';if(O.active===id)O.active=null;if(c.x.arr<=t)settle(c.x);O.note=`${O.air.icao}${c.x.fn} hat eine Crew der Firma übernommen.`;ch=true}
