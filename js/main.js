@@ -20,7 +20,7 @@ function tick(){if(!SH.mode)return;let ch=false;
 function parseBlock(v){v=String(v).trim();return v.includes(':')?(+v.split(':')[0])*60+(+v.split(':')[1]||0):+v}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id;const S=cur();
  const arm=txt=>{if(!b.dataset.armed){b.dataset.armed=1;b.textContent=txt;return false}return true};
- window.armB=arm;if(/^(dsp|dsc|dwh|dni|drel|dmx|dsheet|dser|plv|mnav|mgo|onew)/.test(a)&&dspAct(a,id))return;
+ window.armB=arm;if(/^(dsp|dsc|dwh|dni|drel|dmx|dsheet|dser|plv|mnav|mgo|onew)/.test(a)&&dspAct(a,id))return;if(/^(ros|logo)/.test(a)&&rosAct(a,id))return;
  switch(a){
  case'pickmode':SH.mode=id;tick();saveAll();render();break;
  case'mode':SH.mode=null;saveAll();render();scrollTo(0,0);break;

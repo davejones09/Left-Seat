@@ -194,3 +194,13 @@ details{border-top:1px solid var(--line);padding:4px 0}
 .wdsel{display:flex;gap:6px;flex-wrap:wrap}.wdsel button{min-width:44px;min-height:40px;padding:0 8px;box-shadow:none}.wdsel button.on{background:#c8302b;color:#fff;border-color:#c8302b}
 .scal .mhead{margin:0 0 6px}.scg{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.scg em{font-style:normal;font-size:11px;color:var(--mute);text-align:center}
 .scg button{min-height:38px;padding:0;box-shadow:none;font-size:13px}.scg button.on{background:#c8302b;color:#fff;border-color:#c8302b}.scg button.past{opacity:.35}
+
+/* Echtspieler, Schichtplan */
+.rtl{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:0 12px;max-height:260px;overflow:auto;margin:6px 0}.rtl .chk{min-height:32px}
+.avl{display:grid;gap:6px;margin:8px 0}.avr{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.avr b{width:26px}.avr .chk{min-height:32px}.avr input[type=time]{min-height:36px;width:110px}
+.ros td{vertical-align:top}.ros tr.free td{color:var(--ok);background:color-mix(in srgb,var(--ok) 6%,transparent)}.ros select{min-height:36px;font-size:13px}
+.gini{position:absolute;right:3px;top:3px;z-index:2;font-style:normal;font-size:9px;font-weight:800;line-height:1;padding:2px 3px;border-radius:3px;background:#fff;color:#c8302b}
+.logop{max-width:220px;max-height:120px;display:block;margin:6px 0 10px;border-radius:6px;background:#fff;padding:6px}
+.printbox{position:fixed;inset:0;z-index:200;background:#fff;color:#111;overflow:auto;padding:16px}.pbar{display:flex;gap:8px;justify-content:flex-end;margin-bottom:12px}
+.psheet{max-width:800px;margin:0 auto;font-family:Helvetica,Arial,sans-serif}.psheet img{max-height:80px;float:right}.psheet h1{margin:0;color:#111}.psheet table{width:100%;border-collapse:collapse;margin-top:16px;font-size:13px}.psheet th,.psheet td{border-bottom:1px solid #ddd;padding:6px;text-align:left;vertical-align:top}
+@media print{body.printing>*:not(.printbox){display:none!important}.printbox{position:static;padding:0}.pbar{display:none}}
