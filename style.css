@@ -266,3 +266,17 @@ button.on[data-a=opsug]{background:var(--pet);color:#fff}
 /* Reisen */
 .trip .tripl{margin:6px 0;padding-left:0;list-style:none}.trip .tripl li{margin:4px 0}.trip .tripl li.on{font-weight:600;color:var(--acc)}
 .tripo{display:grid;gap:8px;margin-top:10px}
+/* Airlines & Allianzen */
+.dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.dcard{display:flex;gap:12px;align-items:center;text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:inherit;font:inherit;cursor:pointer}
+.dcard:hover{border-color:var(--acc)}
+.dlogo{width:48px;height:48px;border-radius:50%;background:#fff;object-fit:contain;padding:4px;flex:none;box-shadow:0 0 0 1px var(--line)}
+.dlogo.s{width:24px;height:24px;padding:2px;vertical-align:middle}.dlogo.l{width:72px;height:72px}
+.dlogo0{display:inline-flex;align-items:center;justify-content:center;font:700 13px Barlow,sans-serif;color:#333}
+.lgal{margin-top:12px}.lgal summary{cursor:pointer;font-weight:600}
+.lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px;margin-top:10px}.lgrid.s{grid-template-columns:repeat(6,minmax(44px,64px))}
+.lgi{background:#fff;border:2px solid transparent;border-radius:10px;padding:4px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.lgi img{width:100%;height:auto;display:block}.lgi.on,.lgi:has(input:checked){border-color:var(--acc)}.lgi[disabled],.lgi.off{opacity:.3;cursor:not-allowed}
+.lgi input{position:absolute;opacity:0;pointer-events:none}
+.posts{list-style:none;padding:0;margin:8px 0}.posts li{padding:8px 0;border-bottom:1px solid var(--line)}
+.meter{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.meter i{display:block;height:100%}

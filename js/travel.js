@@ -42,6 +42,8 @@ function tripOptions(to,k){const f=myLoc(),t0=Math.max(now()+30*MIN,keyMs(k,0)),
  const ownLeg=x=>{const e=econX(x),fr=!!e.cargo,free=fr?0:e.seats-e.pax,J=O.jsb||{},oth=Object.keys(J).filter(q=>q.startsWith(x.id+'#')&&J[q].uid!==myId()).length;return{kind:'own',id:x.id,fn:x.fn,f:x.f,t:x.t,dep:x.dep,arr:x.arr,ch:fr?(oth?'x':'J'):free-oth>8?'S':free-oth>0?'K':oth?'x':'J'}};
  for(const x of L){if(x.f!==f)continue;if(x.t===to)R.push({legs:[ownLeg(x)],price:0});
   else if(x.t===O.hub&&to!==O.hub){const y=L.find(q=>q.f===O.hub&&q.t===to&&q.dep>=x.arr+45*MIN);if(y)R.push({legs:[ownLeg(x),ownLeg(y)],price:0})}}
+ /* Allianz-Partner und Mitflug-Abkommen: kostenlos */
+ if(typeof allyLegs==='function')for(const x of allyLegs(f,to,t0,t1))R.push({legs:[x],price:0});
  /* fremde Airlines: direkt oder mit Umstieg am nächsten Drehkreuz */
  for(const al of XAL){const pf=k=>Math.round((al.base+al.km*k.km)*priceF(k.dep)/5)*5;
   for(const x of extLegs(al,f,to,k))if(x.dep>=t0)R.push({legs:[x],price:pf(x)});
@@ -56,7 +58,7 @@ function tripOptions(to,k){const f=myLoc(),t0=Math.max(now()+30*MIN,keyMs(k,0)),
 /* ---------- Oberfläche ---------- */
 const TRV={to:null,k:null,opts:null};
 const chTxt={S:'<span class="pos">gute Chance</span>',K:'<span class="warn">knapp</span>',J:'<span class="warn">nur Jumpseat</span>',x:'<span class="neg">ausgebucht</span>'};
-function legTxt(x){return x.kind==='own'?`${esc(FNO(x))} · eigene Airline · ${chTxt[x.ch]||''}`:x.kind==='rail'?'🚆 Bahn':`✈ ${esc(x.car)}`}
+function legTxt(x){return x.kind==='own'?`${esc(FNO(x))} · eigene Airline · ${chTxt[x.ch]||''}`:x.kind==='ally'?`${esc(x.fn)} · ${esc(x.car)} (Partner) · ${chTxt[x.ch]||''}`:x.kind==='rail'?'🚆 Bahn':`✈ ${esc(x.car)}`}
 function tripCard(){const T=O.trip,s=tripState();if(!T)return'';const L=T.legs,last=L[L.length-1];
  return `<section class="card trip"><h3>${s.st==='booked'?'Gebuchte Reise':'Unterwegs'} · ${locName(L[0].f)} → ${locName(last.t)}</h3>
  <ul class="tripl">${L.map((x,i)=>`<li class="${s.i===i&&s.st==='air'?'on':''}">${x.kind==='rail'?'🚆':'✈'} <b>${x.f} → ${x.t}</b> ${fT(x.dep)}–${fH(x.arr)} · ${legTxt(x)}${x.res?` · ${x.res==='S'?'Kabinenplatz':'Jumpseat'}`:''}</li>`).join('')}</ul>
