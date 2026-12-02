@@ -1,0 +1,138 @@
+/* Left Seat – Streckenkategorien, Flughafengrößen, Pisten-/Gewichtslimits, Werften, Vorschläge */
+
+/* ---------- Kategorien ---------- */
+const NM_KM=1.852;
+const RCAT={K:{n:'Kurzstrecke',s:'Kurz'},M:{n:'Mittelstrecke',s:'Mittel'},L:{n:'Langstrecke',s:'Lang'}};
+const rcat=nm=>{const km=nm*NM_KM;return km<=1500?'K':km<=4000?'M':'L'};
+const rcatB=nm=>{const k=rcat(nm);return `<span class="rcb rc${k}" title="${RCAT[k].n} · ${Math.round(nm*NM_KM).toLocaleString('de-DE')} km">${RCAT[k].s}</span>`};
+const rcatOfR=r=>rcat(dist(A[O.hub],A[r.t]));
+const APSZ={1:'Regional',2:'National',3:'International',4:'Drehkreuz'};
+const apSz=ap=>APSZ[clamp(ap.sz||1,1,4)];
+
+/* ---------- Piste und Gewicht ----------
+   Startstrecke ∝ Gewicht², Landestrecke ∝ Gewicht. a.rwy = Startstrecke bei MTOW, Landestrecke bei MLW ≈ 80 % davon.
+   Ergebnis: max. Abfluggewicht (Piste Start), max. Landegewicht (Piste Ziel), daraus max. Zuladung. */
+const PAXKG=100,LDF=.8;
+const tonnes=v=>(v/1000).toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1});
+function wtLim(a,f,t,bm,ferry){if(!a||!A[f]||!A[t]||!a.mtow||!a.oew)return null;
+ const R1=A[f].rwy,R2=A[t].rwy,trip=a.burn*bm/60,res=a.burn*.75+200,ldr=a.rwy*LDF,
+  towR=a.mtow*Math.sqrt(R1/a.rwy),lwR=a.mlw*R2/ldr,tow=Math.min(a.mtow,towR),lw=Math.min(a.mlw,lwR),
+  fr=isFr(a),seats=fr?0:seatsOf(a),full=fr?plOf(a):seats*PAXKG,
+  lims=[{k:'mzfw',z:a.mzfw},{k:'tow',z:tow-trip-res,ap:f,w:tow,rw:towR<a.mtow},{k:'lw',z:lw-res,ap:t,w:lw,rw:lwR<a.mlw}],
+  b=lims.slice().sort((p,q)=>p.z-q.z)[0],zfw=b.z,pay=Math.max(0,Math.floor((zfw-a.oew)/PAXKG)*PAXKG),frac=full?Math.min(1,pay/full):1,
+  maxPax=fr?0:Math.min(seats,Math.floor(pay/PAXKG)),maxKg=fr?Math.min(plOf(a),pay):0,
+  tight=R1<a.rwy*1.1||R2<ldr*1.1,empty=zfw<a.oew,lvl=empty||(!ferry&&frac<.3)?2:(!ferry&&frac<1)?1:0;
+ let txt='';if(!ferry&&frac<1){const why=b.k==='tow'?(b.rw?`Gewichtsbeschränkung ${f}: max. TOW ${tonnes(b.w)} t`:`Reichweite: MTOW ${tonnes(a.mtow)} t`):b.k==='lw'?`Gewichtsbeschränkung ${t}: max. LW ${tonnes(b.w)} t`:`MZFW ${tonnes(a.mzfw)} t`;
+  txt=`${why} → max. ${fr?(maxKg/1000).toFixed(1).replace('.',',')+' t von '+(full/1000).toFixed(1).replace('.',',')+' t Fracht':maxPax+' von '+seats+' Pax'}`}
+ if(empty)txt=`Piste in ${b.ap||f} zu kurz für ${a.icao}, auch leer`;else if(lvl===2)txt+=' (unter 30 % Zuladung)';
+ return{tow,lw,zfw,pay,full,frac,maxPax,maxKg,seats,tight,lvl,txt,bind:b.k,rwyLim:b.k==='tow'&&b.rw||b.k==='lw'&&b.rw}}
+/* Beide Richtungen einer Strecke; schlechtere zählt */
+function rtFeas(a,t,hub){hub=hub||O.hub;if(!a||!A[t])return null;const o=wtLim(a,hub,t,bmFT(hub,t,a.kt)),r=wtLim(a,t,hub,bmFT(t,hub,a.kt));if(!o||!r)return null;
+ const w=o.lvl>r.lvl||o.lvl===r.lvl&&o.frac<=r.frac?o:r;return Object.assign({},w,{o,r,tight:o.tight||r.tight,lvl:Math.max(o.lvl,r.lvl)})}
+const rtOk=(a,t)=>{const d=dist(A[O.hub],A[t]);if(!a||a.range*.9<d)return false;const w=rtFeas(a,t);return!!w&&w.lvl<2};
+/* Hinweis für Flugzeug + Strecke (Serie, Tausch) */
+function rwHint(fid,rid){const f=fItem(fid),a=fAc(f),r=O.routes.find(q=>q.id===rid);if(!a||!r)return'';const w=rtFeas(a,r.t);if(!w)return'';
+ if(w.lvl===2)return `<p class="small neg rwh">🛬 ${esc(w.o.lvl===2?w.o.txt||'Piste zu kurz':w.r.txt||'Piste zu kurz')} – mit ${esc(a.icao)} nicht machbar.</p>`;
+ const L=[w.o,w.r].filter(q=>q.lvl===1).map(q=>q.txt);if(L.length)return `<p class="small warn rwh">⚖ ${esc([...new Set(L)].join(' · '))}</p>`;
+ if(w.tight)return `<p class="small warn rwh">🛬 Piste knapp (unter 10 % Reserve), Gewicht passt noch.</p>`;return''}
+
+/* ---------- Werften ---------- */
+const NB=a=>grpOf(a)!=='W';
+const MROS=[
+ {i:'EDHI',n:'Airbus Finkenwerder',c:'Hamburg-Finkenwerder',sp:'nur Airbus · schnell, teuer',ks:['C'],pf:1.35,df:.65,ok:a=>a.mfr==='Airbus'},
+ {i:'EDDH',n:'Lufthansa Technik',c:'Hamburg',sp:'alle Muster',ks:['C'],pf:1.1,df:1,ok:()=>true},
+ {i:'EDDF',n:'Frankfurt',c:'Frankfurt',sp:'A- und C-Checks',ks:['A','C'],pf:1.15,df:.9,ok:()=>true},
+ {i:'EDDC',n:'EFW Dresden',c:'Dresden',sp:'Frachterumbau',ks:['P2F'],pf:1,df:1,ok:a=>!!convKey(a)},
+ {i:'EINN',n:'Shannon',c:'Shannon',sp:'günstige C-Checks',ks:['C'],pf:.8,df:1.2,ok:()=>true},
+ {i:'LMML',n:'Malta',c:'Malta',sp:'Airbus-Narrowbody',ks:['C'],pf:.85,df:1,ok:a=>a.mfr==='Airbus'&&NB(a)},
+ {i:'LHBP',n:'Budapest',c:'Budapest',sp:'Narrowbody',ks:['C'],pf:.85,df:1.1,ok:NB},
+ {i:'LBSF',n:'Sofia',c:'Sofia',sp:'Narrowbody',ks:['C'],pf:.75,df:1.2,ok:NB},
+ {i:'EYKA',n:'Kaunas',c:'Kaunas',sp:'ATR, Embraer, 737',ks:['C'],pf:.75,df:1.1,ok:a=>/ATR|Embraer/i.test(a.mfr+' '+a.n)||/^737/.test(a.n)},
+ {i:'LFBO',n:'Toulouse',c:'Toulouse',sp:'Airbus, Umbau',ks:['C','P2F'],pf:1.2,df:.85,ok:a=>a.mfr==='Airbus'},
+ {i:'LTFM',n:'Istanbul',c:'Istanbul',sp:'Widebody',ks:['C'],pf:.9,df:1,ok:a=>grpOf(a)==='W'},
+ {i:'LFSB',n:'Basel',c:'Basel',sp:'Business Jets',ks:['C'],pf:1.2,df:.9,ok:a=>a.seg==='jet'}];
+MROS.forEach(m=>{MRO[m.i]=m.c});
+const MXBASE={A:10*HR,C:3*DAY,P2F:7*DAY};
+const mroOf=i=>MROS.find(m=>m.i===i);
+/* Standardwerft wie bisher: A an der Basis, C in Hamburg (bzw. Shannon), Umbau in Dresden */
+const mroDef=(k)=>k==='A'?O.hub:k==='P2F'?'EDDC':(O.hub==='EDDH'?'EINN':'EDDH');
+function mroInfo(a,k,i){const m=mroOf(i),hub=i===O.hub,base=mxCost(a,k);
+ if(hub)return{i,ok:k==='A',why:k==='A'?'':'nur A-Check an der Basis',cost:base,dur:MXBASE[k],d:0,bm:0,name:'Basis '+O.hub};
+ const d=Math.round(dist(A[O.hub],A[i])),bm=d?bmFT(O.hub,i,a.kt):0,ok=!!m&&m.ks.includes(k)&&m.ok(a)&&a.range*.9>=d&&A[i].rwy>=a.rwy*.8,
+  why=!m?'':!m.ks.includes(k)?'macht kein '+MXD[k]:!m.ok(a)?'nicht für '+a.icao:a.range*.9<d?'außer Reichweite':A[i].rwy<a.rwy*.8?'Piste zu kurz':'';
+ return{i,m,ok,why,cost:Math.round(base*(m?m.pf:1)),dur:Math.round(MXBASE[k]*(m?m.df:1)/(30*MIN))*30*MIN,d,bm,name:m?m.n+' '+i:i}}
+const durTxt=ms=>ms>=DAY?(ms/DAY).toLocaleString('de-DE',{maximumFractionDigits:1})+' Tage':Math.round(ms/HR)+' h';
+function mroOpts(a,k,sel){const L=[O.hub,...MROS.map(m=>m.i).filter(i=>i!==O.hub)].map(i=>mroInfo(a,k,i)).filter(x=>x.ok||x.m||k==='A');
+ return L.sort((p,q)=>(q.ok-p.ok)||(p.cost-q.cost)).map(x=>`<option value="${x.i}"${x.i===sel?' selected':''}${x.ok?'':' disabled'}>${esc(x.name)} · ${x.ok?`${eur(x.cost)} · ${durTxt(x.dur)}${x.d?' · '+x.d+' nm':''}${x.m?' · '+x.m.sp:''}`:esc(x.why||'ungeeignet')}</option>`).join('')}
+
+/* ---------- Finanzen nach Kategorie ---------- */
+function catFin(L){const all={K:{fl:0,pr:0,pax:0,seats:0},M:{fl:0,pr:0,pax:0,seats:0},L:{fl:0,pr:0,pax:0,seats:0}};
+ for(const r of O.routes){const s=O.rs[r.id];if(!s)continue;const c=all[rcatOfR(r)];c.fl+=s.fl;c.pr+=s.profit;c.pax+=s.pax;c.seats+=s.seats}
+ const cur=(L&&L.cat)||{};return `<section class="card"><h3>Nach Streckenkategorie</h3><div class="scroll"><table class="stack"><thead><tr><th>Kategorie</th><th class="num">Flüge (Monat)</th><th class="num">Ergebnis (Monat)</th><th class="num">Flüge gesamt</th><th class="num">Ergebnis gesamt</th><th class="num">Auslastung</th></tr></thead><tbody>
+ ${['K','M','L'].map(k=>{const m=cur[k]||{fl:0,pr:0},a=all[k];return `<tr><td><span class="rcb rc${k}">${RCAT[k].s}</span> ${RCAT[k].n}</td><td class="num">${m.fl}</td><td class="num ${m.pr<0?'neg':''}">${m.fl?eur(m.pr):'–'}</td><td class="num">${a.fl}</td><td class="num ${a.pr<0?'neg':''}">${a.fl?eur(a.pr):'–'}</td><td class="num">${a.seats?Math.round(a.pax/a.seats*100)+' %':'–'}</td></tr>`}).join('')}</tbody></table></div>
+ <p class="small">Kurz ≤ 1.500 km · Mittel bis 4.000 km · Lang darüber. „Gesamt“ zählt alle Flüge der aktuellen Strecken.</p></section>`}
+function catLed(L,x,e,inc){const c=(L.cat=L.cat||{})[rcat(x.d)]||(L.cat[rcat(x.d)]={fl:0,pr:0});c.fl++;c.pr+=e.profit+(inc||0)}
+
+/* ---------- Streckenvorschläge ---------- */
+const SUG={open:false,c:'',ac:'',show:null,list:null,at:0};
+function fleetTypes(){const m=new Map();for(const f of O.fleet){const a=fAc(f);if(a&&!m.has(acName(a)))m.set(acName(a),{a,f})}return[...m.values()]}
+/* Freie Blockstunden je Flugzeug in den nächsten 7 Tagen (18 h nutzbar pro Tag) */
+function freeH(){const t=now(),L=insts(t,t+7*DAY,'dep'),o={};for(const f of O.fleet){const a=fAc(f);if(!a)continue;const tu=TURNO[grpOf(a)];let used=0;for(const x of L)if(x.fid===f.id)used+=x.bm+tu;
+ if(f.mx)used+=Math.max(0,(mxEnd(f.mx)-Math.max(t,f.mx.from))/MIN);if(f.from>t)used+=(f.from-t)/MIN;o[f.id]=Math.max(0,7*18-used/60)}return o}
+function sugCalc(){const hub=A[O.hub],types=fleetTypes();if(!types.length)return[];const R=Math.max(...types.map(q=>q.a.range*.9)),served=new Set(O.routes.map(r=>r.t)),fh=freeH(),out=[];
+ const cand=APL.filter(x=>x.i!==hub.i&&!served.has(x.i)).map(x=>({x,d:dist(hub,x)})).filter(o=>o.d>=80&&o.d<=R);
+ for(const {x,d} of cand){let best=null;const r={id:'tmp',t:x.i,tier:'mid',fn:0,created:0};O.routes.push(r);
+  try{for(const {a,f} of types){if(a.range*.9<d)continue;const w=rtFeas(a,x.i);if(!w||w.lvl===2)continue;const bo=bmFT(O.hub,x.i,a.kt),br=bmFT(x.i,O.hub,a.kt),dep=keyMs(addDays(dayKey(now()),3),9);
+    const xo={id:'sug|'+x.i+'|0|o',rid:'tmp',d:Math.round(d),bm:bo,dep,fid:f.id,f:O.hub,t:x.i},xr={id:'sug|'+x.i+'|0|r',rid:'tmp',d:Math.round(d),bm:br,dep:dep+(bo+60)*MIN,fid:f.id,f:x.i,t:O.hub},eo=econX(xo),er=econX(xr);
+    const rot=(bo+br+2*TURNO[grpOf(a)])/60,free=Math.max(0,...O.fleet.filter(q=>{const b=fAc(q);return b&&acName(b)===acName(a)}).map(q=>fh[q.id]||0)),
+     comp=(O.comp||{})[x.i],ao=(O.aoff||[]).find(o=>o.ap===x.i&&o.exp>now()),cfh=CURF[x.i]&&CURF[x.i].w.some(q=>q[2]==='h'),
+     pr=(eo.profit+er.profit)/2,lf=((eo.lf||0)+(er.lf||0))/2,capF=free>=rot*4?1:free>=rot?.75:.4,
+     sc=pr*(comp?1-comp.s:1)*capF*(cfh?.95:1)*(w.lvl?.9:1)+(ao?Math.abs(pr)*.25+(ao.cash||0)/60:0)+lf*400;
+    const c={x,d:Math.round(d),a,f,pr,lf,sc,w,comp,ao,cfh,free,rot,cat:rcat(d)};if(!best||c.sc>best.sc)best=c}}finally{O.routes.pop()}
+  if(best)out.push(best)}
+ return out.sort((p,q)=>q.sc-p.sc)}
+function sugHTML(){if(!SUG.open)return'';if(!SUG.list||now()-SUG.at>10*MIN){SUG.list=sugCalc();SUG.at=now()}const types=fleetTypes();
+ const L=SUG.list.filter(c=>(!SUG.c||c.cat===SUG.c)&&(!SUG.ac||acName(c.a)===SUG.ac)).slice(0,5);
+ return `<div class="sug"><div class="sgrid"><label class="small" for="sugc">Kategorie</label><select id="sugc"><option value="">alle</option>${['K','M','L'].map(k=>`<option value="${k}"${SUG.c===k?' selected':''}>${RCAT[k].n}</option>`).join('')}</select>
+ <label class="small" for="sugac">Flugzeug</label><select id="sugac"><option value="">bestes aus der Flotte</option>${types.map(q=>`<option${SUG.ac===acName(q.a)?' selected':''}>${esc(acName(q.a))}</option>`).join('')}</select></div>
+ ${L.length?L.map((c,i)=>`<div class="sugc${SUG.show===c.x.i?' on':''}"><div class="sugh"><b>${i+1}. ${esc(c.x.c)} <span class="small">${c.x.i}</span></b>${rcatB(c.d)}<span class="szb">${apSz(c.x)}</span></div>
+  <p class="small" style="margin:4px 0">${c.d} nm · ${Math.round(c.d*NM_KM).toLocaleString('de-DE')} km · ${esc(acName(c.a))} · ca. ${Math.round(c.lf*100)} % Auslastung · <b class="${c.pr<0?'neg':'pos'}">${c.pr>=0?'+':''}${eur(c.pr)}</b> pro Flug</p>
+  <p class="small" style="margin:0">${[c.ao?`<span class="pos">Angebot: ${esc(AOK[c.ao.kind])}</span>`:'',c.comp?`<span class="neg">Konkurrenz ${esc(c.comp.n)}</span>`:'Keine Konkurrenz',c.cfh?'<span class="warn">Sperrzeit</span>':'',c.w.lvl?`<span class="warn">⚖ ${esc(c.w.txt)}</span>`:c.w.tight?'<span class="warn">Piste knapp</span>':'',`${c.free>=c.rot*4?'':'<span class="warn">'}Flotte frei: ${Math.round(c.free)} h/Woche${c.free>=c.rot*4?'':'</span>'}`].filter(Boolean).join(' · ')}</p>
+  <div class="btns" style="margin:8px 0 0"><button type="button" class="pri" data-a="opsopen" data-id="${c.x.i}">Eröffnen</button><button type="button" data-a="opsmap" data-id="${c.x.i}">Auf Karte zeigen</button></div></div>`).join(''):'<p class="small">Keine passenden Ziele. Filter ändern.</p>'}
+ <p class="small">Bewertung: geschätzter Gewinn pro Flug mit dem besten Flugzeug (inkl. Gewichtsbeschränkung), Nachfrage, Konkurrenz, Flughafen-Angebote, Sperrzeiten und freie Flottenzeit.</p></div>`}
+/* Strecke eröffnen (Formular und Vorschläge) */
+function openRoute(t,tier){if(!needP('net'))return;if(!t||O.routes.some(r=>r.t===t))return toast('Diese Strecke gibt es schon.');if(!bestAc(t))return toast('Keins deiner Flugzeuge schafft dieses Ziel.');
+ const r={id:'R'+O.seq++,t,tier:tier||'mid',fn:O.fnc,created:now()};O.fnc+=20;O.routes.push(r);feed(now(),`Neue Strecke ${O.hub} ⇄ ${t} eröffnet (${RCAT[rcatOfR(r)].n}).`);const ai=aoApply(r);SUG.list=null;SUG.show=null;
+ DSP.day=dayKey(now());DSP.sx=null;O.tab='disp';saveAll();render();toast('Strecke eröffnet. Zieh die Vorlage unten in der Disposition auf ein Flugzeug.'+ai)}
+
+/* ---------- Lücken füllen (Disposition) ---------- */
+function gapCalc(){const t=now(),t0=Math.max(t+HR,keyMs(DSP.day||dayKey(t),0)),t1=Math.max(keyMs(addDays(DSP.day||dayKey(t),dspDays()),0),t0+DAY),{legs,blks}=withDraft(()=>dspLegs(t0-DAY,t1+DAY)),out=[];
+ for(const f of O.fleet){const a=fAc(f);if(!a)continue;const tu=TURNO[grpOf(a)]*MIN,ev=legs.filter(x=>x.fid===f.id&&!x.un).map(x=>({s:x.dep,e:x.arr,f:x.f,t:x.t})).concat(blks.filter(b=>b.fid===f.id).map(b=>({s:b.from,e:b.end,f:b.loc,t:b.loc}))).sort((p,q)=>p.s-q.s);
+  const gaps=[];let st=Math.max(t0,f.from),loc=O.hub;for(const e of ev){if(e.e<=st){loc=e.t;continue}if(e.s>st&&loc===O.hub&&e.f===O.hub)gaps.push([st,Math.min(e.s,t1)]);st=Math.max(st,e.e);loc=e.t;if(st>=t1)break}
+  if(st<t1&&loc===O.hub)gaps.push([st,t1]);
+  for(const[g0,g1]of gaps){if(g1-g0<2*HR)continue;let best=null;
+   for(const r of O.routes){if(!rtOk(a,r.t))continue;const bo=bmFT(O.hub,r.t,a.kt);if(g1-g0<(bo*2+TURNO[grpOf(a)])*MIN+2*tu)continue;
+    for(let s=Math.ceil((g0+tu)/(5*MIN))*5*MIN,i=0;i<72&&s<g1;i++,s+=20*MIN){const k=dayKey(s),p=lp(s),S={id:'GAP',rid:r.id,t:r.t,fn:nextFn(r.id),fid:f.id,dep:pad(p.h)+':'+pad(p.mi),lay:0,wd:null,dates:[k],from:k,to:k,chg:[]},L=withDraft(()=>dayInsts(S,k,true));
+     if(L.length<2||L[0].dep!==s)continue;if(L[1].arr+tu>g1)break;if(L.some(x=>cfSec(x)))continue;const pr=L.reduce((q,x)=>q+econX(Object.assign({},x,{id:'gap|'+x.id})).profit,0),w=rtFeas(a,r.t);
+     const c={f,r,S,L,pr,w,g0,g1};if(!best||c.pr>best.pr)best=c;break}}
+   if(best)out.push(best)}}
+ return out.filter(c=>c.pr>0).sort((p,q)=>q.pr-p.pr).slice(0,10)}
+let GAPS=null;
+function gapSheet(){if(!GAPS)GAPS=gapCalc();return `<div class="sheet"><div class="sin"><div class="sh"><h3>Lücken füllen</h3><button data-a="dsheetx" aria-label="Schließen">×</button></div>
+ <p class="small" style="margin:4px 0 10px">Freie Zeiten an der Basis im angezeigten Zeitraum, gefüllt mit einem Umlauf deiner bestehenden Strecken (einmalig an dem Tag, Sperrzeiten und Pisten geprüft).</p>
+ ${GAPS.length?GAPS.map((c,i)=>`<div class="sugc"><div class="sugh"><b>${esc(c.f.reg)} · ${O.hub} ⇄ ${c.r.t}</b>${rcatB(c.L[0].d)}</div><p class="small" style="margin:4px 0">frei ${fT(c.g0)}–${fH(c.g1)} → ${fH(c.L[0].dep)}–${fH(c.L[0].arr)}, zurück ${fH(c.L[1].dep)}–${fH(c.L[1].arr)} · <b class="${c.pr<0?'neg':'pos'}">${c.pr>=0?'+':''}${eur(c.pr)}</b> pro Umlauf${c.w&&c.w.lvl?` · <span class="warn">⚖ ${esc(c.w.txt)}</span>`:''}</p>
+ <div class="btns" style="margin:6px 0 0"><button class="pri" data-a="dsgapgo" data-id="${i}">In den Entwurf</button></div></div>`).join(''):'<p class="small">Keine passenden Lücken im angezeigten Zeitraum.</p>'}</div></div>`}
+function gapTake(i){if(!needP('net'))return;const c=(GAPS||[])[+i];if(!c)return;const d=draft(),S=Object.assign({},c.S,{id:nid('S')});d.sadd.push(S);GAPS=null;saveAll();toast(`${c.f.reg}: Umlauf nach ${c.r.t} am ${fDay(S.from)} im Entwurf.`)}
+
+/* ---------- Aktionen ---------- */
+function opsAct(a,id){switch(a){
+ case'opsug':SUG.open=!SUG.open;if(SUG.open)SUG.list=null;break;
+ case'opsopen':openRoute(id,($('[name=tier]')||{}).value||'mid');return true;
+ case'opsmap':SUG.show=SUG.show===id?null:id;break;
+ case'opsrf':RFL.c=id;break;
+ default:return false}render();return true}
+const RFL={c:''};
+document.addEventListener('change',e=>{const id=e.target.id;
+ if(id==='dspfid'){const x=typeof selLeg==='function'&&selLeg(),el=$('#dsprw');if(el&&x&&x.rid)el.innerHTML=rwHint(e.target.value,x.rid);return}
+ if(id==='sugc'||id==='sugac'){SUG[id==='sugc'?'c':'ac']=e.target.value;render()}
+ else if(id==='rfc'||id==='rfs'){RFL[id==='rfc'?'dc':'ds']=e.target.value;const s=$('#rt');if(s){s.innerHTML=destOpts();routePreview()}}});

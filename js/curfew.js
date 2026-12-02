@@ -19,7 +19,18 @@ const CURF={
  EGLC:{tz:-1,w:[['22:00','06:30','h'],['12:30','24:00','h',null,['Sa']],['00:00','12:30','h',null,['So']]]},
  EGLL:{tz:-1,w:[['23:30','06:00','s']]},
  EGKK:{tz:-1,w:[['23:30','06:00','s']]},
- EGSS:{tz:-1,w:[['23:30','06:00','s']]}};
+ EGSS:{tz:-1,w:[['23:30','06:00','s']]},
+ EBCI:{w:[['23:00','06:30','h']]},
+ LFOB:{w:[['00:00','05:00','h'],['23:00','24:00','s']]},
+ ESSB:{w:[['22:00','07:00','h']]},
+ EGAC:{tz:-1,w:[['21:30','06:30','h']]},
+ EGHI:{tz:-1,w:[['23:00','06:00','h']]},
+ LIPH:{w:[['23:00','06:00','h']]},
+ LIPB:{w:[['23:00','06:00','h']]},
+ LSZR:{w:[['22:00','06:00','h']]},
+ EDHI:{w:[['22:00','06:00','h']]},
+ RJOO:{tz:8,w:[['21:00','07:00','h']]},
+ KSAN:{tz:-9,w:[['23:30','06:30','h','dep']]}};
 const _cm=s=>{const[h,m]=s.split(':').map(Number);return h*60+m};
 /* Trifft ein Zeitpunkt (ms) an einem Flughafen eine Sperrzeit? mode: 'dep' | 'arr' | undefined (beides) */
 function cfHit(icao,ms,mode){const c=CURF[icao];if(!c)return null;const p=lp(ms+(c.tz||0)*HR),t=p.h*60+p.mi;let soft=null;
