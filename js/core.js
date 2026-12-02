@@ -44,7 +44,7 @@ function sv(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 let SH=ld(K.sh)||{mode:null,my:[],wsEdit:null};SH.my=SH.my||[];
 let J=ld(K.jet),AL=ld(K.air),O=ld(K.own);
 let LASTSAVE=0;
-/* Cloud-Spielstand (nur Claude-Version), Logik in mp.js */
+/* Cloud-Spielstand (Claude-Version und Web-Version mit Konto), Logik in mp.js */
 const CS={ready:false,loaded:false,timer:null,last:'',at:0,err:false};
 const savedTxt=()=>LASTSAVE?'Gespeichert '+fH(LASTSAVE)+(CS.at?' · Cloud':''):'Speichert automatisch';
 function saveAll(){sv(K.sh,SH);if(J)sv(K.jet,J);if(AL)sv(K.air,AL);if(O){sv(K.own,O);if(typeof mpPush==='function'&&O.mpAid)mpPush()}LASTSAVE=now();if(CS.ready)sv('leftseat-at',LASTSAVE);if(typeof csQueue==='function')csQueue();const e=document.getElementById('saved');if(e)e.textContent=savedTxt()}
@@ -179,4 +179,4 @@ function renderChoose(){const C=[['jet','Privatjet-Charter','Aufträge von Gesch
  ['own','Airline · Inhaber','Eigene Airline gründen: Flugzeuge kaufen oder leasen, Crews einstellen, Strecken eröffnen und selbst mitfliegen.',O&&O.air&&O.air.n]];
  $('#app').innerHTML=`<header class="top hero"><div class="tin"><div class="who"><div class="op">Karriere-Modus für deinen Flugsimulator</div><h1>Left Seat</h1>
  <p>Du sitzt links. Wähle deine Karriere. Alle laufen getrennt und in Echtzeit, du kannst jederzeit wechseln.</p></div></div></header>
- <main class="band"><div class="wrap g3">${C.map(c=>`<button class="choice" data-a="pickmode" data-id="${c[0]}"><b>${c[1]}</b><span>${c[2]}</span><em>${c[3]?'Weiterspielen':'Neu starten'}</em></button>`).join('')}</div><div class="wrap" style="margin-top:28px"><section class="card"><h3>Spielstand</h3><p class="small" style="margin-top:0">Left Seat speichert automatisch in diesem Browser. Mit einer Datei sicherst du alle Karrieren oder nimmst sie auf ein anderes Gerät mit.</p>${fileBox()}</section></div></main>`}
+ <main class="band"><div class="wrap g3">${C.map(c=>`<button class="choice" data-a="pickmode" data-id="${c[0]}"><b>${c[1]}</b><span>${c[2]}</span><em>${c[3]?'Weiterspielen':'Neu starten'}</em></button>`).join('')}</div><div class="wrap" style="margin-top:28px"><section class="card"><h3>Spielstand</h3><p class="small" style="margin-top:0">Left Seat speichert automatisch in diesem Browser. Mit einer Datei sicherst du alle Karrieren oder nimmst sie auf ein anderes Gerät mit.</p>${fileBox()}${typeof vAcct==='function'?vAcct():''}${typeof pwaBox==='function'?pwaBox():''}</section></div></main>`}
