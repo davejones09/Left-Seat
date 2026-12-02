@@ -118,7 +118,12 @@ function gcPts(a,b,n=48){const p1=rad(a.lat),l1=rad(a.lon),p2=rad(b.lat),l2=rad(
  if(!d)return[[a.lat,a.lon]];for(let i=0;i<=n;i++){const f=i/n,x1=Math.sin((1-f)*d)/Math.sin(d),x2=Math.sin(f*d)/Math.sin(d),x=x1*Math.cos(p1)*Math.cos(l1)+x2*Math.cos(p2)*Math.cos(l2),y=x1*Math.cos(p1)*Math.sin(l1)+x2*Math.cos(p2)*Math.sin(l2),z=x1*Math.sin(p1)+x2*Math.sin(p2);
  o.push([Math.atan2(z,Math.hypot(x,y))*180/Math.PI,Math.atan2(y,x)*180/Math.PI])}
  for(let i=1;i<o.length;i++){while(o[i][1]-o[i-1][1]>180)o[i][1]-=360;while(o[i][1]-o[i-1][1]<-180)o[i][1]+=360}return o}
-const mapHTML=extra=>`<div class="mapbox"><div class="fig"><canvas id="map" role="img" aria-label="Weltkarte mit Strecken"></canvas><div class="mapctl"><button data-a="mz" data-id="1" aria-label="Hineinzoomen">+</button><button data-a="mz" data-id="-1" aria-label="Herauszoomen">−</button><button data-a="mfit" aria-label="Karte einpassen">⤢</button></div></div>${extra||''}</div>`;
+const mapHTML=extra=>`<div class="mapbox"><div class="fig"><canvas id="map" role="img" aria-label="Weltkarte mit Strecken"></canvas><div class="mapctl"><button data-a="mz" data-id="1" aria-label="Hineinzoomen">+</button><button data-a="mz" data-id="-1" aria-label="Herauszoomen">−</button><button data-a="mfit" aria-label="Karte einpassen">⤢</button></div>${typeof SH!=='undefined'&&SH.mode==='own'?`<div class="mapk">${[['all','Alle'],['pax','Passagier'],['cargo','Fracht']].map(([k,n])=>`<button data-a="mapk" data-id="${k}"${MAPK===k?' class="on"':''}>${n}</button>`).join('')}</div>`:''}</div>${extra||''}</div>`;
+let MAPK='all';
+/* Kartenfilter: Flugzeug bzw. Strecke passt zur Auswahl? */
+const mapKOk=fr=>MAPK==='all'||(MAPK==='cargo')===!!fr;
+function routeKind(r){const S=(O.series||[]).filter(q=>q.rid===r.id&&q.fid).map(q=>fAc(fItem(q.fid))).filter(Boolean);if(!S.length)return null;const c=S.filter(isFr).length;return c===S.length?true:c===0?false:null}
+const mapROk=r=>{if(MAPK==='all')return true;const k=routeKind(r);return k===null||mapKOk(k)};
 /* data: {key, routes:[{a,b,hi}], marks:[{a,cls,label,bold}], dots:[{a,on}] } */
 function mapQueue(data){MQ=data}
 function cssCol(v){const p=document.createElement('span');p.style.color=`var(${v})`;document.body.appendChild(p);const c=getComputedStyle(p).color;p.remove();return c}

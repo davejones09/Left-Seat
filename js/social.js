@@ -6,7 +6,7 @@ const logoSrc=c=>c&&/^[LA]\d{2}$/.test(c)?`icons/logos/${c}.png`:c||'';
 const socOn=()=>!!(typeof MPX!=='undefined'&&MPX.web&&MPX.ok&&typeof SBX!=='undefined'&&SBX.c&&O&&O.air&&O.air.n);
 const dirId=()=>isMP()?O.mpAid:'u:'+MPX.uid;
 const wkKey=t=>String(Math.floor(((t||now())/DAY+3)/7));
-const SOC={dirs:null,all:null,mem:null,agr:null,posts:null,at:0,busy:false,view:null,err:null,flt:{land:'',free:false},pubAt:0,pubSig:''};
+const SOC={det:{},fail:false,dirs:null,all:null,mem:null,agr:null,posts:null,at:0,busy:false,view:null,err:null,flt:{land:'',free:false},pubAt:0,pubSig:''};
 const priv=()=>O.priv||(O.priv={vis:'public',anon:false,live:true});
 const socIni=n=>String(n||'').split(/\s+/).filter(Boolean).map(w=>w[0].toUpperCase()+'.').join(' ')||'Pilot';
 
@@ -21,17 +21,25 @@ function logoGallery(){const t=socTaken();return `<details class="lgal"><summary
 function socRow(){const P=priv(),t=now(),M=O.members||{},names=isMP()?Object.values(M).map(m=>m.pilot||'').filter(Boolean):[O.pilot];
  const sched=insts(t,t+72*HR,'dep').filter(x=>x.rid&&isRel(x)&&!cxReason(x)).slice(0,150).map(x=>{const e=econX(x);return{id:x.id,fn:FNO(x),f:x.f,t:x.t,dep:x.dep,arr:x.arr,free:e.cargo?0:Math.max(0,e.seats-e.pax),cargo:!!e.cargo}});
  const live=P.live?insts(t-20*HR,t,'dep').filter(x=>x.arr>t&&isRel(x)&&!cxReason(x)).slice(0,60).map(x=>({f:x.f,t:x.t,dep:x.dep,arr:x.arr,fn:FNO(x)})):[];
- const logo=O.logoId||(O.logo&&O.logo.length<88000?O.logo:null);
- return{id:dirId(),name:O.air.n,icao:O.air.icao||'',hub:O.hub,logo,vis:P.vis,anon:!!P.anon,show_live:!!P.live,
-  info:{fleet:O.fleet.length,routes:O.routes.length,rep:Math.round(O.rep||0),pilots:P.anon?names.map(socIni):names,wk:O.wkF&&O.wkF.k===wkKey()?O.wkF.n:0,wkk:wkKey(),cs:O.air.cs||''},
+ const logo=O.logoId||(O.logo?'C':null),logo_img=O.logoId?null:(O.logo&&O.logo.length<88000?O.logo:null);
+ return{id:dirId(),name:O.air.n,icao:O.air.icao||'',hub:O.hub,logo,logo_img,vis:P.vis,anon:!!P.anon,show_live:!!P.live,
+  info:{fleet:O.fleet.length,routes:O.routes.length,rep:Math.round(O.rep||0),pilots:P.anon?names.map(socIni):names,air:live.length,wk:O.wkF&&O.wkF.k===wkKey()?O.wkF.n:0,wkk:wkKey(),cs:O.air.cs||''},
   net:O.routes.map(r=>r.t),sched,live}}
-async function socPublish(force){if(!socOn())return;const t=now();if(!force&&t-SOC.pubAt<5*MIN)return;SOC.pubAt=t;const row=socRow();
+async function socPublish(force){if(!socOn())return;const t=now();if(!force&&t-SOC.pubAt<5*MIN)return;SOC.pubAt=t;const row=socRow(),sig=JSON.stringify([row.name,row.icao,row.hub,row.logo,row.vis,row.anon,row.show_live,row.info,row.net,row.sched.length,row.live.length,Math.floor(t/(15*MIN))]);if(!force&&sig===SOC.pubSig)return;SOC.pubSig=sig;
  try{const r=await SBX.c.from('directory').upsert(row);if(r.error){if(/directory_logo_once|duplicate/i.test(r.error.message||'')){O.logoId=null;toast('Dieses Galerie-Logo ist inzwischen vergeben. Bitte ein anderes wählen.');row.logo=null;await SBX.c.from('directory').upsert(row)}else SOC.err=r.error.message}}catch(e){SOC.err=String(e&&e.message||e)}}
-async function socLoad(force){if(!socOn()||SOC.busy)return;if(!force&&now()-SOC.at<60*1000&&SOC.dirs)return;SOC.busy=true;const c=SBX.c;
- try{await socPublish(!SOC.dirs);const[d,a,m,g]=await Promise.all([c.from('directory').select('id,name,icao,hub,logo,vis,anon,show_live,info,net,sched,live,updated_at'),c.from('alliances').select('*'),c.from('alliance_members').select('*'),c.from('agreements').select('*')]);
+const withTO=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error('Zeitüberschreitung – keine Antwort vom Server')),ms))]);
+const LISTCOL='id,name,icao,hub,logo,vis,anon,show_live,info,updated_at';
+async function socLoad(force){if(!socOn()||SOC.busy)return;if(!force&&now()-SOC.at<60*1000&&SOC.dirs)return;SOC.busy=true;SOC.fail=false;const c=SBX.c;
+ if(!SOC.dirs){try{const k=localStorage.getItem('leftseat-dircache');if(k)SOC.dirs=JSON.parse(k)}catch(e){}}
+ socPublish(!SOC.at);
+ try{const[d,a,m,g]=await withTO(Promise.all([c.from('directory').select(LISTCOL),c.from('alliances').select('*'),c.from('alliance_members').select('*'),c.from('agreements').select('*')]),8000);
   for(const r of[d,a,m,g])if(r.error)throw r.error;SOC.dirs=d.data;SOC.all=a.data;SOC.mem=m.data;SOC.agr=g.data;SOC.at=now();SOC.err=null;
-  const my=myAlly();if(my){const p=await c.from('alliance_posts').select('*').eq('alliance',my.id).order('created_at',{ascending:false}).limit(40);SOC.posts=p.error?[]:p.data}else SOC.posts=[];
-  socGoal()}catch(e){SOC.err=(e&&e.message)||'Verbindung fehlgeschlagen'}SOC.busy=false;if(O.tab==='social'||O.tab==='company'||O.tab==='flight')render()}
+  try{localStorage.setItem('leftseat-dircache',JSON.stringify(SOC.dirs.map(x=>Object.assign({},x,{logo:/^[LA]\d{2}$/.test(x.logo||'')?x.logo:null}))))}catch(e){}
+  const my=myAlly(),P=partners();const[p,det]=await withTO(Promise.all([my?c.from('alliance_posts').select('*').eq('alliance',my.id).order('created_at',{ascending:false}).limit(40):Promise.resolve({data:[]}),P.length?c.from('directory').select('id,net,sched').in('id',P):Promise.resolve({data:[]})]),8000);
+  SOC.posts=p.error?[]:p.data;for(const x of det.data||[])SOC.det[x.id]=Object.assign(SOC.det[x.id]||{},x);socGoal()}
+ catch(e){SOC.err=(e&&e.message)||'Verbindung fehlgeschlagen';SOC.fail=true}
+ SOC.busy=false;if(O.tab==='social'||O.tab==='company'||O.tab==='flight')render()}
+async function socDetail(id){if(SOC.det[id]&&SOC.det[id].full&&now()-SOC.det[id].at<2*MIN)return;try{const r=await withTO(SBX.c.from('directory').select('id,net,sched,live,logo_img').eq('id',id).maybeSingle(),8000);if(r.error)throw r.error;if(r.data)SOC.det[id]=Object.assign(r.data,{full:1,at:now()})}catch(e){SOC.det[id]={full:1,at:now(),err:e.message,net:[],live:[],sched:[]}}if(SOC.view===id)render()}
 setInterval(()=>{if(socOn()){socPublish();if(O.tab==='social')socLoad()}},60*1000);
 
 /* ---------- Allianz-Helfer ---------- */
@@ -43,22 +51,22 @@ const amChief=()=>{const a=myAlly();return!!a&&a.chief===dirId()};
 function partners(){const me=dirId(),S=new Set(),a=myAlly();if(a)allyMembers(a.id).forEach(m=>{if(m.member!==me)S.add(m.member)});
  for(const g of SOC.agr||[])if(g.status==='active'&&g.until>now()&&(g.a===me||g.b===me))S.add(g.a===me?g.b:g.a);return[...S]}
 /* Codeshare-Zubringer: Ziele im Netz der Partner bringen etwas mehr Nachfrage */
-function allyF(t){if(!SOC.dirs)return 1;for(const p of partners()){const d=dirOf(p);if(d&&(d.hub===t||(d.net||[]).includes(t)))return 1.05}return 1}
+function allyF(t){if(!SOC.dirs)return 1;for(const p of partners()){const d=dirOf(p),x=SOC.det[p]||{};if(d&&(d.hub===t||(x.net||[]).includes(t)))return 1.05}return 1}
 /* Mitflug bei Partnern für den Reiseplaner */
-function allyLegs(f,to,t0,t1){const out=[];for(const p of partners()){const d=dirOf(p);if(!d)continue;for(const x of d.sched||[]){if(x.f!==f||x.t!==to||x.dep<t0||x.dep>=t1)continue;
+function allyLegs(f,to,t0,t1){const out=[];for(const p of partners()){const d=dirOf(p);if(!d)continue;for(const x of (SOC.det[p]||{}).sched||[]){if(x.f!==f||x.t!==to||x.dep<t0||x.dep>=t1)continue;
  out.push({kind:'ally',id:x.id,fn:x.fn,car:d.name,f:x.f,t:x.t,dep:x.dep,arr:x.arr,ch:x.cargo?'J':x.free>8?'S':x.free>0?'K':'J'})}}return out}
 /* gemeinsames Wochenziel: zusammen 5 selbst geflogene Flüge pro Airline */
 function socGoal(){const a=myAlly();if(!a)return;const wk=wkKey(),M=allyMembers(a.id),sum=M.reduce((s,m)=>{const d=dirOf(m.member);return s+(d&&d.info&&d.info.wkk===wk?d.info.wk||0:0)},0),need=5*M.length;
  SOC.goal={sum,need,wk};if(sum>=need&&O.allyGoal!==wk&&M.length>1){O.allyGoal=wk;O.rep=clamp((O.rep||0)+2,0,100);feedU(`Allianz-Ziel der Woche geschafft (${sum}/${need} Flüge): +2 Ruf für alle.`);saveAll()}}
 
 /* ---------- Oberfläche: Tab „Airlines“ ---------- */
-const dLogo=(d,cls)=>d&&d.logo?`<img class="${cls||'dlogo'}" src="${esc(logoSrc(d.logo))}" alt="">`:`<span class="${cls||'dlogo'} dlogo0">${esc((d&&d.icao)||'?')}</span>`;
+const dLogo=(d,cls)=>d&&d.logo&&(d.logo!=='C'||(SOC.det[d.id]||{}).logo_img)?`<img class="${cls||'dlogo'}" src="${esc(d.logo==='C'?SOC.det[d.id].logo_img:logoSrc(d.logo))}" alt="">`:`<span class="${cls||'dlogo'} dlogo0">${esc((d&&d.icao)||'?')}</span>`;
 function oSocial(){if(!MPX.web)return'<p class="empty">Airlines und Allianzen gibt es in der Web-Version von Left Seat.</p>';if(!socOn())return'<p class="empty">Melde dich an, um andere Airlines zu sehen.</p>';
- if(!SOC.dirs){socLoad(true);return'<p class="empty">Lade Airlines …</p>'}if(SOC.view)return socProfile(SOC.view);
+ if(!SOC.dirs){if(SOC.fail)return `<section class="card"><h3>Airlines konnten nicht geladen werden</h3><p class="small">${esc(SOC.err||'')}</p><button class="pri" data-a="socref">Nochmal versuchen</button></section>`;if(!SOC.busy)socLoad(true);return'<p class="empty">Lade Airlines …</p>'}if(SOC.view)return socProfile(SOC.view);
  const me=dirId(),a=myAlly(),F=SOC.flt,L=SOC.dirs.filter(d=>d.id!==me&&(!F.land||apCC(d.hub)===F.land)&&(!F.free||!(SOC.mem||[]).some(m=>m.member===d.id&&m.status==='member')));
- return `${SOC.err?`<p class="warn small">Verbindung: ${esc(SOC.err)}</p>`:''}${allyCard(a)}
+ return `${SOC.err?`<p class="warn small">Aktualisieren hat nicht geklappt: ${esc(SOC.err)} <button class="lnk" data-a="socref">Nochmal</button></p>`:SOC.busy?'<p class="small">Aktualisiere …</p>':''}${allyCard(a)}
  <h2 style="margin-top:28px">Airlines</h2><div class="dsph" style="gap:10px;flex-wrap:wrap;margin:0 0 12px"><select id="socland" aria-label="Land der Basis">${landOpts(SOC.dirs.filter(d=>d.id!==me&&A[d.hub]).map(d=>d.hub),F.land,'alle Basen')}</select><label class="small"><input type="checkbox" id="socfree"${F.free?' checked':''}> nur ohne Allianz</label><button data-a="socref">Aktualisieren</button></div>
- ${L.length?`<div class="dgrid">${L.map(d=>{const al=allyOfDir(d.id);return `<button class="dcard" data-a="socview" data-id="${esc(d.id)}">${dLogo(d)}<span><b>${esc(d.name)}</b> <span class="small">${esc(d.icao)}</span><br><span class="small">${A[d.hub]?apFlag(d.hub)+' '+esc(A[d.hub].c):esc(d.hub)} · ${d.info.fleet||0} Flugzeuge · ${d.info.routes||0} Strecken${(d.live||[]).length?` · <span class="pos">${d.live.length} in der Luft</span>`:''}${al?` · ${esc(al.code)}`:''}</span></span></button>`}).join('')}</div>`:'<p class="empty">Noch keine anderen Airlines sichtbar.</p>'}
+ ${L.length?`<div class="dgrid">${L.map(d=>{const al=allyOfDir(d.id);return `<button class="dcard" data-a="socview" data-id="${esc(d.id)}">${dLogo(d)}<span><b>${esc(d.name)}</b> <span class="small">${esc(d.icao)}</span><br><span class="small">${A[d.hub]?apFlag(d.hub)+' '+esc(A[d.hub].c):esc(d.hub)} · ${d.info.fleet||0} Flugzeuge · ${d.info.routes||0} Strecken${(d.info.air||0)?` · <span class="pos">${d.info.air} in der Luft</span>`:''}${al?` · ${esc(al.code)}`:''}</span></span></button>`}).join('')}</div>`:'<p class="empty">Noch keine anderen Airlines sichtbar.</p>'}
  <p class="small">Jede Airline hat ihre eigene Nachfrage – niemand nimmt dem anderen Passagiere weg.</p>`}
 function allyOfDir(id){const m=(SOC.mem||[]).find(q=>q.member===id&&q.status==='member');return m?(SOC.all||[]).find(a=>a.id===m.alliance):null}
 function allyCard(a){const me=dirId(),inv=(SOC.mem||[]).filter(m=>m.member===me&&m.status==='invited'),req=(SOC.mem||[]).filter(m=>m.member===me&&m.status==='requested');
@@ -82,13 +90,13 @@ function allyCard(a){const me=dirId(),inv=(SOC.mem||[]).filter(m=>m.member===me&
  <h4 style="margin-top:16px">Pinnwand</h4><form data-f="socpost" class="dsph" style="gap:8px"><input name="b" maxlength="280" placeholder="z. B. Suche FO heute Abend für EDDC → LOWW" style="flex:1" required><button class="pri">Posten</button></form>
  <ul class="posts">${(SOC.posts||[]).map(p=>`<li><b>${esc(p.name||'?')}</b> <span class="small">${esc((dirOf(p.author)||{}).name||'')} · ${fT(Date.parse(p.created_at))}</span><br>${esc(p.body)}${p.author===me?` <button class="lnk" data-a="socdelp" data-id="${p.id}">löschen</button>`:''}</li>`).join('')||'<li class="small">Noch keine Beiträge.</li>'}</ul>
  <div class="btns" style="margin-top:10px">${chief?`<button data-a="socdissolve"${oc('company')?'':' disabled'}>Allianz auflösen</button>`:`<button data-a="socleave"${oc('company')?'':' disabled'}>Allianz verlassen</button>`}</div></section>`}
-function socProfile(id){const d=dirOf(id);if(!d){SOC.view=null;return oSocial()}const me=dirId(),al=allyOfDir(id),t=now(),ag=(SOC.agr||[]).find(g=>(g.a===me&&g.b===id||g.b===me&&g.a===id)&&g.status!=='ended'),pn=partners().includes(id);
+function socProfile(id){const d0=dirOf(id);if(!d0){SOC.view=null;return oSocial()}const X=SOC.det[id];if(!X||!X.full){socDetail(id);}const d=Object.assign({},d0,X||{net:[],live:[],sched:[]});const me=dirId(),al=allyOfDir(id),t=now(),ag=(SOC.agr||[]).find(g=>(g.a===me&&g.b===id||g.b===me&&g.a===id)&&g.status!=='ended'),pn=partners().includes(id);
  const H=A[d.hub];if(H){mapQueue({key:'soc-'+id+'-'+Math.floor(t/60000),planesFn:()=>(d.live||[]).filter(x=>x.arr>now()&&A[x.f]&&A[x.t]).map(x=>{const fr=clamp((now()-x.dep)/(x.arr-x.dep),0,1),F=A[x.f],T=A[x.t],p=gcAt(F,T,fr),q=gcAt(F,T,Math.min(1,fr+.01));return{lat:p.lat,lon:p.lon,hd:brg(p,q),label:x.fn}}),
   routes:(d.net||[]).filter(x=>A[x]).map(x=>({a:H,b:A[x]})),marks:[{a:H,cls:'here',label:d.hub+' · '+H.c,bold:1},...(d.net||[]).filter(x=>A[x]).map(x=>({a:A[x],label:x}))]})}
  return `<p><button data-a="socback">← Alle Airlines</button></p><section class="card"><div class="sugh">${dLogo(d,'dlogo l')}<div><h2 style="margin:0">${esc(d.name)} <span class="small">${esc(d.icao)}${d.info.cs?' · „'+esc(d.info.cs)+'“':''}</span></h2>
  <span class="small">${H?apFlag(d.hub)+' Basis '+esc(H.c)+' ('+d.hub+')':esc(d.hub)}${al?` · Allianz ${esc(al.name)}`:''}</span></div></div>
- <dl class="kv" style="margin-top:12px"><dt>Flotte</dt><dd>${d.info.fleet||0} Flugzeuge</dd><dt>Strecken</dt><dd>${(d.net||[]).length}</dd><dt>Ruf</dt><dd>${d.info.rep||0} / 100</dd><dt>Piloten</dt><dd>${(d.info.pilots||[]).map(esc).join(', ')||'–'}</dd>
- <dt>Jetzt in der Luft</dt><dd>${d.show_live?(d.live||[]).filter(x=>x.arr>t).length:'nicht freigegeben'}</dd><dt>Diese Woche</dt><dd>${d.info.wkk===wkKey()?d.info.wk||0:0} selbst geflogene Flüge</dd></dl>
+ <dl class="kv" style="margin-top:12px"><dt>Flotte</dt><dd>${d.info.fleet||0} Flugzeuge</dd><dt>Strecken</dt><dd>${d.info.routes||0}</dd><dt>Ruf</dt><dd>${d.info.rep||0} / 100</dd><dt>Piloten</dt><dd>${(d.info.pilots||[]).map(esc).join(', ')||'–'}</dd>
+ <dt>Jetzt in der Luft</dt><dd>${!X||!X.full?'…':d.show_live?(d.live||[]).filter(x=>x.arr>t).length:'nicht freigegeben'}</dd><dt>Diese Woche</dt><dd>${d.info.wkk===wkKey()?d.info.wk||0:0} selbst geflogene Flüge</dd></dl>
  <div class="btns" style="margin-top:10px">${pn?'<span class="pos">✓ Partner – kostenloser Mitflug</span>':ag&&ag.status==='proposed'?(ag.b===me?`<button class="pri" data-a="socagok" data-id="${ag.id}">Mitflug-Abkommen annehmen</button>`:'<span class="small">Mitflug-Abkommen vorgeschlagen – wartet auf Antwort</span>'):`<button data-a="socagnew" data-id="${esc(id)}"${oc('company')?'':' disabled'}>Mitflug-Abkommen vorschlagen (6 Monate)</button>`}
  ${ag&&ag.status==='active'?`<button data-a="socagend" data-id="${ag.id}">Abkommen beenden</button>`:''}</div></section>${H?mapHTML():''}`}
 

@@ -8,7 +8,7 @@ const liveFrac=x=>clamp((now()-x.dep)/(x.arr-x.dep),0,1);
 function liveTag(x){const p=Math.round(liveFrac(x)*100);return `<b class="live">● Live</b> <span class="small">${p} % · an ${fH(x.arr)}</span><div class="lbar"><i style="width:${p}%"></i></div>`}
 let _lp={t:0,v:[]};
 function livePlanes(){const t=now();if(t-_lp.t<10000)return _lp.v;const v=[];
- try{for(const x of insts(t-20*HR,t,'dep')){if(x.arr<=t||cxReason(x)||!isRel(x))continue;const F=A[x.f],T=A[x.t];if(!F||!T)continue;const f=liveFrac(x),p=gcAt(F,T,f),q=gcAt(F,T,Math.min(1,f+.01)),c=O.claims[x.id];
+ try{for(const x of insts(t-20*HR,t,'dep')){if(x.arr<=t||cxReason(x)||!isRel(x))continue;const F=A[x.f],T=A[x.t];if(!F||!T)continue;if(MAPK!=='all'){const ac=fAc(fItem(x.fid));if(ac&&!mapKOk(isFr(ac)))continue}const f=liveFrac(x),p=gcAt(F,T,f),q=gcAt(F,T,Math.min(1,f+.01)),c=O.claims[x.id];
   v.push({lat:p.lat,lon:p.lon,hd:brg(p,q),label:FNO(x),me:!!(c&&c.st!=='rel')})}}catch(e){}
  _lp={t,v};return v}
 
@@ -250,7 +250,7 @@ function dspAct(a,id){if(/^dser/.test(a))return serAct(a,id);switch(a){
  case'dspdisc':if(!armB('Entwurf wirklich verwerfen?'))return true;O.draft=null;DEL.undo=null;saveAll();toast('Entwurf verworfen.');break;
  case'dsppub':dspPublish();return true;
  case'dspgo':{DSP.sel=id;DSP.sheet=null;const k=id.split('|')[1];if(k&&/^\d{4}-/.test(k))DSP.day=k;DSP.view='day';DSP.z=null;break}
- case'plv':PLV=id;break;case'mnav':PLM=clamp(PLM+ +id,0,1);break;
+ case'plv':PLV=id;break;case'mapk':MAPK=id;_lp.t=0;break;case'mnav':PLM=clamp(PLM+ +id,0,1);break;
  case'mgo':DSP.sx=null;DSP.day=id;DSP.view='day';DSP.sel=null;O.tab='disp';break;
  case'onew':case'onewl':if(!needP('fleet'))return true;oOrderNew(id,a==='onew'?'buy':'lease');return true;
  default:return false}
