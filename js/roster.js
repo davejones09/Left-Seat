@@ -2,7 +2,7 @@
 
 /* ---------- Spieler ---------- */
 const myUid=()=>MPX.uid||'me';
-function crewList(){const X=O.crewx||{};if(isMP())return Object.keys(O.members||{}).map(u=>({uid:u,name:(O.members[u]||{}).pilot||'Kollege',rt:(X[u]||{}).rt||[],av:(X[u]||{}).av||null}));return[{uid:'me',name:O.pilot,rt:(X.me||{}).rt||[],av:(X.me||{}).av||null}]}
+function crewList(){const X=O.crewx||{};if(isMP())return Object.keys(O.members||{}).map(u=>({uid:u,name:(O.members[u]||{}).pilot||'Kollege',rt:(X[u]||{}).rt||[],av:(X[u]||{}).av||null,ws:(X[u]||{}).ws||''}));return[{uid:'me',name:O.pilot,rt:(X.me||{}).rt||[],av:(X.me||{}).av||null,ws:(X.me||{}).ws||''}]}
 const canEditCrew=u=>u===myUid()||myRole()==='owner';
 const AVDEF=()=>[0,1,2,3,4,5,6].map(()=>[0,1440]);
 const avOf=c=>c.av||AVDEF();
@@ -26,15 +26,31 @@ function buildPairings(t0,t1){const legs=insts(t0-DAY,t1+2*DAY,'dep').filter(x=>
  return P.filter(p=>p.start>=t0-HR&&p.start<t1).sort((p,q)=>p.start-q.start)}
 /* Passt ein Dienst in die Verfügbarkeit? (deutsche Zeit, Tagesfenster des Starttags) */
 function avOk(c,d){const av=avOf(c),a=lp(d.start),w=WDI(dayKey(d.start)),win=av[w];if(!win)return false;const s=a.h*60+a.mi,len=Math.round((d.end-d.start)/MIN);return s>=win[0]&&s+len<=Math.max(win[1],win[0])+(win[1]>=1440?720:0)}
+/* Schichtarten nach Check-in (deutsche Zeit): Früh < 11 Uhr, Spät 11–17 Uhr, Nacht ab 17 Uhr oder mit Nightstop */
+const SHN={F:'Früh',S:'Spät',N:'Nacht'};
+const shiftOf=p=>{if(p.duties.length>1||p.duties.some(d=>d.at!==O.hub))return'N';const h=lp(p.start).h;return h<11?'F':h<17?'S':'N'};
+const wkIdx=k=>Math.floor((Math.floor(keyMs(k,12)/DAY)+3)/7);
+const shB=s=>s?`<span class="shb sh${s}" title="${SHN[s]}dienst">${s}</span>`:'';
 function genRoster(fromK,days){const t0=keyMs(fromK,0),t1=keyMs(addDays(fromK,days),0),P=buildPairings(t0,t1),C=crewList().filter(c=>c.rt.length),st={};
- for(const c of C)st[c.uid]={bm:0,last:null,lastLoc:O.hub,days:new Set(),list:[]};
- const assigned=[],open=[];
- for(const p of P){const restOk=p.duties.every((d,i)=>!i||d.start-p.duties[i-1].end>=10*HR);const ok=(restOk?C:[]).filter(c=>p.types.every(k=>c.rt.includes(k))).filter(c=>{const s=st[c.uid];if(s.last&&p.start<s.last+12*HR)return false;if(!p.duties.every(d=>avOk(c,d)))return false;
-   const ds=new Set(s.days);p.duties.forEach(d=>ds.add(dayKey(d.start)));if(ds.size>days*5/7+.01)return false;
-   const sorted=[...ds].sort();let run=1;for(let i=1;i<sorted.length;i++){run=sorted[i]===addDays(sorted[i-1],1)?run+1:1;if(run>6)return false}return true}).sort((a,b)=>st[a.uid].bm-st[b.uid].bm);
-  if(!ok.length){open.push(p);continue}const c=ok[0],s=st[c.uid];s.bm+=p.bm;s.last=p.end;p.duties.forEach(d=>s.days.add(dayKey(d.start)));assigned.push({uid:c.uid,p})}
- const duties=[];for(const {uid,p} of assigned)p.duties.forEach((d,i)=>duties.push({uid,k:dayKey(d.start),start:d.start,end:d.end,bm:d.bm,at:d.at,ns:d.at!==O.hub,legs:d.legs.map(x=>({id:x.id,fn:x.fn,f:x.f,t:x.t,dep:x.dep,arr:x.arr,bm:x.bm,d:x.d,fid:x.fid}))}));
+ for(const c of C)st[c.uid]={bm:0,iv:[],days:new Set(),cnt:{F:0,S:0,N:0}};
+ P.forEach(p=>{p.sh=shiftOf(p);p.k=dayKey(p.start)});
+ const kinds=['F','S','N'].filter(q=>P.some(p=>p.sh===q)),free=C.filter(c=>!c.ws).map(c=>c.uid).sort();
+ const target=(c,k)=>c.ws||(kinds.length?kinds[(free.indexOf(c.uid)+wkIdx(k))%kinds.length]:null);
+ const fits=(c,p)=>{if(!p.duties.every((d,i)=>!i||d.start-p.duties[i-1].end>=10*HR))return false;if(!p.types.every(k=>c.rt.includes(k)))return false;const s=st[c.uid];
+  if(s.iv.some(([a,b])=>p.start<b+12*HR&&p.end+12*HR>a))return false;if(!p.duties.every(d=>avOk(c,d)))return false;
+  const ds=new Set(s.days);p.duties.forEach(d=>ds.add(dayKey(d.start)));if(ds.size>days*5/7+.01)return false;
+  const sorted=[...ds].sort();let run=1;for(let i=1;i<sorted.length;i++){run=sorted[i]===addDays(sorted[i-1],1)?run+1:1;if(run>6)return false}return true};
+ const take=(c,p)=>{const s=st[c.uid];s.bm+=p.bm;s.iv.push([p.start,p.end]);s.cnt[p.sh]++;p.duties.forEach(d=>s.days.add(dayKey(d.start)));assigned.push({uid:c.uid,p});p.done=1};
+ const assigned=[];
+ for(let n=0;n<days;n++){const k=addDays(fromK,n),L=P.filter(p=>p.k===k);
+  /* 1. Durchgang: jede Schicht an jemanden, dessen Wunsch/Wechsel passt */
+  for(const p of L){const ok=C.filter(c=>target(c,k)===p.sh&&fits(c,p)).sort((a,b)=>st[a.uid].bm-st[b.uid].bm);if(ok.length)take(ok[0],p)}
+  /* 2. Durchgang: Rest an alle, die können – wer die Schichtart bisher am seltensten hatte, zuerst */
+  for(const p of L){if(p.done)continue;const ok=C.filter(c=>fits(c,p)).sort((a,b)=>(st[a.uid].cnt[p.sh]-st[b.uid].cnt[p.sh])*600+(st[a.uid].bm-st[b.uid].bm)/60);if(ok.length)take(ok[0],p)}}
+ const open=P.filter(p=>!p.done);
+ const duties=[];for(const {uid,p} of assigned)p.duties.forEach((d,i)=>duties.push({uid,k:dayKey(d.start),sh:p.sh,start:d.start,end:d.end,bm:d.bm,at:d.at,ns:d.at!==O.hub,legs:d.legs.map(x=>({id:x.id,fn:x.fn,f:x.f,t:x.t,dep:x.dep,arr:x.arr,bm:x.bm,d:x.d,fid:x.fid}))}));
  O.ros={from:fromK,days,gen:now(),by:O.pilot,duties:duties.sort((a,b)=>a.start-b.start),open:open.length};feed(now(),`Schichtplan ${fDay(fromK)}–${fDay(addDays(fromK,days-1))} erstellt: ${duties.length} Dienste${open.length?`, ${open.length} Umläufe bleiben bei Firmen-Crews`:''}.`);return O.ros}
+const shCnt=(R,uid)=>{const c={F:0,S:0,N:0};let prev=null;for(const d of R.duties){if(d.uid!==uid)continue;if(d.sh&&!(prev&&prev.ns))c[d.sh]++;prev=d}return c};
 const rosLeg=id=>{const R=O.ros;if(!R)return null;for(const d of R.duties)for(const x of d.legs)if(x.id===id)return d;return null};
 function rosStale(){const R=O.ros;if(!R)return false;const t0=keyMs(R.from,0),cur=new Map(insts(t0-DAY,t0+(R.days+2)*DAY,'dep').map(x=>[x.id,x]));return R.duties.some(d=>d.end>now()&&d.legs.some(x=>{const y=cur.get(x.id);return!y||y.dep!==x.dep||y.fid!==x.fid}))}
 /* Dienst abgeben */
@@ -49,12 +65,14 @@ function rosHTML(){const C=crewList(),R=O.ros,me=myUid();if(!ROS.view)ROS.view=m
  const crewCards=C.map(c=>{const ed=canEditCrew(c.uid),av=avOf(c);return `<section class="card"><h3>${esc(c.name)}${c.uid===me?' <span class="small">(du)</span>':''}</h3>
   <p class="small" id="rtx-${esc(c.uid)}" style="margin:4px 0 8px">Typenberechtigungen: ${c.rt.length?c.rt.map(k=>esc((getAc(k)||{}).icao||k)).join(', '):'<span class="warn">noch keine</span>'}</p>
   ${ed?`<details><summary class="small">Berechtigungen bearbeiten</summary><div class="rtl">${rtTypes().map(({k,a})=>`<label class="chk small"><input type="checkbox" data-rt="${c.uid}" value="${k}"${c.rt.includes(k)?' checked':''}> ${esc(acName(a))}</label>`).join('')}</div></details>
-  <details><summary class="small">Verfügbarkeit</summary><div class="avl">${WDN2.map((w,i)=>`<div class="avr"><b>${w}</b><label class="chk small"><input type="checkbox" data-avon="${c.uid}|${i}"${av[i]?' checked':''}> verfügbar</label>${av[i]?`<input type="time" data-avf="${c.uid}|${i}" value="${hhmm(av[i][0])}"><span>–</span><input type="time" data-avt="${c.uid}|${i}" value="${av[i][1]>=1440?'23:59':hhmm(av[i][1])}">`:''}</div>`).join('')}</div><p class="small">Ein Dienst muss im Fenster seines Starttags beginnen und enden.</p></details>`:''}</section>`}).join('');
+  <details><summary class="small">Verfügbarkeit</summary><div class="avl">${WDN2.map((w,i)=>`<div class="avr"><b>${w}</b><label class="chk small"><input type="checkbox" data-avon="${c.uid}|${i}"${av[i]?' checked':''}> verfügbar</label>${av[i]?`<input type="time" data-avf="${c.uid}|${i}" value="${hhmm(av[i][0])}"><span>–</span><input type="time" data-avt="${c.uid}|${i}" value="${av[i][1]>=1440?'23:59':hhmm(av[i][1])}">`:''}</div>`).join('')}</div><p class="small">Ein Dienst muss im Fenster seines Starttags beginnen und enden.</p></details>
+  <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:8px">Wunschschicht <select data-ws="${c.uid}">${[['','egal (Wechsel)'],['F','lieber Früh'],['S','lieber Spät'],['N','lieber Nacht']].map(([v,n])=>`<option value="${v}"${c.ws===v?' selected':''}>${n}</option>`).join('')}</select></label>`:`<p class="small">Wunschschicht: ${c.ws?SHN[c.ws]:'egal'}</p>`}</section>`}).join('');
  let plan='';if(R){const mine=R.duties.map((d,i)=>Object.assign({i},d)).filter(d=>ROS.view==='*'||d.uid===ROS.view),bm=mine.reduce((s,d)=>s+d.bm,0),dh=mine.reduce((s,d)=>s+(d.end-d.start)/MIN,0);
-  const rows=[];for(let n=0;n<R.days;n++){const k=addDays(R.from,n),ds=mine.filter(d=>d.k===k);rows.push(ds.length?ds.map(d=>`<tr><td><b>${fDay(k)}</b></td><td>${fH(d.start)}</td><td>${d.legs.map(x=>`<b>${esc(FNO(x))}</b> ${x.f}→${x.t} ${fH(x.dep)}–${fH(x.arr)}<br><span class="small">${esc(legAc(x))}</span>`).join('<br>')}${d.ns?`<br><span class="small warn">Nightstop ${d.at}</span>`:''}</td><td>${fH(d.end)}</td><td class="num">${hm((d.end-d.start)/MIN)}</td><td class="num">${hm(d.bm)}</td>
+  const rows=[];for(let n=0;n<R.days;n++){const k=addDays(R.from,n),ds=mine.filter(d=>d.k===k);rows.push(ds.length?ds.map(d=>`<tr><td><b>${fDay(k)}</b> ${shB(d.sh)}</td><td>${fH(d.start)}</td><td>${d.legs.map(x=>`<b>${esc(FNO(x))}</b> ${x.f}→${x.t} ${fH(x.dep)}–${fH(x.arr)}<br><span class="small">${esc(legAc(x))}</span>`).join('<br>')}${d.ns?`<br><span class="small warn">Nightstop ${d.at}</span>`:''}</td><td>${fH(d.end)}</td><td class="num">${hm((d.end-d.start)/MIN)}</td><td class="num">${hm(d.bm)}</td>
    <td>${(oc('staff')||d.uid===me)&&crewList().length>1?`<select data-give="${d.i}"><option value="">abgeben an …</option>${crewList().filter(c=>c.uid!==d.uid).map(c=>`<option value="${c.uid}">${esc(c.name)}</option>`).join('')}</select>`:''}</td></tr>`).join(''):`<tr class="free"><td><b>${fDay(k)}</b></td><td colspan="6"><b>FREI</b></td></tr>`)}
   plan=`<div class="dsph" style="margin-top:18px"><div class="seg">${crewList().map(c=>`<button data-a="rosv" data-id="${c.uid}"${ROS.view===c.uid?' class="on"':''}>${esc(c.name)}</button>`).join('')}${crewList().length>1?`<button data-a="rosv" data-id="*"${ROS.view==='*'?' class="on"':''}>Alle</button>`:''}</div><span class="dspc"><button class="pri" data-a="rospdf"${ROS.view==='*'?' disabled':''}>Als PDF herunterladen</button><button data-a="rosprint">Druckansicht</button></span></div>
   <p class="small">Zeitraum ${fDay(R.from)}–${fDay(addDays(R.from,R.days-1))} · erstellt ${fT(R.gen)}${R.by?' von '+esc(R.by):''} · ${hm(bm)} Block, ${hm(dh)} Dienst${R.open?` · ${R.open} Umläufe ohne Echtspieler (Firmen-Crews)`:''}</p>
+  <p class="small">${(ROS.view==='*'?crewList():crewList().filter(c=>c.uid===ROS.view)).map(c=>{const q=shCnt(R,c.uid);return `${esc(c.name)}: ${q.F}× Früh · ${q.S}× Spät · ${q.N}× Nacht`}).join(' &nbsp;|&nbsp; ')}</p>
   ${rosStale()?'<p class="dhint">Die Disposition hat sich geändert. Erstelle den Schichtplan neu, damit er wieder stimmt.</p>':''}
   ${rosBars(R,ROS.view)}<details class="rtab"><summary class="small">Als Tabelle mit allen Zeiten</summary><div class="scroll"><table class="stack ros"><thead><tr><th>Tag</th><th>Check-in</th><th>Flüge</th><th>Check-out</th><th class="num">Dienst</th><th class="num">Block</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table></div></details>`}
  return `<h2 style="margin-top:28px">Echtspieler &amp; Schichtpläne</h2><p class="small" style="margin-top:-6px">Trag deine Add-ons als Typenberechtigungen ein. Der Schichtplan verteilt disponierte Flüge fair auf euch, mit Ruhezeiten (12 h, im Hotel 10 h), höchstens 6 Diensttagen am Stück und mindestens 2 freien Tagen pro Woche. Was ihr davon fliegt, entscheidet ihr selbst, den Rest übernehmen Firmen-Crews.</p>
@@ -88,7 +106,7 @@ function rosPdf(uid){const R=O.ros;if(!R)return;const c=crewList().find(q=>q.uid
   const hd=[['Tag',40],['Check-in',108],['Flüge',158],['UTC',318],['Flugzeug',384],['Check-out',434],['Dienst',484],['Block',526]];P.rect(40,y-12,P.W-80,18,'#f4f2ed');hd.forEach(([t,x])=>P.text(x+3,y,t,{s:8.5,b:1,c:mute}));y+=16};
  head();y=pdfWeek(P,R,mine,y);if(y>640){P.page();y=50}thead();let bm=0,dh=0;
  for(let n=0;n<R.days;n++){const k=addDays(R.from,n),ds=mine.filter(d=>d.k===k);if(!ds.length){if(y>780){head();thead()}P.text(43,y+4,fDay(k),{s:9.5,b:1});P.text(161,y+4,'FREI',{s:9.5,b:1,c:'#1b7a4d'});P.line(40,y+12,P.W-40,y+12,'#eeeeea');y+=22;continue}
-  for(const d of ds){const hgt=Math.max(22,d.legs.length*23+(d.ns?13:0)+9);if(y+hgt>800){head();thead()}P.rect(40,y-6,3,hgt-4,red);P.text(47,y+4,fDay(k),{s:9.5,b:1});P.text(111,y+4,fH(d.start),{s:9.5});
+  for(const d of ds){const hgt=Math.max(22,d.legs.length*23+(d.ns?13:0)+9);if(y+hgt>800){head();thead()}P.rect(40,y-6,3,hgt-4,red);P.text(47,y+4,fDay(k),{s:9.5,b:1});if(d.sh)P.text(47,y+15,SHN[d.sh],{s:7.5,b:1,c:d.sh==='F'?'#1b7a4d':d.sh==='S'?'#2b6ea8':'#7a4bb0'});P.text(111,y+4,fH(d.start),{s:9.5});
    d.legs.forEach((x,i)=>{const ly=y+4+i*23;P.text(206,ly+10,legAc(x),{s:7.5,c:mute});P.text(161,ly,x.fn?FNO(x):'-',{s:9.5,b:1});P.text(206,ly,`${x.f}-${x.t}  ${fH(x.dep)}-${fH(x.arr)}`,{s:9});P.text(321,ly,`${fZ(x.dep).replace(/Z$/,'')}-${fZ(x.arr)}`,{s:8,c:mute});P.text(387,ly,(fItem(x.fid)||{}).reg||'',{s:8.5,c:mute})});
    if(d.ns)P.text(161,y+4+d.legs.length*23,`Nightstop ${d.at} · ${(A[d.at]||{}).c||''}`,{s:8.5,c:'#a67c00'});P.text(437,y+4,fH(d.end),{s:9.5});P.text(487,y+4,hm((d.end-d.start)/MIN),{s:9.5});P.text(529,y+4,hm(d.bm),{s:9.5});
    P.line(40,y+hgt-8,P.W-40,y+hgt-8,'#eeeeea');y+=hgt;bm+=d.bm;dh+=(d.end-d.start)/MIN}}
@@ -96,7 +114,7 @@ function rosPdf(uid){const R=O.ros;if(!R)return;const c=crewList().find(q=>q.uid
  P.text(40,826,`Erstellt ${fT(now())} mit Left Seat · Zeiten in deutscher Ortszeit, Spalte UTC in Weltzeit · Dienstbeginn 60 min vor Abflug, Dienstende 30 min nach Landung`,{s:7.5,c:mute});
  const blob=P.blob(),name=`Dienstplan-${O.air.icao}-${c.name.replace(/\s+/g,'_')}-KW${kw}.pdf`;dlSave(name,blob,'PDF gespeichert.','PDF konnte nicht gespeichert werden, nimm die Druckansicht.');return blob}
 function rosPrint(uid){const R=O.ros;if(!R)return;const c=crewList().find(q=>q.uid===uid)||{name:O.pilot,rt:[]},mine=R.duties.filter(d=>d.uid===uid);let rows='';
- for(let n=0;n<R.days;n++){const k=addDays(R.from,n),ds=mine.filter(d=>d.k===k);rows+=ds.length?ds.map(d=>`<tr><td><b>${fDay(k)}</b></td><td>${fH(d.start)}</td><td>${d.legs.map(x=>`<b>${esc(FNO(x))}</b> ${x.f}→${x.t} ${fH(x.dep)}–${fH(x.arr)} (${fZ(x.dep)})<br><small>${esc(legAc(x))}</small>`).join('<br>')}${d.ns?`<br><i>Nightstop ${d.at}</i>`:''}</td><td>${fH(d.end)}</td><td>${hm((d.end-d.start)/MIN)}</td><td>${hm(d.bm)}</td></tr>`).join(''):`<tr><td><b>${fDay(k)}</b></td><td colspan="5"><b>FREI</b></td></tr>`}
+ for(let n=0;n<R.days;n++){const k=addDays(R.from,n),ds=mine.filter(d=>d.k===k);rows+=ds.length?ds.map(d=>`<tr><td><b>${fDay(k)}</b>${d.sh?'<br><small>'+SHN[d.sh]+'</small>':''}</td><td>${fH(d.start)}</td><td>${d.legs.map(x=>`<b>${esc(FNO(x))}</b> ${x.f}→${x.t} ${fH(x.dep)}–${fH(x.arr)} (${fZ(x.dep)})<br><small>${esc(legAc(x))}</small>`).join('<br>')}${d.ns?`<br><i>Nightstop ${d.at}</i>`:''}</td><td>${fH(d.end)}</td><td>${hm((d.end-d.start)/MIN)}</td><td>${hm(d.bm)}</td></tr>`).join(''):`<tr><td><b>${fDay(k)}</b></td><td colspan="5"><b>FREI</b></td></tr>`}
  const box=document.createElement('div');box.className='printbox';box.innerHTML=`<div class="pbar"><button data-a="rosprintx">Schließen</button><button class="pri" onclick="window.print()">Drucken / Als PDF sichern</button></div><div class="psheet">${airLogo()?`<img src="${airLogo()}" alt="">`:''}<h1>${esc(O.air.n)}</h1><p>Dienstplan ${fDay(R.from)}–${fDay(addDays(R.from,R.days-1))} · ${esc(c.name)} · ${c.rt.map(k=>esc((getAc(k)||{}).icao||k)).join(', ')}</p><table><thead><tr><th>Tag</th><th>Check-in</th><th>Flüge</th><th>Check-out</th><th>Dienst</th><th>Block</th></tr></thead><tbody>${rows}</tbody></table></div>`;document.body.appendChild(box);document.body.classList.add('printing')}
 
 /* ---------- Logo ---------- */
@@ -109,6 +127,7 @@ document.addEventListener('change',e=>{if(SH.mode!=='own'||!O)return;const t=e.t
  if(ds.rt){if(!canEditCrew(ds.rt))return;LASTEDIT=Date.now();const x=crewx(ds.rt);x.rt=t.checked?[...new Set(x.rt.concat(t.value))]:x.rt.filter(k=>k!==t.value);saveAll();const p=document.getElementById('rtx-'+ds.rt);if(p)p.innerHTML='Typenberechtigungen: '+(x.rt.length?x.rt.map(k=>esc((getAc(k)||{}).icao||k)).join(', '):'<span class="warn">noch keine</span>')}
  else if(ds.avon||ds.avf||ds.avt){const[u,i]=(ds.avon||ds.avf||ds.avt).split('|');if(!canEditCrew(u))return;const x=crewx(u);x.av=x.av||AVDEF();const w=+i;
   LASTEDIT=Date.now();if(ds.avon)x.av[w]=t.checked?[0,1440]:null;else if(x.av[w]){if(ds.avf)x.av[w][0]=mm(t.value);else x.av[w][1]=t.value==='23:59'?1440:mm(t.value)}saveAll();if(ds.avon)render()}
+ else if(ds.ws!==undefined&&t.tagName==='SELECT'){if(!canEditCrew(ds.ws))return;LASTEDIT=Date.now();crewx(ds.ws).ws=t.value;saveAll()}
  else if(t.id==='rosk'){ROS.k=t.value||ROS.k}else if(t.id==='rosd'){ROS.days=+t.value}
  else if(ds.give){if(t.value){rosGive(+ds.give,t.value);saveAll();render()}}
  else if(t.id==='logofile'&&t.files&&t.files[0]){if(!oc('company'))return;logoRead(t.files[0]);t.value=''}});
@@ -125,7 +144,7 @@ function rosBars(R,view){const C=crewList(),pct=(ms,k)=>clamp((ms-keyMs(k,0))/DA
  for(let n=0;n<R.days;n++){const k=addDays(R.from,n);for(const c of who){const ds=R.duties.map((d,i)=>Object.assign({i},d)).filter(d=>d.uid===c.uid&&d.k===k);
   const inner=ds.map(d=>{const L=pct(d.start,k),W=Math.max(.8,pct(d.end,k)-L);return `<div class="rduty" style="left:${L}%;width:${W}%"></div>${d.legs.map(x=>{const l=pct(x.dep,k),w=Math.max(.6,pct(x.arr,k)-l);
    return `<div class="rleg" style="left:${l}%;width:${w}%" title="${esc(FNO(x))} ${x.f}→${x.t} ${fH(x.dep)}–${fH(x.arr)} · ${esc(legAc(x))}"><b class="ro">${x.f}</b><span>${esc(x.fn||'—')}</span><b class="rd">${x.t}</b></div>`}).join('')}${d.ns?`<span class="rns" style="left:${Math.min(92,L+W+.6)}%">🏨 ${d.at}</span>`:''}`}).join('');
-  rows.push(`<div class="rrow${ds.length?'':' rfree'}"><div class="rlab"><b>${fDay(k)}</b>${view==='*'?`<span class="small">${esc(c.name)}</span>`:''}</div><div class="rtrk">${[6,12,18].map(h=>`<i class="rgl" style="left:${h/24*100}%"></i>`).join('')}${ds.length?inner:'<span class="rfr">FREI</span>'}</div></div>`)}}
+  rows.push(`<div class="rrow${ds.length?'':' rfree'}"><div class="rlab"><b>${fDay(k)}</b>${ds.length?' '+shB(ds[0].sh):''}${view==='*'?`<span class="small">${esc(c.name)}</span>`:''}</div><div class="rtrk">${[6,12,18].map(h=>`<i class="rgl" style="left:${h/24*100}%"></i>`).join('')}${ds.length?inner:'<span class="rfr">FREI</span>'}</div></div>`)}}
  return `<div class="rbars"><div class="rrow rhead"><div class="rlab"></div><div class="rtrk">${[0,6,12,18,24].map(h=>`<em style="left:${h/24*100}%">${pad(h)}</em>`).join('')}</div></div>${rows.join('')}</div>
  <p class="small wleg"><span><i class="sw pln"></i>Flug (Start oben, Ziel unten)</span><span><i class="sw rdw"></i>Dienst (Check-in bis Check-out)</span><span>🏨 Nightstop</span></p>`}
 /* Wochengrafik für das PDF; gibt die neue y-Position zurück */
