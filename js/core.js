@@ -138,6 +138,10 @@ function mapMount(){const cv=$('#map');if(!cv||!MQ){MQ=null;MP=null;return}prepW
   const rl=(r)=>{for(const o of offs){c.beginPath();r.p.forEach((q,i)=>{const x=X(mx(q[1])+o),y=Y(my(q[0]));i?c.lineTo(x,y):c.moveTo(x,y)});c.stroke()}};
   c.lineCap='round';data.routes.filter(r=>!r.hi).forEach(r=>{c.strokeStyle=col.r0;c.globalAlpha=.55;c.lineWidth=1.8;rl(r)});c.globalAlpha=1;
   data.routes.filter(r=>r.hi).forEach(r=>{c.strokeStyle=col.r1;c.lineWidth=3.4;rl(r)});
+  const pl=data.planesFn?data.planesFn():[];c.textBaseline='middle';c.font='700 11px Barlow, system-ui, sans-serif';
+  for(const p of pl)for(const o of offs){const x=X(mx(p.lon)+o),y=Y(my(p.lat));if(x<-12||x>W+12||y<-12||y>H+12)continue;c.save();c.translate(x,y);c.rotate(p.hd*Math.PI/180);c.fillStyle=p.me?col.r1:col.ink;c.strokeStyle=col.card;c.lineWidth=2;c.lineJoin='round';c.beginPath();
+   [[0,-9],[1.6,-3],[9,1.5],[9,3.5],[1.6,1.5],[1.2,6],[3.6,8],[3.6,9.4],[0,8.6],[-3.6,9.4],[-3.6,8],[-1.2,6],[-1.6,1.5],[-9,3.5],[-9,1.5],[-1.6,-3]].forEach(([a,b],i)=>i?c.lineTo(a,b):c.moveTo(a,b));c.closePath();c.stroke();c.fill();c.restore();
+   if(p.label){c.lineWidth=3;c.strokeStyle=col.card;c.strokeText(p.label,x+11,y-9);c.fillStyle=col.ink;c.fillText(p.label,x+11,y-9)}}
   const placed=[];c.font='600 13px Barlow, system-ui, sans-serif';c.textBaseline='middle';
   const marks=(data.marks||[]).slice().sort((a,b)=>(b.bold||0)-(a.bold||0));
   for(const m of marks)for(const o of offs){const x=X(mx(m.a.lon)+o),y=Y(my(m.a.lat));if(x<-10||x>W+10||y<-10||y>H+10)continue;

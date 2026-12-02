@@ -4,10 +4,11 @@
 if(J&&J.ac&&!getAc(J.ac.key)&&J.ac.key)J.ac.key='p2';
 const inputBusy=()=>{const a=document.activeElement;return a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)};
 function render(){
+ if(typeof DRAG!=='undefined'&&DRAG&&DRAG.on)return;
  if(!SH.mode)return renderChoose();
  let html;
  if(SH.mode==='jet'){if(!J||!J.ac)return jSetup();const v={board:jBoard,flight:jFlight,clients:jClients,log:()=>logHTML(J.log),quals:jQuals,hangar:jHangar}[J.tab]||jBoard;const body=v();html=jTop()+`<main class="band"><div class="wrap">${body}</div></main>`}
- else if(SH.mode==='own'){if(!O||!O.air||!O.air.n)return oSetup();if(isMP()&&!MPX.ok){$('#app').innerHTML=`<header class="top hero"><div class="tin"><div class="who"><div class="op">Online-Airline ${esc(O.mpAid)}</div><h1>${esc(O.air.n)}</h1><p>${MPX.tried?'Diese Airline ist online und läuft nur in der Claude-Version von Left Seat.':'Verbinde mit deiner Online-Airline …'}</p></div></div></header><main class="band"><div class="wrap"><button data-a="mode">Karriere wechseln</button></div></main>`;return}const v={dash:oDash,plan:oPlan,flight:oFlight,fleet:oFleet,routes:oRoutes,staff:oStaff,fin:oFin,log:()=>logHTML(O.log),company:oCompany}[O.tab]||oDash;const body=v();html=oTop()+`<main class="band"><div class="wrap">${offCard()}${body}</div></main>`}
+ else if(SH.mode==='own'){if(!O||!O.air||!O.air.n)return oSetup();if(isMP()&&!MPX.ok){$('#app').innerHTML=`<header class="top hero"><div class="tin"><div class="who"><div class="op">Online-Airline ${esc(O.mpAid)}</div><h1>${esc(O.air.n)}</h1><p>${MPX.tried?'Diese Airline ist online und läuft nur in der Claude-Version von Left Seat.':'Verbinde mit deiner Online-Airline …'}</p></div></div></header><main class="band"><div class="wrap"><button data-a="mode">Karriere wechseln</button></div></main>`;return}const v={dash:oDash,plan:oPlan,disp:oDisp,flight:oFlight,fleet:oFleet,routes:oRoutes,staff:oStaff,fin:oFin,log:()=>logHTML(O.log),company:oCompany}[O.tab]||oDash;const body=v();html=oTop()+`<main class="band"><div class="wrap">${offCard()}${body}</div></main>`}
  else{if(!AL||!AL.fleet.length)return aSetup();const v={roster:aRoster,flight:aFlight,swap:aSwap,log:()=>logHTML(AL.log),career:aCareer,company:aCompany}[AL.tab]||aRoster;const body=v();html=aTop()+`<main class="band"><div class="wrap">${body}</div></main>`}
  $('#app').innerHTML=html;updSpec();routePreview();mapMount()}
 const cur=()=>SH.mode==='jet'?J:SH.mode==='own'?O:AL;
@@ -15,10 +16,11 @@ function tick(){if(!SH.mode)return;let ch=false;
  if(SH.mode==='jet'&&J&&J.ac)ch=jTick();else if(SH.mode==='air'&&AL&&AL.fleet.length)ch=aTick();else if(SH.mode==='own'&&O&&O.air&&O.air.n){if(isMP())mpTick();else ch=oSim();if(offCheck())ch=true}
  const c=$('#clk');if(c)c.innerHTML=clockHTML();const d=$('#duty');if(d)d.innerHTML=`<small style="font-size:16px;opacity:1">${SH.mode==='jet'?(J&&J.ac?jDutyTxt():''):(AL&&AL.fleet&&AL.fleet.length?aDutyTxt():'')}</small>`;
  const rc=$('#runclk');if(rc){const s=SH.mode==='jet'?J.active:SH.mode==='own'?(O&&O.claims[O.active]):(curSec()||{}).s;if(s&&s.off)rc.textContent='Unterwegs seit '+dur((now()-s.off)/MIN)}
- if(ch){saveAll();if(!inputBusy()&&!$('[data-f=deb]'))render()}}
+ if(ch){saveAll();if(!inputBusy()&&!$('[data-f=deb]'))render()}else if(typeof MP!=='undefined'&&MP&&MP.draw&&MP.data&&MP.data.planesFn)MP.draw()}
 function parseBlock(v){v=String(v).trim();return v.includes(':')?(+v.split(':')[0])*60+(+v.split(':')[1]||0):+v}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id;const S=cur();
  const arm=txt=>{if(!b.dataset.armed){b.dataset.armed=1;b.textContent=txt;return false}return true};
+ window.armB=arm;if(/^(dsp|dscope|plv|mnav|mgo|onew)/.test(a)&&dspAct(a,id))return;
  switch(a){
  case'pickmode':SH.mode=id;tick();saveAll();render();break;
  case'mode':SH.mode=null;saveAll();render();scrollTo(0,0);break;
@@ -63,7 +65,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  case'mz':MP&&MP.zoom(+id>0?1.5:1/1.5);break;
  case'mfit':MP&&MP.fit();break}});
 document.addEventListener('input',e=>{if(e.target.closest('[data-f=oroute]'))routePreview()});
-document.addEventListener('change',e=>{if(e.target.id==='sbopt'){SH.sbOpt=e.target.checked;saveAll();render();return}if(e.target.id==='impfile'&&e.target.files&&e.target.files[0]){impRead(e.target.files[0]);e.target.value='';return}if(e.target.dataset&&e.target.dataset.role){mpRole(e.target.dataset.role,e.target.value);return}if(e.target.id==='rfid'){$('#rt').innerHTML=destOpts(e.target.value)}if(e.target.closest('[data-f=oroute]'))routePreview();if(e.target.id==='acsel')updSpec();if(e.target.id==='tpl'&&e.target.value!==''){const p=JSON.parse(JSON.stringify(ACS[+e.target.value]));p.n=p.n+' Variante';$('#wsf').innerHTML=wsFields(p)}});
+document.addEventListener('change',e=>{if(e.target.id==='catmfr'||e.target.id==='catcls'){CAT[e.target.id==='catmfr'?'mfr':'cls']=e.target.value;render();return}if(e.target.id==='sbopt'){SH.sbOpt=e.target.checked;saveAll();render();return}if(e.target.id==='impfile'&&e.target.files&&e.target.files[0]){impRead(e.target.files[0]);e.target.value='';return}if(e.target.dataset&&e.target.dataset.role){mpRole(e.target.dataset.role,e.target.value);return}if(e.target.id==='rfid'){$('#rt').innerHTML=destOpts(e.target.value)}if(e.target.closest('[data-f=oroute]'))routePreview();if(e.target.id==='acsel')updSpec();if(e.target.id==='tpl'&&e.target.value!==''){const p=JSON.parse(JSON.stringify(ACS[+e.target.value]));p.n=p.n+' Variante';$('#wsf').innerHTML=wsFields(p)}});
 const up3=v=>String(v||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,3);
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,fd=new FormData(f),k=f.dataset.f;
  if(k==='jstart'){const key=fd.get('ac');let a=key==='new'?readWs(fd):getAc(key);if(typeof a==='string')return toast(a);const base=fd.get('base');if(A[base].rwy<a.rwy)return toast(`Die Piste in ${A[base].c} ist zu kurz für die ${a.n}.`);
