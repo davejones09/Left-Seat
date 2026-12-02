@@ -52,7 +52,13 @@ const dChanged=x=>{const d=O.draft;return!!(d&&x.sid&&(rkOf(x.id) in d.ovr||x.si
 function relLegs(t0,t1){const t=now(),bad=dspConf(t0,t1).bad;return insts(t0,t1,'dep').filter(x=>x.rid&&x.dep>t&&!(O.rel||{})[x.id]&&!bad.has(x.id)&&!dChanged(x))}
 function relRange(t0,t1,auto){if(!auto&&!needP('net'))return 0;O.rel=O.rel||{};const L=relLegs(t0,t1),t=now();L.forEach(x=>O.rel[x.id]=t);fnRel();if(L.length)feed(t,`${L.length} ${L.length>1?'Flüge':'Flug'} zum Verkauf freigegeben${auto?' (automatisch)':''}.`);return L.length}
 function autoRelTick(t){if(!O.autoRel||t-(O.autoRelT||0)<HR)return false;O.autoRelT=t;return relRange(t,t+O.autoRel*DAY,true)>0}
-function compPay(x,per,rep,why){const e=econX(x),n=e.pax||Math.round((e.kg||0)/100),c=Math.round(n*per),L=led(monthKey(now()));L.cost.comp=(L.cost.comp||0)+c;O.money-=c;O.rep=clamp(O.rep-rep,0,100);if(c)feed(now(),`${FNO(x)}: ${why}, Entschädigung ${eur(c)}.`);return c}
+/* Entschädigung nur für echt freigegebene Flüge (nicht die Freigaben aus der Umstellung) und nur für bis jetzt gebuchte Passagiere */
+function compPay(x,per,rep,why){const r=(O.rel||{})[x.id],t=now();if(!r||r<(O.graceUntil||0)-20*DAY||x.dep<=t)return 0;const bf=clamp((t-r)/Math.max(HR,x.dep-r),0,1);
+ const e=econX(x),n=Math.round((e.pax||Math.round((e.kg||0)/100))*bf),c=Math.round(n*per);if(!c)return 0;const L=led(monthKey(t));L.cost.comp=(L.cost.comp||0)+c;O.money-=c;O.rep=clamp(O.rep-rep*bf,0,100);feed(t,`${FNO(x)}: ${why}, ${n} ${e.pax?'gebuchte Passagiere':'Sendungen'} entschädigt: ${eur(c)}.`);return c}
+/* Einmalig: alle bisherigen Entschädigungen erstatten */
+function compFix(){if(O.compFix)return;let sum=0,rep=0;for(const k in O.led||{}){const c=O.led[k].cost;if(c&&c.comp){sum+=c.comp;c.comp=0}}
+ for(const f of O.feed||[])if(/Entschädigung/.test(f.txt||'')&&!/erstattet/.test(f.txt))rep+=/gestrichen|zurückgezogen|eingestellt/.test(f.txt)?.4:.1;
+ if(sum){O.money+=sum;O.rep=clamp((O.rep||0)+rep,0,100);feed(now(),`Entschädigungen erstattet: ${eur(sum)} (Umstellung Dispo).`)}O.compFix=1}
 /* Nightstops: Hotel und Spesen der Crew, wenn der Rückflug nach Mitternacht oder mehr als 6 h später geht */
 const NSC={R:1200,N:1800,W:3500};
 function nightstops(k){const L=led(k.slice(0,7));let c=0;for(const r of serAll()){const xs=dayInsts(r,k);for(let i=0;i<xs.length;i+=2){const o=xs[i],b=xs[i+1];if(!b||!isRel(o)||cxReason(o))continue;if(b.dep-o.arr>=6*HR||dayKey(b.dep)!==dayKey(o.arr)){const a=fAc(fItem(o.fid));if(a)c+=NSC[grpOf(a)]}}}if(c){L.cost.hotel=(L.cost.hotel||0)+c;O.money-=c}}
