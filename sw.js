@@ -1,6 +1,6 @@
 /* Left Seat – Service Worker: Offline-Start und schnelle Updates.
    Bei jedem Update VERSION erhöhen (gleiche Nummer wie ?v= in index.html), dann sehen alle Spieler „Neue Version verfügbar“. */
-const VERSION='20261203-2';
+const VERSION='20261203-3';
 const CACHE='leftseat-'+VERSION;
 const BASE=['./','index.html','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/maskable-192.png','icons/maskable-512.png','icons/apple-touch-icon.png','icons/favicon-32.png','icons/favicon-64.png','js/vendor/supabase-2.120.0.js'];
 

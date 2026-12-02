@@ -25,7 +25,7 @@ function mkTick(){const M=mk(),t=now();let ch=false;
  /* Verhandlungen und Inspektionen in Echtzeit */
  for(const id in M.nego){const N=M.nego[id],o=M.list.find(q=>q.id===id);if(!o){delete M.nego[id];continue}if(N.st==='wait'&&t>=N.due){mkAnswer(o,N);ch=true}if(N.st==='won'&&t>N.until){N.st='lapsed';feedU(`Reservierung für ${acName(getAc(o.key))} abgelaufen.`);ch=true}}
  for(const id in M.insp){const I=M.insp[id];if(I.st==='run'&&t>=I.due){I.st='done';const o=M.list.find(q=>q.id===id);if(o)feedU(`Inspektion ${acName(getAc(o.key))}: ${o.def?`Mangel gefunden – ${o.def.txt} (ca. ${eur(o.def.cost)})`:'keine Mängel gefunden'}.`);ch=true}}
- if(sellTick())ch=true;if(leaseTick())ch=true;return ch}
+ if(sellTick())ch=true;if(leaseTick())ch=true;if(typeof pmTick==='function'&&pmTick())ch=true;return ch}
 const mkFloor=o=>{const S=MK_SELL[o.sk],days=(now()-o.at)/DAY,ins=mk().insp[o.id];return Math.round(o.val*S.fl*(1-Math.min(.1,days*.01))-(ins&&ins.st==='done'&&o.def?o.def.cost*.8:0))};
 function mkAnswer(o,N){const fl=mkFloor(o),b=N.bid,nm=acName(getAc(o.key));
  if(b>=fl){N.st='won';N.price=b;N.until=now()+24*HR;N.log.push({t:now(),w:'s',txt:`Einverstanden: ${eur(b)}. Reserviert für 24 Stunden.`});feedU(`Verhandlung ${nm}: Verkäufer nimmt ${eur(b)} an. 24 h reserviert.`);return}
@@ -105,9 +105,9 @@ function mkCard(o){const a=getAc(o.key);if(!a)return'';const M=mk(),N=M.nego[o.i
  <span class="small">Bereitstellung ${eur(Math.round(o.val*LFEE/1e3)*1e3)} + Kaution ${LDEP} Monatsraten</span></div></div></details>`}
 /* Leasing-/Verkaufs-Spalte in der Flottentabelle */
 function lcCell(f){if(f.mode==='lease'&&f.lc){const L=f.lc,X=lcExcess(f),days=Math.ceil((L.end-now())/DAY);return `Leasing ${eur(f.lease)}/Monat<br><span class="small">bis ${fDay(dayKey(L.end))} (${days} Tage) · Restwert ${mio(L.resid)}${X.over?` · <span class="warn">${X.over} h über Limit</span>`:''}</span>
-  <div class="btns" style="margin:4px 0 0"><button class="lnk" data-a="lcbuy" data-id="${f.id}">übernehmen</button><button class="lnk" data-a="lcdec" data-id="${f.id}">${L.dec==='ret'?'Rückgabe vorgemerkt':'bei Ende zurückgeben'}</button><button class="lnk" data-a="lcret" data-id="${f.id}">jetzt zurückgeben</button></div>`}
+  <div class="btns" style="margin:4px 0 0">${L.pm?`<span class="small">von ${esc(L.pm.lessor)} (Spielermarkt), Rückgabe am Ende</span>`:`<button class="lnk" data-a="lcbuy" data-id="${f.id}">übernehmen</button><button class="lnk" data-a="lcdec" data-id="${f.id}">${L.dec==='ret'?'Rückgabe vorgemerkt':'bei Ende zurückgeben'}</button>`}<button class="lnk" data-a="lcret" data-id="${f.id}">jetzt zurückgeben</button></div>`}
  const s=mk().sell.find(q=>q.fid===f.id);if(f.mode==='buy'&&s)return `Eigentum · <b>inseriert</b> für ${mio(s.ask)}${s.bids.filter(b=>!b.no).map((b,i)=>`<br><span class="small">${esc(b.by)}: ${mio(b.v)}</span> <button class="lnk" data-a="sellok" data-id="${f.id}|${s.bids.indexOf(b)}">annehmen</button> <input type="number" class="mkbid s" id="co-${f.id}-${s.bids.indexOf(b)}" step="0.1" placeholder="Mio. €" aria-label="Gegenangebot"><button class="lnk" data-a="sellco" data-id="${f.id}|${s.bids.indexOf(b)}">Gegenangebot</button>`).join('')}<br><button class="lnk" data-a="sellx" data-id="${f.id}">Inserat zurückziehen</button>`;
- return f.mode==='buy'?`Eigentum · Wert ca. ${mio(fVal(f))}<div class="btns" style="margin:4px 0 0"><input type="number" class="mkbid" id="sp-${f.id}" step="0.1" min="0.1" value="${(fVal(f)*1.05/1e6).toFixed(1)}" aria-label="Wunschpreis in Mio. €"><button class="lnk" data-a="sellnew" data-id="${f.id}">inserieren</button></div>`:'Leasing '+eur(f.lease)+'/Monat'}
+ return f.mode==='buy'?(f.pmOffer?`Eigentum · Wert ca. ${mio(fVal(f))}${pmCell(f)}`:`Eigentum · Wert ca. ${mio(fVal(f))}${typeof pmCell==='function'?pmCell(f):''}<div class="btns" style="margin:4px 0 0"><input type="number" class="mkbid" id="sp-${f.id}" step="0.1" min="0.1" value="${(fVal(f)*1.05/1e6).toFixed(1)}" aria-label="Wunschpreis in Mio. €"><button class="lnk" data-a="sellnew" data-id="${f.id}">an KI-Käufer inserieren</button></div>`):'Leasing '+eur(f.lease)+'/Monat'}
 function mkAct(a,id){const M=mk(),o=M.list.find(q=>q.id===id);switch(a){
  case'mkbid':mkBid(id,(+($('#bid-'+id)||{}).value||0)*1e6);return true;
  case'mkinsp':mkInspect(id);return true;
@@ -115,8 +115,8 @@ function mkAct(a,id){const M=mk(),o=M.list.find(q=>q.id===id);switch(a){
  case'mklease':if(!needP('fleet')||!o)return true;if(!armB('Wirklich leasen?'))return true;mkTake(o,'lease',($('#lt-'+id)||{}).value);return true;
  case'mkwatch':M.watch.push(Object.assign({},MKF));saveAll();render();toast('Suchauftrag gespeichert. Neue passende Angebote erscheinen im Protokoll.');return true;
  case'mkunwatch':M.watch.splice(+id,1);saveAll();render();return true;
- case'lcbuy':{const f=fItem(id);if(!needP('fleet')||!f)return true;if(!armB('Flugzeug übernehmen?'))return true;lcBuy(f,false);return true}
- case'lcdec':{const f=fItem(id);if(!f||!f.lc)return true;f.lc.dec=f.lc.dec==='ret'?null:'ret';saveAll();render();return true}
+ case'lcbuy':{const f=fItem(id);if(!needP('fleet')||!f||f.lc&&f.lc.pm)return true;if(!armB('Flugzeug übernehmen?'))return true;lcBuy(f,false);return true}
+ case'lcdec':{const f=fItem(id);if(!f||!f.lc||f.lc.pm)return true;f.lc.dec=f.lc.dec==='ret'?null:'ret';saveAll();render();return true}
  case'lcret':{const f=fItem(id);if(!needP('fleet')||!f)return true;if(!armB('Jetzt zurückgeben? Vorzeitig kostet 4 Monatsraten Ablöse.'))return true;lcReturn(f,false);return true}
  case'sellnew':{const f=fItem(id);if(!needP('fleet')||!f)return true;const v=+(($('#sp-'+id)||{}).value||0);if(v>0)sellList(id,v*1e6);return true}
  case'sellx':mk().sell=mk().sell.filter(s=>s.fid!==id);saveAll();render();return true;
