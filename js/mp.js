@@ -15,10 +15,10 @@ async function mpInit(){try{await mpInit2()}finally{MPX.tried=true;if(!MPX.ok)CS
 async function mpInit2(){try{let c=window.claude;if(!c||!c.use){if(typeof LSB==='undefined')return;MPX.web=true;if(!await sbSession())return;c=LSB}const[db,user]=await Promise.all([c.use('db'),c.use('user')]);if(!db||!user)return;
  MPX.db=db;MPX.user=user;MPX.uid=await user.id();if(!MPX.uid)return;MPX.ok=true;await csLoad();
  try{const p=await db.doc('data/users/'+MPX.uid+'/profile').get();MPX.ptr=p.exists?(p.data().aid||null):null}catch(e){}
- if(isMP())mpConnect(O.mpAid)}catch(e){}}
+ if(isMP())mpConnect(O.mpAid);else if(O&&MPX.uid&&oToMe([MPX.uid],false))sv(K.own,O)}catch(e){}}
 function mpConnect(aid){MPX.unsub.forEach(u=>u());MPX.unsub=[];MPX.aid=aid;MPX.loaded=false;const db=MPX.db;
  const t=setTimeout(()=>{if(!MPX.loaded)toast('Die Online-Airline ist gerade nicht erreichbar. Es wird weiter versucht.')},10000);
- MPX.unsub.push(db.doc('airlines/'+aid).onSnapshot(s=>{if(!s.metadata.fromCache){clearTimeout(t);MPX.loaded=true}if(!s.exists)return;const d=s.data();
+ MPX.unsub.push(db.doc('airlines/'+aid).onSnapshot(s=>{if(!s.metadata.fromCache){clearTimeout(t);MPX.loaded=true}if(!s.exists){if(MPX.web&&!s.metadata.fromCache&&O&&O.mpAid===aid&&MPX.rev===0)mpDetach();return}const d=s.data();
   if(d.rev>MPX.rev&&!(s.metadata.hasPendingWrites)){const mine=JSON.stringify(pickShared())!==MPX.last;mpMerge(d);foCheck();sv(K.own,O);if(mine)mpPush();softRender()}},e=>{clearTimeout(t);if(e.code==='revoked')MPX.ok=false}));
  MPX.unsub.push(db.collection('airlines/'+aid+'/members').onSnapshot(q=>{const m={};q.docs.forEach(d=>m[d.id]=d.data());MPX.members=m;const h=$('#crewon');if(h)h.textContent=onlineTxt()},()=>{}))}
 function softRender(){if(SH.mode!=='own')return;if(inputBusy()||editing()){clearTimeout(softRender.t);softRender.t=setTimeout(softRender,5000);return}if($('[data-f=deb]'))return;render()}
@@ -113,3 +113,17 @@ async function mpRestart(){MPX.unsub.forEach(u=>u());Object.assign(MPX,{tried:fa
  CS.loaded=false;CS.last='';CS.at=0;clearTimeout(CS.timer);CS.timer=null;await mpInit()}
 async function mpLogout(){await csFlush();MPX.unsub.forEach(u=>u());MPX.unsub=[];await sbOut();
  Object.assign(MPX,{ok:false,db:null,user:null,uid:null,aid:null,loaded:false,ptr:null});CS.loaded=false;CS.at=0;CS.last='';render();toast('Abgemeldet. Dein Spielstand bleibt in diesem Browser.')}
+
+/* Offline-Airline: die eigenen Einträge laufen immer unter 'me'. ids = eigene frühere Konto-IDs; drop = Einträge anderer Spieler entfernen */
+function oToMe(ids,drop){if(!O)return false;const mine=u=>u==='me'||ids.includes(u);let ch=false;
+ if(O.crewx){const n={};Object.keys(O.crewx).forEach(k=>{if(mine(k)){if(!n.me||k==='me')n.me=O.crewx[k];if(k!=='me')ch=true}else if(!drop)n[k]=O.crewx[k];else ch=true});O.crewx=n}
+ if(O.ros&&O.ros.duties)O.ros.duties.forEach(d=>{if(d.uid&&d.uid!=='me'&&(mine(d.uid)||drop)){d.uid='me';ch=true}});
+ if(O.claims)Object.keys(O.claims).forEach(id=>{const c=O.claims[id];if(!c)return;
+  if(mine(c.by)){if(c.by!=='me'){c.by='me';ch=true}c.crew=(c.crew||[]).filter(m=>mine(m.uid)).map(m=>Object.assign(m,{uid:'me'}))}
+  else if(drop){delete O.claims[id];if(O.active===id)O.active=null;ch=true}});
+ return ch}
+/* Online-Airline, die es hier nicht gibt (z. B. per Datei aus der Claude-Version): als eigene Offline-Airline übernehmen */
+function mpDetach(){const mem=O.members||{};const own=Object.keys(mem).filter(k=>mem[k]&&mem[k].role==='owner');if(MPX.uid)own.push(MPX.uid);
+ oToMe(own,true);delete O.members;O.mpAid=null;MPX.unsub.forEach(u=>u());MPX.unsub=[];Object.assign(MPX,{aid:null,loaded:false,rev:0,last:'',lock:false});
+ sv(K.own,O);if(MPX.ok&&MPX.db&&MPX.uid)MPX.db.doc('data/users/'+MPX.uid+'/profile').set({aid:null}).catch(()=>{});
+ render();toast('Airline übernommen, du bist Inhaber. Unter Firma → Multiplayer stellst du sie online und bekommst einen neuen Einladungscode.')}

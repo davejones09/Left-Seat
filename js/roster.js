@@ -1,7 +1,7 @@
 /* Left Seat – Echtspieler: Typenberechtigungen, Verfügbarkeit, Schichtpläne und PDF-Dienstpläne (Inhaber-Modus) */
 
 /* ---------- Spieler ---------- */
-const myUid=()=>MPX.uid||'me';
+const myUid=()=>isMP()?(MPX.uid||'me'):'me';
 function crewList(){const X=O.crewx||{};if(isMP())return Object.keys(O.members||{}).map(u=>({uid:u,name:(O.members[u]||{}).pilot||'Kollege',rt:(X[u]||{}).rt||[],av:(X[u]||{}).av||null,ws:(X[u]||{}).ws||''}));return[{uid:'me',name:O.pilot,rt:(X.me||{}).rt||[],av:(X.me||{}).av||null,ws:(X.me||{}).ws||''}]}
 const canEditCrew=u=>u===myUid()||myRole()==='owner';
 const AVDEF=()=>[0,1,2,3,4,5,6].map(()=>[0,1440]);
