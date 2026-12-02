@@ -131,6 +131,8 @@ function opsAct(a,id){switch(a){
  case'opsopen':openRoute(id,($('[name=tier]')||{}).value||'mid');return true;
  case'opsmap':SUG.show=SUG.show===id?null:id;break;
  case'opsrf':RFL.c=id;break;
+ case'opscmpx':CMP.ks=CMP.ks.filter(k=>k!==id);{const t=$('#rt')&&$('#rt').value;const el=$('#rinfo');if(el)el.dataset.t='';rinfoFill(t)}return true;
+ case'opscmpgo':openRoute(id,($('[name=tier]')||{}).value||'mid');return true;
  default:return false}render();return true}
 const RFL={c:''};let DLAND=[];
 document.addEventListener('change',e=>{const id=e.target.id;
@@ -147,18 +149,18 @@ const ICC={BI:'IS',BK:'XK',DA:'DZ',DB:'BJ',DG:'GH',DI:'CI',DN:'NG',DT:'TN',DX:'T
  MB:'TC',MD:'DO',MG:'GT',MK:'JM',MM:'MX',MN:'NI',MP:'PA',MR:'CR',MU:'CU',MW:'KY',MY:'BS',NC:'CK',NF:'FJ',NS:'WS',NT:'PF',NW:'NC',NZ:'NZ',OB:'BH',OE:'SA',OJ:'JO',OK:'KW',OL:'LB',OM:'AE',OO:'OM',OP:'PK',OT:'QA',
  PA:'US',PG:'GU',PH:'US',RC:'TW',RJ:'JP',RK:'KR',RO:'JP',RP:'PH',SA:'AR',SB:'BR',SC:'CL',SE:'EC',SG:'PY',SK:'CO',SL:'BO',SP:'PE',SU:'UY',SV:'VE',TA:'AG',TB:'BB',TF:'FR',TJ:'PR',TL:'LC',TX:'BM',
  UA:'KZ',UB:'AZ',UD:'AM',UG:'GE',UT:'UZ',VA:'IN',VC:'LK',VD:'KH',VE:'IN',VG:'BD',VH:'HK',VI:'IN',VL:'LA',VM:'MO',VN:'NP',VO:'IN',VR:'MV',VT:'TH',VV:'VN',VY:'MM',WA:'ID',WB:'MY',WI:'ID',WM:'MY',WS:'SG',
- ZB:'CN',ZG:'CN',ZJ:'CN',ZL:'CN',ZS:'CN',ZU:'CN',K:'US',C:'CA',Y:'AU'};
-const ICCX={FMEE:'RE',TNCM:'SX',TNCA:'AW',TNCC:'CW',EKVG:'FO'};
+ BG:'GL',LX:'GI',MZ:'BZ',MH:'HN',MS:'SV',MT:'HT',TI:'VI',TU:'VG',TQ:'AI',TK:'KN',TR:'MS',TD:'DM',TV:'VC',TG:'GD',TT:'TT',SY:'GY',SM:'SR',SO:'GF',FH:'SH',FJ:'IO',SF:'FK',OI:'IR',OR:'IQ',OS:'SY',OY:'YE',OA:'AF',VQ:'BT',UC:'KG',ZM:'MN',WP:'TL',AG:'SB',AY:'PG',NV:'VU',PT:'FM',PK:'MH',NG:'KI',NL:'WF',NI:'NU',HB:'BI',HS:'SD',HC:'SO',HH:'ER',HL:'LY',GQ:'MR',GB:'GM',GG:'GW',GF:'SL',GA:'ML',DF:'BF',DR:'NE',FO:'GA',FG:'GQ',FP:'ST',FC:'CG',FE:'CF',FT:'TD',FX:'LS',FD:'SZ',FW:'MW',FN:'AO',ZB:'CN',ZG:'CN',ZH:'CN',ZP:'CN',ZW:'CN',ZY:'CN',ZJ:'CN',ZL:'CN',ZS:'CN',ZU:'CN',K:'US',C:'CA',Y:'AU'};
+const ICCX={UTDD:'TJ',UTAA:'TM',WBSB:'BN',NFTF:'TO',NFTV:'TO',PTRO:'PW',PKMJ:'MH',PGSN:'MP',FMCZ:'YT',FMCH:'KM',FMEP:'RE',TNCB:'BQ',TNCS:'BQ',TNCE:'BQ',TFFJ:'BL',TNCM:'SX',TNCA:'AW',TNCC:'CW',EKVG:'FO'};
 const CCN={IS:'Island',XK:'Kosovo',DZ:'Algerien',BJ:'Benin',GH:'Ghana',CI:'Elfenbeinküste',NG:'Nigeria',TN:'Tunesien',TG:'Togo',BE:'Belgien',DE:'Deutschland',EE:'Estland',FI:'Finnland',GB:'Großbritannien',NL:'Niederlande',IE:'Irland',DK:'Dänemark',FO:'Färöer',LU:'Luxemburg',NO:'Norwegen',PL:'Polen',SE:'Schweden',LV:'Lettland',LT:'Litauen',
  ZA:'Südafrika',BW:'Botswana',MU:'Mauritius',CM:'Kamerun',ZM:'Sambia',MG:'Madagaskar',RE:'Réunion',MZ:'Mosambik',SC:'Seychellen',ZW:'Simbabwe',NA:'Namibia',CD:'Kongo',ES:'Spanien',LR:'Liberia',MA:'Marokko',SN:'Senegal',GN:'Guinea',CV:'Kap Verde',ET:'Äthiopien',DJ:'Dschibuti',EG:'Ägypten',KE:'Kenia',RW:'Ruanda',TZ:'Tansania',UG:'Uganda',
  AL:'Albanien',BG:'Bulgarien',CY:'Zypern',HR:'Kroatien',FR:'Frankreich',GR:'Griechenland',HU:'Ungarn',IT:'Italien',SI:'Slowenien',CZ:'Tschechien',IL:'Israel',MT:'Malta',AT:'Österreich',PT:'Portugal',BA:'Bosnien-Herzegowina',RO:'Rumänien',CH:'Schweiz',TR:'Türkei',MD:'Moldau',MK:'Nordmazedonien',RS:'Serbien',ME:'Montenegro',SK:'Slowakei',
  TC:'Turks- und Caicosinseln',DO:'Dominikanische Republik',GT:'Guatemala',JM:'Jamaika',MX:'Mexiko',NI:'Nicaragua',PA:'Panama',CR:'Costa Rica',CU:'Kuba',KY:'Kaimaninseln',BS:'Bahamas',CK:'Cookinseln',FJ:'Fidschi',WS:'Samoa',PF:'Französisch-Polynesien',NC:'Neukaledonien',NZ:'Neuseeland',
  BH:'Bahrain',SA:'Saudi-Arabien',JO:'Jordanien',KW:'Kuwait',LB:'Libanon',AE:'Vereinigte Arabische Emirate',OM:'Oman',PK:'Pakistan',QA:'Katar',US:'USA',GU:'Guam',TW:'Taiwan',JP:'Japan',KR:'Südkorea',PH:'Philippinen',AR:'Argentinien',BR:'Brasilien',CL:'Chile',EC:'Ecuador',PY:'Paraguay',CO:'Kolumbien',BO:'Bolivien',PE:'Peru',UY:'Uruguay',VE:'Venezuela',
- AG:'Antigua und Barbuda',BB:'Barbados',PR:'Puerto Rico',LC:'St. Lucia',BM:'Bermuda',SX:'Sint Maarten',AW:'Aruba',CW:'Curaçao',KZ:'Kasachstan',AZ:'Aserbaidschan',AM:'Armenien',GE:'Georgien',UZ:'Usbekistan',IN:'Indien',LK:'Sri Lanka',KH:'Kambodscha',BD:'Bangladesch',HK:'Hongkong',LA:'Laos',MO:'Macau',NP:'Nepal',MV:'Malediven',TH:'Thailand',VN:'Vietnam',MM:'Myanmar',ID:'Indonesien',MY:'Malaysia',SG:'Singapur',CN:'China',CA:'Kanada',AU:'Australien'};
-const REG=[['Deutschland',['DE']],['Europa',['AT','CH','FR','IT','ES','PT','GB','IE','NL','BE','LU','DK','FO','NO','SE','FI','IS','EE','LV','LT','PL','CZ','SK','HU','SI','HR','BA','RS','ME','XK','MK','AL','GR','BG','RO','MD','MT','CY','TR']],
- ['Nordafrika',['MA','DZ','TN','EG']],['Naher Osten',['IL','JO','LB','SA','AE','QA','BH','KW','OM']],['Afrika',['CV','SN','GN','LR','CI','GH','TG','BJ','NG','CM','CD','ET','DJ','KE','UG','RW','TZ','ZM','ZW','MZ','MG','RE','MU','SC','BW','NA','ZA']],
- ['Asien',['GE','AM','AZ','KZ','UZ','PK','IN','NP','BD','LK','MV','MM','TH','LA','KH','VN','MY','SG','ID','PH','CN','HK','MO','TW','KR','JP']],['Nordamerika',['US','CA']],
- ['Mittelamerika & Karibik',['MX','GT','NI','CR','PA','CU','JM','BS','KY','TC','DO','PR','AG','LC','BB','SX','AW','CW','BM']],['Südamerika',['CO','VE','EC','PE','BO','BR','PY','UY','AR','CL']],['Ozeanien',['AU','NZ','GU','FJ','WS','CK','PF','NC']]];
+ AG:'Antigua und Barbuda',BB:'Barbados',PR:'Puerto Rico',LC:'St. Lucia',BM:'Bermuda',SX:'Sint Maarten',AW:'Aruba',CW:'Curaçao',KZ:'Kasachstan',AZ:'Aserbaidschan',AM:'Armenien',GE:'Georgien',UZ:'Usbekistan',IN:'Indien',LK:'Sri Lanka',KH:'Kambodscha',BD:'Bangladesch',HK:'Hongkong',LA:'Laos',MO:'Macau',NP:'Nepal',MV:'Malediven',TH:'Thailand',VN:'Vietnam',MM:'Myanmar',ID:'Indonesien',MY:'Malaysia',SG:'Singapur',CN:'China',CA:'Kanada',AU:'Australien',GL:'Grönland',GI:'Gibraltar',BZ:'Belize',HN:'Honduras',SV:'El Salvador',HT:'Haiti',VI:'Amerikanische Jungferninseln',VG:'Britische Jungferninseln',AI:'Anguilla',KN:'St. Kitts und Nevis',MS:'Montserrat',DM:'Dominica',VC:'St. Vincent und die Grenadinen',GD:'Grenada',TT:'Trinidad und Tobago',GY:'Guyana',SR:'Suriname',GF:'Französisch-Guayana',SH:'St. Helena',IO:'Brit. Territorium im Indischen Ozean',FK:'Falklandinseln',IR:'Iran',IQ:'Irak',SY:'Syrien',YE:'Jemen',AF:'Afghanistan',BT:'Bhutan',KG:'Kirgisistan',TJ:'Tadschikistan',TM:'Turkmenistan',MN:'Mongolei',TL:'Osttimor',SB:'Salomonen',PG:'Papua-Neuguinea',VU:'Vanuatu',FM:'Mikronesien',PW:'Palau',MH:'Marshallinseln',MP:'Nördliche Marianen',KI:'Kiribati',WF:'Wallis und Futuna',NU:'Niue',TO:'Tonga',BN:'Brunei',BI:'Burundi',SD:'Sudan',SO:'Somalia',ER:'Eritrea',LY:'Libyen',MR:'Mauretanien',GM:'Gambia',GW:'Guinea-Bissau',SL:'Sierra Leone',ML:'Mali',BF:'Burkina Faso',NE:'Niger',GA:'Gabun',GQ:'Äquatorialguinea',ST:'São Tomé und Príncipe',CG:'Republik Kongo',CF:'Zentralafrika',TD:'Tschad',LS:'Lesotho',SZ:'Eswatini',MW:'Malawi',AO:'Angola',YT:'Mayotte',KM:'Komoren',BQ:'Karibische Niederlande',BL:'St. Barthélemy'};
+const REG=[['Deutschland',['DE']],['Europa',['GI','AT','CH','FR','IT','ES','PT','GB','IE','NL','BE','LU','DK','FO','NO','SE','FI','IS','EE','LV','LT','PL','CZ','SK','HU','SI','HR','BA','RS','ME','XK','MK','AL','GR','BG','RO','MD','MT','CY','TR']],
+ ['Nordafrika',['MA','DZ','TN','LY','EG','SD']],['Naher Osten',['IL','JO','LB','SY','IQ','IR','SA','AE','QA','BH','KW','OM','YE']],['Afrika',['MR','GM','GW','SL','ML','BF','NE','TD','CF','GA','GQ','ST','CG','AO','MW','LS','SZ','YT','KM','BI','SO','ER','SH','CV','SN','GN','LR','CI','GH','TG','BJ','NG','CM','CD','ET','DJ','KE','UG','RW','TZ','ZM','ZW','MZ','MG','RE','MU','SC','BW','NA','ZA']],
+ ['Asien',['GE','AM','AZ','KZ','UZ','KG','TJ','TM','AF','MN','BT','BN','TL','IO','PK','IN','NP','BD','LK','MV','MM','TH','LA','KH','VN','MY','SG','ID','PH','CN','HK','MO','TW','KR','JP']],['Nordamerika',['US','CA','GL']],
+ ['Mittelamerika & Karibik',['MX','GT','NI','CR','PA','CU','JM','BS','KY','TC','DO','PR','AG','LC','BB','SX','AW','CW','BM','BZ','HN','SV','HT','VI','VG','AI','KN','MS','DM','VC','GD','TT','BQ','BL']],['Südamerika',['GY','SR','GF','FK','CO','VE','EC','PE','BO','BR','PY','UY','AR','CL']],['Ozeanien',['PG','SB','VU','FM','PW','MH','MP','KI','WF','NU','TO','AU','NZ','GU','FJ','WS','CK','PF','NC']]];
 function apCC(i){if(ICCX[i])return ICCX[i];if(/^LYTV|^LYPG/.test(i))return'ME';return ICC[i.slice(0,2)]||ICC[i[0]]||''}
 const flag=cc=>cc&&/^[A-Z]{2}$/.test(cc)?String.fromCodePoint(...[...cc].map(c=>0x1F1E6+c.charCodeAt(0)-65)):'';
 const apFlag=i=>flag(apCC(i));
@@ -170,3 +172,47 @@ function landOpts(L,sel,all){const n={};for(const i of L){const c=apCC(i);if(c)n
  return `<option value="">${all||'alle Länder'}</option>`+REG.map(([r,cs])=>{const o=cs.filter(c=>n[c]).sort((p,q)=>p==='DE'?-1:CCN[p].localeCompare(CCN[q],'de'));return o.length?`<optgroup label="${r}">${o.map(c=>`<option value="${c}"${sel===c?' selected':''}>${flag(c)} ${CCN[c]} (${n[c]})</option>`).join('')}</optgroup>`:''}).join('')}
 /* ICAO-Codes in Hinweistexten um den Ort ergänzen */
 const apTxt=t=>String(t).replace(/\b([A-Z]{4})\b(?! \()/g,(m,i)=>A[i]?`${i} (${A[i].c})`:m);
+
+/* ---------- Zielinfo und Flugzeugvergleich (Streckentab) ---------- */
+const CMP={ks:[]};
+const TAGL={hub:'Drehkreuz',city:'Stadt',resort:'Urlaub',island:'Insel',mountain:'Berge'};
+const mroAt=i=>MROS.find(m=>m.i===i);
+function destInfoHTML(t){const ap=A[t],hub=A[O.hub];if(!ap)return'';const d=Math.round(dist(hub,ap)),km=Math.round(d*NM_KM),fl=fleetTypes(),best=bestAc(t),kt=best?best.kt:450,
+ bo=bmFT(O.hub,t,kt),br=bmFT(t,O.hub,kt),tzd=Math.round((ap.lon-hub.lon)/15),comp=(O.comp||{})[t],ao=(O.aoff||[]).find(o=>o.ap===t&&o.exp>now()),m=mroAt(t),
+ shortFor=fl.filter(q=>{const w=rtFeas(q.a,t);return w&&(w.lvl||w.tight)}).map(q=>q.a.icao),biz=(ap.tags||[]).some(g=>g==='hub'||g==='city'),fun=(ap.tags||[]).some(g=>g==='resort'||g==='island'),
+ row=(k,v)=>`<dt>${k}</dt><dd>${v}</dd>`;
+ return `<div class="rinfo"><h4>${apFlag(t)} ${esc(ap.n)} <span class="small">${t} · ${esc(ap.c)}${apLand(t)?' · '+esc(apLand(t)):''}</span></h4>
+ <dl class="kv">${row('Größe',`${apSz(ap)}${(ap.tags||[]).length?' · '+ap.tags.map(g=>TAGL[g]||g).join(', '):''}`)}
+ ${row('Piste',`${ap.rwy.toLocaleString('de-DE')} m${shortFor.length?` <span class="warn">· knapp für ${[...new Set(shortFor)].join(', ')}</span>`:''}`)}
+ ${row('Entfernung',`${d.toLocaleString('de-DE')} nm · ${km.toLocaleString('de-DE')} km · ${rcatB(d)}`)}
+ ${row('Blockzeit',`${dur(bo)} hin · ${dur(br)} zurück${best?' ('+esc(best.icao)+')':''}`)}
+ ${row('Zeitverschiebung',tzd?`ca. ${tzd>0?'+':''}${tzd} h zu ${O.hub}`:'keine')}
+ ${row('Sperrzeiten',CURF[t]?esc(cfText(t)):'keine bekannt')}
+ ${row('Konkurrenz',comp?`<span class="neg">${esc(comp.n)}</span>`:'keine')}
+ ${ao?row('Angebot',`<span class="pos">${esc(AOK[ao.kind]||'Angebot')}</span>`):''}
+ ${row('Verkehr',biz&&fun?'gemischt (Geschäft und Urlaub)':biz?'eher Geschäftsreisende':fun?'eher Urlauber':'regional')}
+ ${m?row('Werft',`${esc(m.n)} · ${esc(m.sp)}`):''}</dl></div>`}
+function cmpRow(a,t,key){const hub=O.hub,d=dist(A[hub],A[t]),w=rtFeas(a,t),fr=isFr(a),bo=bmFT(hub,t,a.kt),br=bmFT(t,hub,a.kt),ok=(c,txt)=>`<span class="${c==='y'?'pos':c==='w'?'warn':'neg'}">${c==='y'?'✓':c==='w'?'⚠':'✗'}</span> ${txt}`,
+ rng=a.range*.9>=d,ldr=Math.round(a.rwy*LDF),own=O.fleet.filter(f=>{const b=fAc(f);return b&&acName(b)===acName(a)});
+ let e=null;if(rng&&w&&w.lvl<2){const tmp={id:'__cmp',key,reg:'',from:0};const fid=own[0]?own[0].id:'__cmp';if(!own[0])O.fleet.push(tmp);
+  const r={id:'tmp',t,tier:'mid',fn:0,created:0};O.routes.push(r);try{const dep=keyMs(addDays(dayKey(now()),3),9);e=[econX({id:'cmp|o',rid:'tmp',d:Math.round(d),bm:bo,dep,fid,f:hub,t}),econX({id:'cmp|r',rid:'tmp',d:Math.round(d),bm:br,dep:dep+(bo+60)*MIN,fid,f:t,t:hub})]}finally{O.routes.pop();if(!own[0])O.fleet.pop()}}
+ let cf=null;if(CURF[t]||CURF[hub]){cf=false;for(let h=5;h<=22&&!cf;h++){const dep=keyMs(addDays(dayKey(now()),3),h),L=[{f:hub,t,dep,arr:dep+bo*MIN},{f:t,t:hub,dep:dep+(bo+45)*MIN,arr:dep+(bo+45+br)*MIN}];if(!L.some(x=>cfSec(x)))cf=true}}
+ const fuel=Math.round(a.burn*(bo+br)/60);
+ return{a,key,rng,w,e,cf,html:[
+  ok(rng?'y':'n',`Reichweite ${Math.round(a.range*.9).toLocaleString('de-DE')} nm (nutzbar) für ${Math.round(d).toLocaleString('de-DE')} nm`),
+  ok(A[hub].rwy>=a.rwy?'y':w&&w.lvl<2?'w':'n',`Start ${O.hub}: braucht ${a.rwy.toLocaleString('de-DE')} m bei MTOW, Piste ${A[hub].rwy.toLocaleString('de-DE')} m`),
+  ok(A[t].rwy>=a.rwy?'y':w&&w.lvl<2?'w':'n',`Start ${t}: braucht ${a.rwy.toLocaleString('de-DE')} m, Piste ${A[t].rwy.toLocaleString('de-DE')} m`),
+  ok(A[t].rwy>=ldr?'y':'w',`Landung ${t}: ca. ${ldr.toLocaleString('de-DE')} m bei MLW`),
+  w?ok(w.lvl===2?'n':w.lvl?'w':'y',w.lvl?esc(w.o.lvl?w.o.txt:w.r.txt):fr?`volle Fracht ${(plOf(a)/1000).toFixed(1).replace('.',',')} t`:`alle ${seatsOf(a)} Plätze nutzbar`):ok('n','keine Gewichtsdaten'),
+  `Blockzeit ${dur(bo)} / ${dur(br)} · Treibstoff ca. ${(fuel/1000).toFixed(1).replace('.',',')} t pro Umlauf`,
+  e?`Ergebnis <b class="${e[0].profit+e[1].profit<0?'neg':'pos'}">${eur((e[0].profit+e[1].profit)/2)}</b> pro Flug · <b>${eur(e[0].profit+e[1].profit)}</b> pro Umlauf · Kosten ca. ${eur(e.reduce((s,q)=>s+(q.fuel||0)+(q.fees||0)+(q.mx||0)+(q.cg?0:0),0))}`:'<span class="neg">nicht wirtschaftlich machbar</span>',
+  cf===null?ok('y','keine Sperrzeiten im Weg'):ok(cf?'y':'n',cf?'Umlauf ohne Sperrzeit-Konflikt möglich':'kein Umlauf ohne Sperrzeit-Konflikt'),
+  own.length?`In der Flotte: ${own.length}× (${own.map(f=>esc(f.reg)).join(', ')})`:`Nicht in der Flotte · neu ca. ${eur(acVal(a))}`]}}
+function cmpHTML(t){if(!A[t])return'';const fl=fleetTypes();if(!CMP.init){CMP.init=1;CMP.ks=fl.slice(0,2).map(q=>q.f.key)}
+ const R=CMP.ks.filter(k=>getAc(k)).map(k=>cmpRow(getAc(k),t,k)),score=r=>r.e&&r.rng&&r.w&&r.w.lvl<2?r.e[0].profit+r.e[1].profit:-1e12,bi=R.length>1?R.reduce((b,r,i)=>score(r)>score(R[b])?i:b,0):-1;
+ const opts=[...fl.map(q=>({k:q.f.key,a:q.a,own:1})),...ACS.map((a,i)=>({k:'p'+i,a})).filter(o=>o.a.seg==='air'&&!fl.some(q=>acName(q.a)===acName(o.a))).sort((p,q)=>acName(p.a).localeCompare(acName(q.a),'de'))];
+ return `<div class="cmp"><div class="cmph"><h4>Flugzeug vergleichen</h4>${CMP.ks.length<3?`<select id="cmpadd"><option value="">+ Flugzeug hinzufügen …</option><optgroup label="Eure Flotte">${opts.filter(o=>o.own).map(o=>`<option value="${o.k}">${esc(acName(o.a))}</option>`).join('')}</optgroup><optgroup label="Katalog">${opts.filter(o=>!o.own).map(o=>`<option value="${o.k}">${esc(acName(o.a))}</option>`).join('')}</optgroup></select>`:''}</div>
+ ${R.length?`<div class="cmpg">${R.map((r,i)=>`<div class="cmpc${i===bi?' best':''}"><div class="sugh"><b>${esc(acName(r.a))}</b>${i===bi?'<span class="rcb rcK">bestes</span>':''}<button type="button" class="lnk" data-a="opscmpx" data-id="${r.key}" aria-label="Entfernen">×</button></div><ul>${r.html.map(h=>`<li>${h}</li>`).join('')}</ul>
+ ${r.rng&&r.w&&r.w.lvl<2&&!O.routes.some(q=>q.t===t)&&O.fleet.some(f=>{const b=fAc(f);return b&&acName(b)===acName(r.a)})?`<button type="button" class="pri" data-a="opscmpgo" data-id="${t}">Mit ${esc(r.a.icao)} eröffnen</button>`:''}</div>`).join('')}</div>`:'<p class="small">Wähle bis zu 3 Flugzeuge aus deiner Flotte oder dem Katalog.</p>'}</div>`}
+function rinfoFill(t){const el=$('#rinfo');if(!el)return;if(el.dataset.t===t+'|'+CMP.ks.join()&&el.innerHTML)return;el.dataset.t=t+'|'+CMP.ks.join();el.innerHTML=t?`<div class="rigrid">${destInfoHTML(t)}${cmpHTML(t)}</div>`:''}
+document.addEventListener('change',e=>{if(e.target.id==='cmpadd'&&e.target.value){if(!CMP.ks.includes(e.target.value)&&CMP.ks.length<3)CMP.ks.push(e.target.value);const t=$('#rt')&&$('#rt').value;rinfoFill(t)}});

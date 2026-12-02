@@ -250,3 +250,16 @@ button.on[data-a=opsug]{background:var(--pet);color:#fff}
 .upd button{background:var(--acc);color:#1d0b05;border:0;font-weight:700}
 .login label{display:grid;gap:4px}
 .top{padding-top:max(22px,env(safe-area-inset-top))}
+/* Zielinfo und Vergleich */
+.rigrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:14px;margin-top:14px}
+@media(max-width:800px){.rigrid{grid-template-columns:1fr}}
+.rinfo,.cmp{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--card)}
+.rinfo h4,.cmp h4{margin:0 0 8px;font-size:16px}
+.rinfo .kv{margin:0}
+.cmph{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.cmpg{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:8px}
+.cmpc{border:1px solid var(--line);border-radius:10px;padding:10px}
+.cmpc.best{border-color:#2f7d5b;box-shadow:0 0 0 1px #2f7d5b}
+.cmpc ul{margin:6px 0 8px;padding-left:0;list-style:none;font-size:13px;line-height:1.45}
+.cmpc li{margin:3px 0}
+.cmpc .sugh button{margin-left:auto}

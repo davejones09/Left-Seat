@@ -30,6 +30,13 @@ const CURF={
  LSZR:{w:[['22:00','06:00','h']]},
  EDHI:{w:[['22:00','06:00','h']]},
  RJOO:{tz:8,w:[['21:00','07:00','h']]},
+ LSZA:{w:[['22:30','06:00','h']]},
+ LSGS:{w:[['22:00','06:00','h']]},
+ EDNY:{w:[['22:00','06:00','h']]},
+ KSNA:{tz:-9,w:[['22:00','07:00','h']]},
+ KBUR:{tz:-9,w:[['22:00','07:00','s']]},
+ KLGB:{tz:-9,w:[['23:00','07:00','h']]},
+ CYTZ:{tz:-6,w:[['23:00','06:45','h']]},
  KSAN:{tz:-9,w:[['23:30','06:30','h','dep']]}};
 const _cm=s=>{const[h,m]=s.split(':').map(Number);return h*60+m};
 /* Trifft ein Zeitpunkt (ms) an einem Flughafen eine Sperrzeit? mode: 'dep' | 'arr' | undefined (beides) */
