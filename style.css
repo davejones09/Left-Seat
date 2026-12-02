@@ -280,3 +280,16 @@ button.on[data-a=opsug]{background:var(--pet);color:#fff}
 .lgi input{position:absolute;opacity:0;pointer-events:none}
 .posts{list-style:none;padding:0;margin:8px 0}.posts li{padding:8px 0;border-bottom:1px solid var(--line)}
 .meter{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.meter i{display:block;height:100%}
+/* Gebrauchtmarkt */
+.mkf{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}.mkf input,.mkf select{min-width:0;flex:1 1 150px}
+.mkl{display:grid;gap:8px}
+.mkc{border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.mkc summary{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;padding:10px 12px;cursor:pointer}
+.mkc .mkp{margin-left:auto;font-weight:700}
+.mkb{padding:0 12px 12px}.mkb .btns{flex-wrap:wrap;align-items:center;margin:8px 0 0}
+.mkbid{width:130px}.mkbid.s{width:90px}
+.nego{list-style:none;padding:0;margin:8px 0;font-size:13px}.nego li{padding:3px 0}.nego li.me{color:var(--acc)}
+.chip{display:inline-block;padding:2px 8px;border-radius:12px;border:1px solid var(--line);margin:2px}
+.mapk{position:absolute;left:10px;top:10px;display:flex;gap:4px;z-index:3}
+.mapk button{padding:4px 10px;font-size:12px;border-radius:14px;background:rgba(20,24,30,.75);color:#fff;border:1px solid rgba(255,255,255,.2)}
+.mapk button.on{background:var(--acc);border-color:var(--acc)}
