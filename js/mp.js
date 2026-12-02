@@ -20,7 +20,7 @@ function mpConnect(aid){MPX.unsub.forEach(u=>u());MPX.unsub=[];MPX.aid=aid;MPX.l
  MPX.unsub.push(db.doc('airlines/'+aid).onSnapshot(s=>{if(!s.metadata.fromCache){clearTimeout(t);MPX.loaded=true}if(!s.exists)return;const d=s.data();
   if(d.rev>MPX.rev&&!(s.metadata.hasPendingWrites)){const st=JSON.parse(JSON.stringify(d.state||{}));SHARED.forEach(k=>{if(st[k]!==undefined)O[k]=st[k]});MPX.rev=d.rev;MPX.last=JSON.stringify(pickShared());foCheck();sv(K.own,O);softRender()}},e=>{clearTimeout(t);if(e.code==='revoked')MPX.ok=false}));
  MPX.unsub.push(db.collection('airlines/'+aid+'/members').onSnapshot(q=>{const m={};q.docs.forEach(d=>m[d.id]=d.data());MPX.members=m;const h=$('#crewon');if(h)h.textContent=onlineTxt()},()=>{}))}
-function softRender(){if(SH.mode!=='own')return;const a=document.activeElement;if(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))return;if($('[data-f=deb]'))return;render()}
+function softRender(){if(SH.mode!=='own')return;if(inputBusy()||editing()){clearTimeout(softRender.t);softRender.t=setTimeout(softRender,5000);return}if($('[data-f=deb]'))return;render()}
 async function mpPush(){if(!isMP()||!MPX.ok||MPX.aid!==O.mpAid||!MPX.loaded)return;const cur=JSON.stringify(pickShared());if(cur===MPX.last)return;MPX.dirty=true;if(MPX.writing)return;
  while(MPX.dirty){MPX.dirty=false;MPX.writing=true;const body=JSON.stringify(pickShared());const rev=MPX.rev+1;
   try{await MPX.db.doc('airlines/'+O.mpAid).set({state:JSON.parse(body),rev,by:MPX.uid,at:now()});MPX.rev=rev;MPX.last=body}
