@@ -9,7 +9,7 @@ function liveTag(x){const p=Math.round(liveFrac(x)*100);return `<b class="live">
 let _lp={t:0,v:[]};
 function livePlanes(){const t=now();if(t-_lp.t<10000)return _lp.v;const v=[];
  try{for(const x of insts(t-20*HR,t,'dep')){if(x.arr<=t||cxReason(x)||!isRel(x))continue;const F=A[x.f],T=A[x.t];if(!F||!T)continue;const f=liveFrac(x),p=gcAt(F,T,f),q=gcAt(F,T,Math.min(1,f+.01)),c=O.claims[x.id];
-  v.push({lat:p.lat,lon:p.lon,hd:brg(p,q),label:O.air.icao+x.fn,me:!!(c&&c.st!=='rel')})}}catch(e){}
+  v.push({lat:p.lat,lon:p.lon,hd:brg(p,q),label:FNO(x),me:!!(c&&c.st!=='rel')})}}catch(e){}
  _lp={t,v};return v}
 
 /* ---------- Datenblatt und Typenkatalog ---------- */
@@ -46,13 +46,13 @@ function oMonth(){const t=now(),p=lp(t);let y=p.y,m=p.m+PLM;while(m>12){m-=12;y+
 const isRel=x=>!!(x.ferry||!x.rid||x.deal||(O.rel&&O.rel[x.id]));
 /* Buchungskurve: je früher freigegeben, desto voller. Schonfrist nach Gründung/Update */
 function relF(x){const r=O.rel&&O.rel[x.id];if(!r||r<=(O.graceUntil||0))return 1;const L=(x.dep-r)/DAY;return L>=14?1:L>=7?.9+(L-7)/70:L>=3?.75+(L-3)*.0375:L>=1?.5+(L-1)*.125:.5}
-function relInit(){O.rel=O.rel||{};O.graceUntil=now()+14*DAY;const k=dayKey(now());for(const x of insts(keyMs(k,0)-MIN,keyMs(addDays(k,2),0),'dep'))if(x.rid)O.rel[x.id]=now()-14*DAY;O.relInit=1}
+function relInit(){O.rel=O.rel||{};O.graceUntil=now()+14*DAY;const k=dayKey(now());for(const x of insts(keyMs(k,0)-MIN,keyMs(addDays(k,2),0),'dep'))if(x.rid)O.rel[x.id]=now()-14*DAY;O.relInit=1;if(O.fnFix)fnRel()}
 function relPrune(){const lim=addDays(dayKey(now()),-3);for(const id in O.rel||{})if(id.split('|')[1]<lim)delete O.rel[id]}
 const dChanged=x=>{const d=O.draft;return!!(d&&x.sid&&(rkOf(x.id) in d.ovr||x.sid in d.rt||(d.sadd||[]).some(S=>S.id===x.sid)))};
 function relLegs(t0,t1){const t=now(),bad=dspConf(t0,t1).bad;return insts(t0,t1,'dep').filter(x=>x.rid&&x.dep>t&&!(O.rel||{})[x.id]&&!bad.has(x.id)&&!dChanged(x))}
-function relRange(t0,t1,auto){if(!auto&&!needP('net'))return 0;O.rel=O.rel||{};const L=relLegs(t0,t1),t=now();L.forEach(x=>O.rel[x.id]=t);if(L.length)feed(t,`${L.length} ${L.length>1?'Flüge':'Flug'} zum Verkauf freigegeben${auto?' (automatisch)':''}.`);return L.length}
+function relRange(t0,t1,auto){if(!auto&&!needP('net'))return 0;O.rel=O.rel||{};const L=relLegs(t0,t1),t=now();L.forEach(x=>O.rel[x.id]=t);fnRel();if(L.length)feed(t,`${L.length} ${L.length>1?'Flüge':'Flug'} zum Verkauf freigegeben${auto?' (automatisch)':''}.`);return L.length}
 function autoRelTick(t){if(!O.autoRel||t-(O.autoRelT||0)<HR)return false;O.autoRelT=t;return relRange(t,t+O.autoRel*DAY,true)>0}
-function compPay(x,per,rep,why){const e=econX(x),n=e.pax||Math.round((e.kg||0)/100),c=Math.round(n*per),L=led(monthKey(now()));L.cost.comp=(L.cost.comp||0)+c;O.money-=c;O.rep=clamp(O.rep-rep,0,100);if(c)feed(now(),`${O.air.icao}${x.fn}: ${why}, Entschädigung ${eur(c)}.`);return c}
+function compPay(x,per,rep,why){const e=econX(x),n=e.pax||Math.round((e.kg||0)/100),c=Math.round(n*per),L=led(monthKey(now()));L.cost.comp=(L.cost.comp||0)+c;O.money-=c;O.rep=clamp(O.rep-rep,0,100);if(c)feed(now(),`${FNO(x)}: ${why}, Entschädigung ${eur(c)}.`);return c}
 /* Nightstops: Hotel und Spesen der Crew, wenn der Rückflug nach Mitternacht oder mehr als 6 h später geht */
 const NSC={R:1200,N:1800,W:3500};
 function nightstops(k){const L=led(k.slice(0,7));let c=0;for(const r of serAll()){const xs=dayInsts(r,k);for(let i=0;i<xs.length;i+=2){const o=xs[i],b=xs[i+1];if(!b||!isRel(o)||cxReason(o))continue;if(b.dep-o.arr>=6*HR||dayKey(b.dep)!==dayKey(o.arr)){const a=fAc(fItem(o.fid));if(a)c+=NSC[grpOf(a)]}}}if(c){L.cost.hotel=(L.cost.hotel||0)+c;O.money-=c}}
@@ -94,14 +94,15 @@ function dspLegs(t0,t1){const legs=[],blks=[];let k=addDays(dayKey(t0),-2);const
  return{legs,blks}}
 /* Plausibilisierung pro Einzelflug */
 function dspConf(t0,t1){const {legs,blks}=dspLegs(t0,t1),hard=[],soft=[],bad=new Set(),t=now(),WT={};
- const lab=x=>`${fT(x.dep)} ${x.ferry?'Überführung':O.air.icao+x.fn} ${x.f}→${x.t}`;const add=(x,txt,h)=>{if(x.arr<=t||x.arr<=t0||x.dep>=t1)return;(h?hard:soft).push({key:x.id,txt:`${lab(x)}: ${txt}`});if(h)bad.add(x.id)};
+ const lab=x=>`${fT(x.dep)} ${x.ferry?'Überführung':FNO(x)} ${x.f}→${x.t}`;const add=(x,txt,h)=>{if(x.arr<=t||x.arr<=t0||x.dep>=t1)return;(h?hard:soft).push({key:x.id,txt:`${lab(x)}: ${txt}`});if(h)bad.add(x.id)};
  for(const x of legs){if(!x.fid)continue;const f=fItem(x.fid),a=fAc(f);if(!a){add(x,'Flugzeug fehlt',1);continue}
   if(f.from>x.dep)add(x,`${f.reg} ist erst ab ${fT(f.from)} da`,1);if(x.d>a.range*.9)add(x,`Reichweite von ${a.icao} reicht nicht`,1);{const w=wtLim(a,x.f,x.t,x.bm,x.ferry);if(w){if(w.lvl===2)add(x,w.txt||`Piste zu kurz für ${a.icao}`,1);}}
   const c=cfSec(x);if(c)add(x,`${c.what} ${fH(c.at)} in ${c.ap} während der Sperrzeit`,1);else{const s=cfSoft(x);if(s)add(x,`${s.what} in ${s.ap} in der Nachtbeschränkung`,0)}}
  const by={};for(const x of legs)if(x.fid)(by[x.fid]=by[x.fid]||[]).push({s:x.dep,e:x.arr,f:x.f,t:x.t,x});for(const b of blks)(by[b.fid]=by[b.fid]||[]).push({s:b.from,e:b.end,f:b.loc,t:b.loc,b});
  for(const fid in by){const f=fItem(fid),a=fAc(f),tu=a?TURNO[grpOf(a)]*MIN:0,L=by[fid].sort((p,q)=>p.s-q.s);for(let i=1;i<L.length;i++){const p=L[i-1],q=L[i],x=q.x||p.x;if(!x)continue;
-  if(q.s<p.e+(p.x&&q.x?tu:0)){add(x,q.b||p.b?`${f.reg} ist zu der Zeit in der Wartung`:`überschneidet sich auf ${f.reg} mit ${p.x.ferry?'Überführung':O.air.icao+p.x.fn}`,1);continue}
+  if(q.s<p.e+(p.x&&q.x?tu:0)){add(x,q.b||p.b?`${f.reg} ist zu der Zeit in der Wartung`:`überschneidet sich auf ${f.reg} mit ${p.x.ferry?'Überführung':FNO(p.x)}`,1);continue}
   if(q.x&&p.t!==q.f)add(q.x,`${f.reg} steht in ${p.t}, nicht in ${q.f} (kein Anschluss)`,1);else if(q.b&&p.x&&p.t!==q.f)add(p.x,`${f.reg} ist zur Wartung nicht in ${q.f}`,1)}}
+ {const seen={};for(const x of legs){if(!x.fn||!x.sid)continue;const q=dayKey(x.dep)+'|'+x.fn;if(seen[q]&&seen[q]!==x.sid)add(x,`Flugnummer ${FNO(x)} am selben Tag doppelt`,1);else seen[q]=x.sid}}
  return{hard,soft,bad,wt:WT}}
 function locAt(fid,t,legs){const L=legs.filter(x=>x.fid===fid&&x.arr<=t).sort((p,q)=>p.arr-q.arr);return L.length?L[L.length-1].t:O.hub}
 /* Restzeit bis zum Check am Ende des Zeitraums */
@@ -111,8 +112,8 @@ function remTxt(f,legs,blks,t1){const t=now(),pl=blks.filter(b=>b.fid===f.id&&b.
 function oDisp(){if(!DSP.day)DSP.day=dayKey(now());const t=now(),t0=keyMs(DSP.day,0),t1=keyMs(addDays(DSP.day,dspDays()),0),px=dspPx(),W=Math.round((t1-t0)/MIN*px),X=ms=>Math.round((clamp(ms,t0-DAY,t1+DAY)-t0)/MIN*px);
  const {legs,blks}=withDraft(()=>dspLegs(t0,t1)),C=withDraft(()=>dspConf(Math.min(t0,t),Math.max(t1,t+14*DAY))),d=O.draft||{ovr:{},rt:{},mxp:[]},n=draftN(),can=oc('net'),vis=x=>x.arr>t0&&x.dep<t1;
  const legBar=(x,lane)=>{const L=X(x.dep),w=Math.max(8,X(x.arr)-L),lv=x.dep<=t&&x.arr>t,rel=isRel(x),cls=['gbar',x.ferry?'fer':rel?'rel':'pln',x.arr<=t?'done':'',lv?'livebar':'',dChanged(x)?'chg':'',C.bad.has(x.id)?'bad':'',legLocked(x)||!can||x.ferry?'lock':'',DSP.sel===x.id?'sel':''].join(' ');
-  const pr=lv?Math.round((t-x.dep)/(x.arr-x.dep)*100):0,lab=x.ferry?(w<60?'Ü':`Überf. ${x.t}`):(w<62?x.fn:`${x.fn} ${x.t}`);
-  return `<div class="${cls}" data-leg="${esc(x.id)}" style="left:${L}px;width:${w}px${lane?`;top:${11+lane*38}px`:''}" title="${esc((x.ferry?'Überführung':O.air.icao+x.fn)+' '+x.f+'→'+x.t+' '+fH(x.dep)+'–'+fH(x.arr))}">${lv?`<i class="gprog" style="width:${pr}%"></i>`:''}${C.bad.has(x.id)?'<b class="gwarn">⚠</b>':''}${(()=>{const r=typeof rosLeg==='function'&&rosLeg(x.id);if(!r)return'';const c=crewList().find(q=>q.uid===r.uid);return c?`<em class="gini">${initials(c.name)}</em>`:''})()}<span>${esc(lab)}${w>92?` <small>${fH(x.dep)}–${fH(x.arr)}</small>`:''}</span></div>`};
+  const pr=lv?Math.round((t-x.dep)/(x.arr-x.dep)*100):0,lab=x.ferry?(w<60?'Ü':`Überf. ${x.t}`):!x.fn?x.t:(w<62?x.fn:`${x.fn} ${x.t}`);
+  return `<div class="${cls}" data-leg="${esc(x.id)}" style="left:${L}px;width:${w}px${lane?`;top:${11+lane*38}px`:''}" title="${esc((x.ferry?'Überführung':FNO(x))+' '+x.f+'→'+x.t+' '+fH(x.dep)+'–'+fH(x.arr))}">${lv?`<i class="gprog" style="width:${pr}%"></i>`:''}${C.bad.has(x.id)?'<b class="gwarn">⚠</b>':''}${(()=>{const r=typeof rosLeg==='function'&&rosLeg(x.id);if(!r)return'';const c=crewList().find(q=>q.uid===r.uid);return c?`<em class="gini">${initials(c.name)}</em>`:''})()}<span>${esc(lab)}${w>92?` <small>${fH(x.dep)}–${fH(x.arr)}</small>`:''}</span></div>`};
  const ground=(fid)=>{const L=legs.filter(x=>x.fid===fid&&!x.un).sort((p,q)=>p.dep-q.dep);let s='';for(let i=1;i<L.length;i++){const p=L[i-1],q=L[i];if(p.t!==q.f||q.dep<=p.arr||p.t===O.hub)continue;const a=p.arr,b=q.dep;if(b<=t0||a>=t1)continue;
   const ns=b-a>=6*HR||dayKey(a)!==dayKey(b),w=X(b)-X(a);s+=`<div class="ggr${ns?' ns':''}" style="left:${X(a)}px;width:${w}px">${w>70?`<span>${p.t} ${ns?'Nightstop ':''}${hm((b-a)/MIN)}</span>`:''}</div>`}return s};
  const blkBar=b=>{const L=X(b.from),w=Math.max(8,X(b.end)-L),dr=b.p&&((d.mxp||[]).includes(b.p));return `<div class="gmx${dr?' chg':''}${b.p?' pl':''}" ${b.p?`data-mxp="${esc(b.p.id)}"`:''} style="left:${L}px;width:${w}px" title="${esc(b.txt+' '+fT(b.from)+'–'+fT(b.end))}"><span>🔧 ${esc(b.txt)}${w>120?` <small>${fH(b.from)}–${fH(b.end)}</small>`:''}</span></div>`};
@@ -128,28 +129,28 @@ function oDisp(){if(!DSP.day)DSP.day=dayKey(now());const t=now(),t0=keyMs(DSP.da
  <div class="seg"><button data-a="dspn" data-id="-1" aria-label="Zurück">‹</button><button data-a="dspn" data-id="0">Heute</button><button data-a="dspn" data-id="1" aria-label="Vor">›</button></div>
  <div class="seg"><button data-a="dspz" data-id="-1" aria-label="Herauszoomen">−</button><button data-a="dspz" data-id="1" aria-label="Hineinzoomen">+</button></div><b class="dday">${fDay(DSP.day)}${dspDays()>1?' – '+fDay(addDays(DSP.day,dspDays()-1)):''}</b>
  <span class="dspc">${can?`<button data-a="dspgap">Lücken füllen</button><button data-a="dmxnew">🔧 Wartung anlegen</button><button class="pri" data-a="drelsh">Freigeben …</button>`:''}</span></div>
- ${n||C.hard.length?`<div class="dbar${C.hard.length?' bad':''}"><span><b>Entwurf: ${n} Änderung${n===1?'':'en'}</b>${C.hard.length?` · <b class="neg">${C.hard.length} Konflikt${C.hard.length>1?'e':''}</b>`:''}${C.soft.length?` · ${C.soft.length} Hinweis${C.soft.length>1?'e':''}`:''}</span>${n?`<span class="btns" style="margin:0"><button data-a="dspdisc">Verwerfen</button><button class="pri" data-a="dsppub">Flugplan veröffentlichen</button></span>`:''}</div>`:''}
+ ${n||C.hard.length?`<div class="dbar${C.hard.length?' bad':''}"><span><b>Entwurf: ${n} Änderung${n===1?'':'en'}</b>${C.hard.length?` · <b class="neg">${C.hard.length} Konflikt${C.hard.length>1?'e':''}</b>`:''}${C.soft.length?` · ${C.soft.length} Hinweis${C.soft.length>1?'e':''}`:''}</span>${n?`<span class="btns" style="margin:0">${DEL.undo?'<button data-a="dserdun">↶ Löschen rückgängig</button>':''}<button data-a="dspdisc">Verwerfen</button><button class="pri" data-a="dsppub">Flugplan veröffentlichen</button></span>`:''}</div>`:''}
  ${openN?`<p class="dhint">${openN} ${openN>1?'Flüge':'Flug'} in den nächsten 3 Tagen noch nicht freigegeben.</p>`:''}
  <div class="wleg glegend"><span><i class="sw pln"></i>geplant</span><span><i class="sw rel"></i>freigegeben</span><span><i class="sw fer"></i>Überführung</span><span><i class="sw mxy"></i>Wartung</span><span><i class="sw chg"></i>geändert</span><span><i class="sw bad"></i>Konflikt</span><span><i class="sw cf"></i>Sperrzeit ${esc(O.hub)}</span></div>
- <div class="gantt"><div class="gin"><div class="grow ghead"><div class="glab"><span class="small">Flugzeug</span></div><div class="gtrk" style="width:${W}px">${ticks}${nowL}</div><div class="gend"><span class="small">bis Check</span></div></div>${rows}</div></div>
- ${tplHTML()}<p class="small">${can?'Vorlage auf ein Flugzeug ziehen = neue Flugserie. Balken ziehen: auf ein anderes Flugzeug = Tausch, waagerecht = Zeit (5-Minuten-Raster). Antippen öffnet Details und Freigabe.':'Nur ansehen: Planen dürfen Inhaber, Mitinhaber und Netzplaner.'}</p>
+ <div class="gantt"><div class="gin"><div class="grow ghead"><div class="glab"><span class="small">Flugzeugumlauf</span></div><div class="gtrk" style="width:${W}px">${ticks}${nowL}</div><div class="gend"><span class="small">bis Check</span></div></div>${rows}</div></div>
+ ${tplHTML()}<p class="small">${can?'Vorlage auf ein Flugzeug ziehen = neuer Umlauf. Balken ziehen: auf ein anderes Flugzeug = Tausch, waagerecht = Zeit (5-Minuten-Raster). Antippen öffnet Details und Freigabe.':'Nur ansehen: Planen dürfen Inhaber, Mitinhaber und Netzplaner.'}</p>
  ${C.hard.length||C.soft.length?`<details class="dcf"${C.hard.length?' open':''}><summary><b>Prüfung</b> · ${C.hard.length} Konflikt${C.hard.length===1?'':'e'}, ${C.soft.length} Hinweis${C.soft.length===1?'':'e'}</summary><ul class="dconf">${C.hard.map(c=>`<li><button class="lnk neg" data-a="dspgo" data-id="${esc(c.key)}">${esc(c.txt)}</button></li>`).join('')}${C.soft.map(c=>`<li><button class="lnk" data-a="dspgo" data-id="${esc(c.key)}">${esc(c.txt)}</button></li>`).join('')}</ul></details>`:''}
- ${DSP.pend?dspPendSheet():DSP.sheet==='ser'?serSheet():DSP.sheet==='rel'?relSheet():DSP.sheet==='mxnew'?mxSheet():DSP.sheet==='gap'?gapSheet():DSP.sheet&&DSP.sheet.startsWith('mxp:')?mxpSheet(DSP.sheet.slice(4)):DSP.sel?legSheet():''}`}
+ ${DSP.pend?dspPendSheet():DSP.sheet==='ser'?serSheet():DSP.sheet==='rel'?relSheet():DSP.sheet==='mxnew'?mxSheet():DSP.sheet==='gap'?gapSheet():DSP.sheet==='del'?delSheet():DSP.sheet&&DSP.sheet.startsWith('mxp:')?mxpSheet(DSP.sheet.slice(4)):DSP.sel?legSheet():''}`}
 const selLeg=()=>{if(!DSP.sel)return null;const k=DSP.sel.split('|')[1];return withDraft(()=>dspLegs(keyMs(k,0),keyMs(addDays(k,1),0)).legs.find(x=>x.id===DSP.sel))};
 function legSheet(){const x=selLeg();if(!x)return'';const lock=legLocked(x)||!oc('net')||x.ferry,f=x.fid&&fItem(x.fid),rel=isRel(x),out=x.id.endsWith('|o');
- return `<div class="sheet"><div class="sin"><div class="sh"><h3>${x.ferry?'Überführung':esc(O.air.icao+x.fn)} · ${x.f} → ${x.t} ${x.d?rcatB(x.d):''}</h3><button data-a="dspx" aria-label="Schließen">×</button></div>
+ return `<div class="sheet"><div class="sin"><div class="sh"><h3>${x.ferry?'Überführung':esc(FNO(x))} · ${x.f} → ${x.t} ${x.d?rcatB(x.d):''}</h3><button data-a="dspx" aria-label="Schließen">×</button></div>
  <p class="small" style="margin:4px 0 10px">${fT(x.dep)}–${fH(x.arr)} · ${f?esc(f.reg):'nicht zugeteilt'} · ${x.ferry?'Überführung':rel?'<b class="pos">freigegeben</b>':'geplant, nicht freigegeben'}${x.dep>now()&&x.rid&&!rel&&O.rel&&!dChanged(x)?'':''}</p>
  ${x.rid&&x.dep>now()&&oc('net')?`<div class="btns" style="margin:0 0 10px">${rel?`<button data-a="drelno">Freigabe zurückziehen</button>`:`<button class="pri" data-a="drel1">Freigeben</button>`}</div>`:''}
  ${lock?`<p class="small">${x.ferry?'Überführungen hängen an der Wartung.':x.dep<=now()?'Bereits gestartet, nicht mehr änderbar.':!oc('net')?'Planen dürfen Inhaber, Mitinhaber und Netzplaner.':'Von einem Piloten übernommen, nicht mehr änderbar.'}</p>`:`
- <div class="sgrid"><span class="small">Gültig</span><div class="seg"><button data-a="dscope" data-id="day"${DSP.scope!=='always'?' class="on"':''}>Nur an diesem Tag</button><button data-a="dscope" data-id="always"${DSP.scope==='always'?' class="on"':''}>Ab hier ganze Serie</button></div>
+ <div class="sgrid"><span class="small">Gültig</span><div class="seg"><button data-a="dscope" data-id="day"${DSP.scope!=='always'?' class="on"':''}>Nur an diesem Tag</button><button data-a="dscope" data-id="always"${DSP.scope==='always'?' class="on"':''}>Ab hier alle Tage</button></div>
  <span class="small">Umfang</span><div class="seg"><button data-a="dwhole" data-id="0"${!DSP.whole?' class="on"':''}>Nur dieser Flug</button><button data-a="dwhole" data-id="1"${DSP.whole?' class="on"':''}>Ganzer Umlauf</button></div></div>
  <div class="btns" style="margin:10px 0">${[-15,-5,5,15].map(v=>`<button data-a="dspsh" data-id="${v}">${v>0?'+':''}${v} min</button>`).join('')}${!out?`<button data-a="dnight">Auf nächsten Morgen</button>`:''}</div>
  <div class="btns" style="margin:0 0 10px"><select id="dspfid">${O.fleet.map(q=>`<option value="${q.id}"${q.id===x.fid?' selected':''}>${esc(q.reg)} · ${esc((fAc(q)||{}).icao||'')}</option>`).join('')}</select><button data-a="dspfid">Flugzeug zuweisen</button></div><div id="dsprw"></div>
- <div class="btns" style="margin:0"><button data-a="dspoff">${x.fid?'Umlauf abziehen':'Umlauf wieder zuteilen'}</button><button data-a="dsprst">Tag zurücksetzen</button><button data-a="dseredit">Wiederholung bearbeiten …</button><button data-a="dserdel">Serie löschen</button></div>`}</div></div>`}
+ <div class="btns" style="margin:0"><button data-a="dspoff">${x.fid?'Umlauf abziehen':'Umlauf wieder zuteilen'}</button><button data-a="dsprst">Tag zurücksetzen</button><button data-a="dseredit">Umlauf bearbeiten …</button><button data-a="dserdx">Löschen …</button></div>`}</div></div>`}
 function dspPendSheet(){const p=DSP.pend,f=p.fid&&fItem(p.fid);return `<div class="sheet"><div class="sin"><div class="sh"><h3>Änderung übernehmen</h3><button data-a="dspcan" aria-label="Abbrechen">×</button></div>
  <p>${esc(p.lab)}: ${p.fid===undefined?'':p.fid?'auf '+esc(f.reg)+' ':'abziehen '}${p.sh?(p.sh>0?'+':'')+p.sh+' min':''}</p>${p.fid?(()=>{const x=(()=>{const k=String(p.key).split('|')[1];if(!/^\d{4}-/.test(k||''))return null;return withDraft(()=>dspLegs(keyMs(k,0)-DAY,keyMs(k,0)+2*DAY).legs).find(q=>q.id===p.key)})();return x&&x.rid?rwHint(p.fid,x.rid):''})():''}
  <div class="sgrid"><span class="small">Umfang</span><div class="seg"><button data-a="dwhole" data-id="0"${!DSP.whole?' class="on"':''}>Nur dieser Flug</button><button data-a="dwhole" data-id="1"${DSP.whole?' class="on"':''}>Ganzer Umlauf</button></div></div>
- <div class="btns" style="margin:12px 0 0"><button class="pri" data-a="dspap" data-id="day">Nur an diesem Tag</button>${p.fid!==''?'<button data-a="dspap" data-id="always">Ab hier ganze Serie</button>':''}<button data-a="dspcan">Abbrechen</button></div></div></div>`}
+ <div class="btns" style="margin:12px 0 0"><button class="pri" data-a="dspap" data-id="day">Nur an diesem Tag</button>${p.fid!==''?'<button data-a="dspap" data-id="always">Ab hier alle Tage</button>':''}<button data-a="dspcan">Abbrechen</button></div></div></div>`}
 const dtl=ms=>{const p=lp(ms);return `${p.y}-${pad(p.m)}-${pad(p.d)}T${pad(p.h)}:${pad(p.mi)}`};
 const fromDtl=v=>{if(!v)return now();const[dd,tt]=v.split('T'),[h,m]=(tt||'00:00').split(':').map(Number);return keyMs(dd,h,m)};
 const REL={from:null,to:null},MXN={fid:null,k:'A',start:null};
@@ -172,14 +173,14 @@ function mxpSheet(id){const p=withDraft(()=>mxpAll()).find(q=>q.id===id);if(!p)r
  <p class="small" style="margin:4px 0 10px">${fT(g.from)} – ${fT(g.end)} · ${esc(g.I?g.I.name:'')}${g.I?' · '+eur(g.I.cost):''}${p.auto?' · automatisch eingeplant':''}</p>${oc('net')?`<div class="btns" style="margin:0"><button data-a="dmxsh" data-id="-60">−1 h</button><button data-a="dmxsh" data-id="60">+1 h</button><button data-a="dmxdel">Wartung entfernen</button></div>`:''}</div></div>`}
 /* Änderung in den Entwurf. ch: {fid?, sh?, on?, reset?}; whole: ganzer Umlauf */
 function dspChange(legId,ch,scope,whole){if(!needP('net'))return;const p=legId.split('|'),sid=p[0],k=p[1],out=p[3]==='o',rk=p.slice(0,3).join('|'),d=draft(),S=withDraft(()=>serAll()).find(q=>q.id===sid);if(!S)return;const R=withDraft(()=>serEff(S,k));
- if(scope==='always'){if(ch.fid==='')return toast('Für die ganze Serie abziehen: „Serie löschen“ oder das Flugzeug wechseln.');const xs=withDraft(()=>dayInsts(S,k,true)),at=xs.some(legLocked)?addDays(k,1):k;
+ if(scope==='always'){if(ch.fid==='')return toast('Für alle Tage abziehen: „Löschen …“ oder das Flugzeug wechseln.');const xs=withDraft(()=>dayInsts(S,k,true)),at=xs.some(legLocked)?addDays(k,1):k;
   const inAdd=d.sadd.find(q=>q.id===sid);if(inAdd){if(ch.fid)inAdd.fid=ch.fid;if(ch.sh)shiftSer(inAdd,inAdd,ch.sh,out,whole);return}
   const P=Object.assign({},d.rt[sid]||{}),c=Object.assign({at},P.chg&&P.chg.at===at?P.chg:{});if(ch.fid)c.fid=ch.fid;if(ch.sh)shiftSer(c,R,ch.sh,out,whole);
   for(const q of['fid','dep','lay'])if(q in c&&c[q]===R[q]&&!(P.chg&&q in P.chg))delete c[q];if(Object.keys(c).length>1)P.chg=c;else delete P.chg;if(Object.keys(P).length)d.rt[sid]=P;else delete d.rt[sid];return}
  const live=(O.ovr||{})[rk],nv=ch.reset?{}:Object.assign({},draftCtx().ovr[rk]||{});
  if(!ch.reset){if(ch.fid!==undefined){if(ch.fid===''){nv.off=1}else if(whole){nv.fid=ch.fid;delete nv.fidR;delete nv.off}else if(out){const cur=withDraft(()=>dayInsts(S,k,true)).find(x=>x.id===rk+'|r');if(nv.fidR===undefined&&cur&&cur.fid)nv.fidR=cur.fid;nv.fid=ch.fid;delete nv.off}else{nv.fidR=ch.fid;delete nv.off}}
   if(ch.on)delete nv.off;if(ch.sh){if(whole){nv.sh=(nv.sh||0)+ch.sh;nv.rsh=(nv.rsh||0)+ch.sh}else if(out)nv.sh=(nv.sh||0)+ch.sh;else nv.rsh=(nv.rsh||0)+ch.sh}}
- const bf=nv.fid||R.fid;if(nv.fid===R.fid)delete nv.fid;if(nv.fidR===bf)delete nv.fidR;['sh','rsh','off'].forEach(q=>{if(!nv[q])delete nv[q]});const empty=!Object.keys(nv).length;
+ const bf=nv.fid||R.fid;if(nv.fid===R.fid)delete nv.fid;if(nv.fidR===bf)delete nv.fidR;['sh','rsh','off','del'].forEach(q=>{if(!nv[q])delete nv[q]});const empty=!Object.keys(nv).length;
  if(empty){if(live)d.ovr[rk]=null;else delete d.ovr[rk]}else{if(live&&JSON.stringify(live)===JSON.stringify(nv))delete d.ovr[rk];else d.ovr[rk]=nv}}
 /* Serien-Zeiten verschieben: Hinflug (Abflug früher/später, Bodenzeit gleicht aus), Rückflug (Bodenzeit), ganzer Umlauf (Abflug) */
 function shiftSer(c,R,sh,out,whole){const[h,m]=R.dep.split(':').map(Number),mv=v=>{v=((v%1440)+1440)%1440;return pad(Math.floor(v/60))+':'+pad(v%60)},lay=R.lay||0;
@@ -196,7 +197,7 @@ function dspPublish(){if(!needP('net'))return;const d=O.draft;if(!d||!draftN())r
  O.mxp=(O.mxp||[]).filter(p=>!d.mxdel.includes(p.id)).concat(d.mxp);n+=d.mxp.length+d.mxdel.length;
  /* Entschädigung für freigegebene Flüge: verschoben ab 60 min oder gestrichen */
  for(const x of before){if(!(O.rel||{})[x.id]||x.dep<=t)continue;const y=A2.get(x.id);if(!y||!y.fid){compPay(x,120,.4,'Flug gestrichen');delete O.rel[x.id]}else if(Math.abs(y.dep-x.dep)>=60*MIN)compPay(x,40,.1,`um ${Math.round((y.dep-x.dep)/MIN)} min verschoben`)}
- const other=(O.planRev||0)>(d.base||0);O.planRev=(O.planRev||0)+1;O.draft=null;feed(now(),`Flugplan veröffentlicht (${n} Änderung${n===1?'':'en'})${isMP()?' von '+O.pilot:''}.`);saveAll();render();
+ const other=(O.planRev||0)>(d.base||0);O.planRev=(O.planRev||0)+1;O.draft=null;DEL.undo=null;feed(now(),`Flugplan veröffentlicht (${n} Änderung${n===1?'':'en'})${isMP()?' von '+O.pilot:''}.`);saveAll();render();
  toast(other?'Veröffentlicht. Hinweis: Jemand anderes hatte zwischendurch auch veröffentlicht, dein Entwurf liegt jetzt darüber.':'Flugplan veröffentlicht.')}
 function dspPrune(){const lim=addDays(dayKey(now()),-3);for(const k in O.ovr||{})if(k.split('|')[1]<lim)delete O.ovr[k]}
 function relHint(){const n=insts(now(),now()+3*DAY,'dep').filter(x=>x.rid&&!isRel(x)).length;return n?`<p class="dhint">${n} ${n>1?'Flüge':'Flug'} in den nächsten 3 Tagen noch nicht freigegeben. <button class="lnk" data-a="tab" data-id="disp">Zur Disposition</button></p>`:''}
@@ -209,7 +210,7 @@ document.addEventListener('pointerup',e=>{if(!DRAG)return;const D=DRAG;DRAG=null
  D.el.style.visibility='hidden';const tgt=document.elementFromPoint(e.clientX,e.clientY);D.el.style.visibility='';const row=tgt&&tgt.closest('.grow:not(.ghead)'),sh=+(D.el.dataset.sh||0);
  const k=D.key.split('|')[1],x=withDraft(()=>dspLegs(keyMs(k,0),keyMs(addDays(k,1),0)).legs.find(q=>q.id===D.key));
  if(!x){render();return}const fid=row?row.dataset.fid:(x.fid||'');const nf=fid===(x.fid||'')?undefined:fid;if(nf===undefined&&!sh){render();return}
- DSP.pend={key:D.key,lab:O.air.icao+x.fn+' '+x.f+'→'+x.t,fid:nf,sh};DSP.whole=nf==='';render()});
+ DSP.pend={key:D.key,lab:FNO(x)+' '+x.f+'→'+x.t,fid:nf,sh};DSP.whole=nf==='';render()});
 document.addEventListener('pointercancel',()=>{if(DRAG){DRAG=null;render()}});
 document.addEventListener('change',e=>{const id=e.target.id;if(SH.mode!=='own')return;
  if(id==='relfrom'||id==='relto'){REL[id==='relfrom'?'from':'to']=fromDtl(e.target.value);render()}
@@ -229,7 +230,7 @@ function dspAct(a,id){if(/^dser/.test(a))return serAct(a,id);switch(a){
  case'dspfid':{const v=$('#dspfid');if(v)dspChange(DSP.sel,{fid:v.value},DSP.scope,DSP.whole);saveAll();break}
  case'dspoff':{const x=selLeg();if(x)dspChange(DSP.sel,x.fid?{fid:''}:{on:1},'day',true);saveAll();break}
  case'dsprst':dspChange(DSP.sel,{reset:1},'day');saveAll();break;
- case'drel1':{if(!needP('net'))return true;const x=selLeg();if(!x)break;if(dChanged(x))return toast('Erst den Entwurf veröffentlichen.'),true;if(withDraft(()=>dspConf(x.dep-DAY,x.arr+DAY)).bad.has(x.id))return toast('Erst den Konflikt lösen.'),true;O.rel=O.rel||{};O.rel[x.id]=now();feed(now(),`${O.air.icao}${x.fn} ${x.f}→${x.t} freigegeben.`);saveAll();break}
+ case'drel1':{if(!needP('net'))return true;const x=selLeg();if(!x)break;if(dChanged(x))return toast('Erst den Entwurf veröffentlichen.'),true;if(withDraft(()=>dspConf(x.dep-DAY,x.arr+DAY)).bad.has(x.id))return toast('Erst den Konflikt lösen.'),true;O.rel=O.rel||{};O.rel[x.id]=now();fnRel();feed(now(),`${FNO(selLeg()||x)} ${x.f}→${x.t} freigegeben.`);saveAll();break}
  case'drelno':{if(!needP('net'))return true;const x=selLeg();if(!x)break;if(!armB('Passagiere umbuchen, wirklich?'))return true;compPay(x,120,.4,'Freigabe zurückgezogen');delete O.rel[x.id];saveAll();break}
  case'drelsh':DSP.sheet='rel';DSP.sel=null;REL.from=null;break;
  case'drelgo':{const n=relRange(REL.from,REL.to);saveAll();toast(n?`${n} ${n>1?'Flüge':'Flug'} freigegeben.`:'Keine Flüge zum Freigeben.');DSP.sheet=null;break}
@@ -240,7 +241,7 @@ function dspAct(a,id){if(/^dser/.test(a))return serAct(a,id);switch(a){
  case'dmxadd':{if(!needP('net'))return true;const d=draft();d.mxp.push({id:nid('MX'),fid:MXN.fid,k:MXN.k,mro:MXN.mro,start:MXN.start,to:MXN.k==='P2F'?convKey(fAc(fItem(MXN.fid))):undefined});DSP.sheet=null;saveAll();toast('Wartung im Entwurf. Mit „Flugplan veröffentlichen“ wird sie wirksam.');break}
  case'dmxdel':case'dmxsh':{if(!needP('net'))return true;const pid=DSP.sheet.slice(4),d=draft(),inD=d.mxp.find(p=>p.id===pid),p=inD||(O.mxp||[]).find(q=>q.id===pid);if(!p)break;
   if(inD)d.mxp=d.mxp.filter(q=>q!==inD);else d.mxdel.push(pid);if(a==='dmxsh'){const np=Object.assign({},p,{id:nid('MX'),start:p.start+(+id)*MIN,auto:0});d.mxp.push(np);DSP.sheet='mxp:'+np.id}else DSP.sheet=null;saveAll();break}
- case'dspdisc':if(!armB('Entwurf wirklich verwerfen?'))return true;O.draft=null;saveAll();toast('Entwurf verworfen.');break;
+ case'dspdisc':if(!armB('Entwurf wirklich verwerfen?'))return true;O.draft=null;DEL.undo=null;saveAll();toast('Entwurf verworfen.');break;
  case'dsppub':dspPublish();return true;
  case'dspgo':{DSP.sel=id;DSP.sheet=null;const k=id.split('|')[1];if(k&&/^\d{4}-/.test(k))DSP.day=k;DSP.view='day';DSP.z=null;break}
  case'plv':PLV=id;break;case'mnav':PLM=clamp(PLM+ +id,0,1);break;
@@ -256,11 +257,11 @@ function dspScroll(){const g=document.querySelector('.gantt');if(!g)return;if(DS
 /* ---------- Flugserien: Vorlagen, Anlegen, Wiederholung ---------- */
 const WDN2=['Mo','Di','Mi','Do','Fr','Sa','So'];
 function tplHTML(){if(!O.routes.length)return'';return `<div class="tpls"><b class="small">Vorlagen</b>${O.routes.map(r=>{const a=templAc(r.t),bm=a?bmFT(O.hub,r.t,a.kt):0,bm2=a?bmFT(r.t,O.hub,a.kt):0,ns=serAll().filter(S=>S.rid===r.id).length;
- return `<button class="gtpl" data-tpl="${r.id}" title="Auf ein Flugzeug ziehen oder antippen">${O.hub} ⇄ ${r.t} ${rcatB(dist(A[O.hub],A[r.t]))}<small>${dur(bm)} / ${dur(bm2)}${ns?` · ${ns} Serie${ns>1?'n':''}`:' · neu'}</small></button>`}).join('')}</div>`}
+ return `<button class="gtpl" data-tpl="${r.id}" title="Auf ein Flugzeug ziehen oder antippen">${O.hub} ⇄ ${r.t} ${rcatB(dist(A[O.hub],A[r.t]))}<small>${dur(bm)} / ${dur(bm2)}${ns?` · ${ns} Uml${ns>1?'äufe':'auf'}`:' · neu'}</small></button>`}).join('')}</div>`}
 const SER={};
-function serOpen(o){Object.assign(SER,{mode:'new',sid:null,rid:null,fid:O.fleet[0]?O.fleet[0].id:'',k:DSP.day||dayKey(now()),dep:'07:00',rep:'wd',wd:null,from:null,to:'',dates:[],cm:0},o);if(!SER.wd)SER.wd=[WDI(SER.k)];if(!SER.from)SER.from=SER.k;if(SER.rep==='dates'&&!SER.dates.length)SER.dates=[SER.k];DSP.sheet='ser';DSP.sel=null;DSP.pend=null}
-function serTmp(){const r=O.routes.find(q=>q.id===SER.rid);if(!r)return null;return{id:SER.sid||'TMP',rid:r.id,t:r.t,fn:SER.fn||nextFn(r.id),fid:SER.fid||null,dep:SER.dep,lay:SER.lay||0,wd:SER.rep==='wd'?SER.wd.slice().sort():null,dates:SER.rep==='dates'?SER.dates.slice().sort():null,from:SER.rep==='wd'?SER.from:(SER.dates.slice().sort()[0]||SER.k),to:SER.rep==='wd'?(SER.to||null):(SER.dates.slice().sort().pop()||SER.k),chg:SER.chg||[]}}
-function nextFn(rid){const r=O.routes.find(q=>q.id===rid),used=new Set(withDraft(()=>serAll()).filter(S=>S.rid===rid).map(S=>+S.fn));let f=r.fn;while(used.has(f))f+=2;return f}
+function serOpen(o){Object.assign(SER,{mode:'new',sid:null,rid:null,fn:null,lay:0,chg:null,fid:O.fleet[0]?O.fleet[0].id:'',k:DSP.day||dayKey(now()),dep:'07:00',rep:'wd',wd:null,from:null,to:'',dates:[],cm:0},o);if(!SER.wd)SER.wd=[WDI(SER.k)];if(!SER.from)SER.from=SER.k;if(SER.rep==='dates'&&!SER.dates.length)SER.dates=[SER.k];DSP.sheet='ser';DSP.sel=null;DSP.pend=null}
+function serTmp(){const r=O.routes.find(q=>q.id===SER.rid);if(!r)return null;return{id:SER.sid||'TMP',rid:r.id,t:r.t,fn:SER.fn||null,fid:SER.fid||null,dep:SER.dep,lay:SER.lay||0,wd:SER.rep==='wd'?SER.wd.slice().sort():null,dates:SER.rep==='dates'?SER.dates.slice().sort():null,from:SER.rep==='wd'?SER.from:(SER.dates.slice().sort()[0]||SER.k),to:SER.rep==='wd'?(SER.to||null):(SER.dates.slice().sort().pop()||SER.k),chg:SER.chg||[]}}
+function nextFn(rid){const r=O.routes.find(q=>q.id===rid),used=new Set((O.series||[]).concat((O.draft||{}).sadd||[]).filter(S=>S.fn).map(S=>+S.fn));let f=r.fn;while(used.has(f)||used.has(f+1)||used.has(f-1))f+=2;return f}
 function serPreview(){const S=serTmp();if(!S)return{n:0,hard:0};const d=draft(),bak=d.sadd.slice(),bakRt=d.rt[S.id];if(SER.mode==='edit'){d.rt[S.id]=Object.assign({},d.rt[S.id]||{},{wd:S.wd,dates:S.dates,from:S.from,to:S.to})}else d.sadd.push(S);
  try{const t=now(),k0=S.from>dayKey(t)?S.from:dayKey(t),t0=keyMs(k0,0),t1=t0+28*DAY,L=withDraft(()=>dspLegs(t0,t1).legs.filter(x=>x.sid===S.id&&x.f===O.hub&&x.dep>=t0&&x.dep<t1)),C=withDraft(()=>dspConf(t0,t1));return{n:L.length,hard:C.hard.filter(c=>c.key.startsWith(S.id+'|')).length}}
  finally{d.sadd=bak;if(SER.mode==='edit'){if(bakRt===undefined)delete d.rt[S.id];else d.rt[S.id]=bakRt}if(!draftN())O.draft=null}}
@@ -268,7 +269,7 @@ function serCal(){const p=lp(now());let y=p.y,m=p.m+SER.cm;while(m>12){m-=12;y++
  for(let d=1;d<=days;d++){const k=`${y}-${pad(m)}-${pad(d)}`;c+=`<button type="button" data-a="dserday" data-id="${k}" class="${SER.dates.includes(k)?'on':''}${k<dayKey(now())?' past':''}"${k<dayKey(now())?' disabled':''}>${d}</button>`}
  return `<div class="scal"><div class="mhead"><button type="button" data-a="dsercm" data-id="-1"${SER.cm<=0?' disabled':''}>‹</button><b>${MN[m-1]} ${y}</b><button type="button" data-a="dsercm" data-id="1"${SER.cm>=5?' disabled':''}>›</button></div><div class="scg">${WDN2.map(w=>`<em>${w}</em>`).join('')}${c}</div></div>`}
 function serSheet(){const r=O.routes.find(q=>q.id===SER.rid);if(!r)return'';const pv=serPreview(),ed=SER.mode==='edit';
- return `<div class="sheet"><div class="sin"><div class="sh"><h3>${ed?'Wiederholung bearbeiten':'Neue Flugserie'} · ${O.hub} ⇄ ${r.t} ${rcatB(dist(A[O.hub],A[r.t]))}</h3><button data-a="dsheetx" aria-label="Schließen">×</button></div>
+ return `<div class="sheet"><div class="sin"><div class="sh"><h3>${ed?'Umlauf bearbeiten':'Neuer Umlauf'} · ${O.hub} ⇄ ${r.t} ${rcatB(dist(A[O.hub],A[r.t]))}</h3><button data-a="dsheetx" aria-label="Schließen">×</button></div>
  ${ed?'':`<div class="sgrid" style="margin-top:8px"><label class="small" for="serfid">Flugzeug</label><select id="serfid"><option value="">ohne (offene Flüge)</option>${O.fleet.map(q=>`<option value="${q.id}"${q.id===SER.fid?' selected':''}>${esc(q.reg)} · ${esc((fAc(q)||{}).icao||'')}</option>`).join('')}</select>
  <label class="small" for="serdep">Abflug ${O.hub}</label><input type="time" id="serdep" value="${SER.dep}"></div>`}
  <div class="seg" style="margin:12px 0 8px"><button data-a="dserrep" data-id="wd"${SER.rep==='wd'?' class="on"':''}>Wochentage</button><button data-a="dserrep" data-id="dates"${SER.rep==='dates'?' class="on"':''}>Einzelne Daten</button></div>
@@ -278,7 +279,7 @@ function serSheet(){const r=O.routes.find(q=>q.id===SER.rid);if(!r)return'';cons
  <div class="btns" style="margin:0"><button class="pri" data-a="dsersave"${(SER.rep==='wd'?SER.wd.length:SER.dates.length)?'':' disabled'}>In den Entwurf</button></div></div></div>`}
 function serSave(){if(!needP('net'))return;const S=serTmp();if(!S)return;const d=draft();
  if(SER.mode==='edit'){const inAdd=d.sadd.find(q=>q.id===S.id);if(inAdd)Object.assign(inAdd,{wd:S.wd,dates:S.dates,from:S.from,to:S.to});else d.rt[S.id]=Object.assign({},d.rt[S.id]||{},{wd:S.wd,dates:S.dates,from:S.from,to:S.to})}
- else{S.id=nid('S');d.sadd.push(S)}DSP.sheet=null;saveAll();toast('Serie im Entwurf. Mit „Flugplan veröffentlichen“ wird sie wirksam, danach freigeben.')}
+ else{S.id=nid('S');d.sadd.push(S)}DSP.sheet=null;saveAll();toast('Umlauf im Entwurf. Mit „Flugplan veröffentlichen“ wird sie wirksam, danach freigeben.')}
 /* Strecke einstellen: Serien sofort entfernen, freigegebene Flüge entschädigen */
 function routeDrop(rid){const t=now();for(const x of insts(t,t+60*DAY,'dep'))if(x.rid===rid&&(O.rel||{})[x.id]){compPay(x,120,.4,'Strecke eingestellt');delete O.rel[x.id]}O.series=(O.series||[]).filter(S=>S.rid!==rid);if(O.draft){O.draft.sadd=(O.draft.sadd||[]).filter(S=>S.rid!==rid)}}
 function serAct(a,id){switch(a){
@@ -288,7 +289,11 @@ function serAct(a,id){switch(a){
  case'dsercm':SER.cm=clamp(SER.cm+ +id,0,5);break;
  case'dsersave':serSave();break;
  case'dseredit':{const x=selLeg();if(!x)break;const S=withDraft(()=>serAll()).find(q=>q.id===x.sid);if(!S)break;const R=withDraft(()=>serEff(S,dayKey(x.dep)));serOpen({mode:'edit',sid:S.id,rid:S.rid,fn:S.fn,fid:R.fid,dep:R.dep,lay:R.lay,chg:S.chg,rep:R.dates?'dates':'wd',wd:R.wd?R.wd.slice():[],dates:R.dates?R.dates.slice():[],from:R.from,to:R.to||'',k:dayKey(x.dep)});break}
- case'dserdel':{if(!needP('net'))return true;const x=selLeg();if(!x)break;if(!armB('Ganze Serie löschen?'))return true;const d=draft();if(d.sadd.some(q=>q.id===x.sid))d.sadd=d.sadd.filter(q=>q.id!==x.sid);else if(!d.sdel.includes(x.sid))d.sdel.push(x.sid);DSP.sel=null;saveAll();break}
+ case'dserdx':{const x=selLeg();if(!x||!x.sid)break;const k=dayKey(x.dep);Object.assign(DEL,{key:x.id,m:'day',from:k,to:''});DSP.sheet='del';DSP.sel=null;break}
+ case'dserdm':DEL.m=id;break;
+ case'dserdun':if(DEL.undo){O.draft=JSON.parse(DEL.undo);DEL.undo=null;saveAll();toast('Löschen rückgängig gemacht.')}break;
+ case'dserdgo':if(delGo())return true;break;
+ case'dserdel':{if(!needP('net'))return true;const x=selLeg();if(!x)break;if(!armB('Wirklich den kompletten Umlauf an allen Tagen löschen?'))return true;const d=draft();if(d.sadd.some(q=>q.id===x.sid))d.sadd=d.sadd.filter(q=>q.id!==x.sid);else if(!d.sdel.includes(x.sid))d.sdel.push(x.sid);DSP.sel=null;saveAll();break}
  default:return false}render();return true}
 /* Vorlagen ziehen */
 let TDRAG=null;
@@ -299,3 +304,31 @@ document.addEventListener('pointerup',e=>{if(!TDRAG)return;const T=TDRAG;TDRAG=n
  if(!T.on){serOpen({rid:T.rid});render();return}const tr=document.elementFromPoint(e.clientX,e.clientY),row=tr&&tr.closest('.grow:not(.ghead)');if(!row){render();return}
  const tk=row.querySelector('.gtrk').getBoundingClientRect(),t0=keyMs(DSP.day,0),m=Math.round((e.clientX-tk.left)/dspPx()/5)*5,at=t0+m*MIN,q=lp(at);serOpen({rid:T.rid,fid:row.dataset.fid||'',k:dayKey(at),dep:`${pad(q.h)}:${pad(q.mi)}`});render()});
 document.addEventListener('change',e=>{if(SH.mode!=='own'||DSP.sheet!=='ser')return;const id=e.target.id;if(id==='serfid')SER.fid=e.target.value;else if(id==='serdep')SER.dep=e.target.value||'07:00';else if(id==='serfrom')SER.from=e.target.value||SER.k;else if(id==='serto')SER.to=e.target.value||'';else return;render()});
+
+/* ---------- Löschen: Flug, Umlauf am Tag, im Zeitraum, komplett ---------- */
+const DEL={key:null,m:'day',from:null,to:''};
+function delPlan(){const p=String(DEL.key||'').split('|'),sid=p[0],k=p[1],out=p[3]==='o',S=withDraft(()=>serAll()).find(q=>q.id===sid);if(!S)return null;
+ const R=withDraft(()=>serEff(S,k)),days=[],legs=[];let ends=null,dates=null,whole=false;const dayL=q=>withDraft(()=>dayInsts(S,q,true));
+ if(DEL.m==='flight'){days.push(k);legs.push(...dayL(k).filter(x=>x.id.endsWith(out?'|o':'|r')))}
+ else if(DEL.m==='day'){days.push(k);legs.push(...dayL(k))}
+ else if(DEL.m==='all'){whole=true;const t0=dayKey(now());for(let q=t0,i=0;i<120;i++,q=addDays(q,1))legs.push(...dayL(q))}
+ else{const f=DEL.from||k,to=DEL.to||null;if(!to){if(R.dates){dates=R.dates.filter(q=>q<f);if(!dates.length)whole=true}else if(f<=R.from)whole=true;else ends=addDays(f,-1);for(let q=f,i=0;i<120;i++,q=addDays(q,1))legs.push(...dayL(q))}
+  else{if(to<f)return{S,sid,k,out,days,L:[],lock:[],rel:[],comp:0,err:'„Bis“ liegt vor „Von“.'};for(let q=f,i=0;q<=to&&i<400;i++,q=addDays(q,1)){const L=dayL(q);if(L.length){days.push(q);legs.push(...L)}}}}
+ const lock=legs.filter(legLocked),L=legs.filter(x=>!legLocked(x)),rel=L.filter(x=>(O.rel||{})[x.id]&&x.dep>now()),comp=rel.reduce((a,x)=>{const e=econX(x);return a+(e.pax||Math.round((e.kg||0)/1000))*120},0);
+ return{S,sid,k,out,days,L,lock,rel,comp,ends,dates,whole}}
+function delSheet(){const P=delPlan();if(!P)return'';const S=P.S,M=[['flight','Nur dieser Flug'],['day','Umlauf an diesem Tag'],['range','Umlauf im Zeitraum'],['all','Umlauf komplett']];
+ return `<div class="sheet"><div class="sin"><div class="sh"><h3>Löschen · ${O.hub} ⇄ ${S.t}</h3><button data-a="dsheetx" aria-label="Schließen">×</button></div>
+ <p class="small" style="margin:4px 0 10px">${fDay(P.k)} · ${S.fn?O.air.icao+S.fn+'/'+(+S.fn+1):'noch ohne Flugnummer'}</p>
+ <div class="seg" style="flex-wrap:wrap;margin:0 0 10px">${M.map(([m,n])=>`<button data-a="dserdm" data-id="${m}"${DEL.m===m?' class="on"':''}>${n}</button>`).join('')}</div>
+ ${DEL.m==='range'?`<div class="sgrid"><label class="small" for="delfrom">Von</label><input type="date" id="delfrom" value="${DEL.from||P.k}"><label class="small" for="delto">Bis</label><input type="date" id="delto" value="${DEL.to||''}"></div><p class="small">„Bis“ leer lassen = der Umlauf endet vor „Von“.</p>`:''}
+ ${P.err?`<p class="neg small">${P.err}</p>`:`<p class="small">${DEL.m==='flight'?(P.out?'Hinflug':'Rückflug')+' fällt weg, der andere Flug bleibt. Die Prüfung meldet dann den Standort.':DEL.m==='all'?'<b class="neg">Der Umlauf wird an allen Tagen gelöscht.</b>':''}
+ ${P.L.length} ${P.L.length===1?'Flug':'Flüge'} ${DEL.m==='all'||(DEL.m==='range'&&!DEL.to)?'in den nächsten 120 Tagen ':''}${P.L.length===1?'fällt':'fallen'} weg${P.rel.length?` · davon <b>${P.rel.length} freigegeben</b>, Entschädigung ca. <b class="neg">${eur(P.comp)}</b>`:''}${P.lock.length?` · ${P.lock.length} bereits gestartet/übernommen, bleiben`:''}.</p>
+ <div class="btns" style="margin:10px 0 0"><button class="pri" data-a="dserdgo"${P.L.length||P.whole||P.ends?'':' disabled'}>${DEL.m==='all'?'Komplett löschen':'In den Entwurf'}</button></div>`}
+ <p class="small">Alles landet erst im Entwurf. Rückgängig über „↶ Löschen rückgängig“ oben im Entwurf.</p></div></div>`}
+function delOv(rk,v){const d=draft(),live=(O.ovr||{})[rk],nv=Object.assign({},draftCtx().ovr[rk]||{});if(v!==1&&nv.del&&nv.del!==v)v=1;nv.del=v;if(live&&JSON.stringify(live)===JSON.stringify(nv))delete d.ovr[rk];else d.ovr[rk]=nv}
+function delGo(){if(!needP('net'))return true;const P=delPlan();if(!P||P.err)return false;const snap=JSON.stringify(O.draft||null);const d=draft(),sid=P.sid,inAdd=d.sadd.find(q=>q.id===sid);
+ if(P.whole){if(DEL.m==='all'&&!armB('Wirklich den kompletten Umlauf an allen Tagen löschen?'))return true;if(inAdd)d.sadd=d.sadd.filter(q=>q.id!==sid);else if(!d.sdel.includes(sid))d.sdel.push(sid)}
+ else if(P.ends||P.dates){if(inAdd){if(P.dates){inAdd.dates=P.dates;inAdd.to=P.dates[P.dates.length-1]}else inAdd.to=P.ends}else{const Q=Object.assign({},d.rt[sid]||{});if(P.dates){Q.dates=P.dates;Q.to=P.dates[P.dates.length-1]}else Q.to=P.ends;d.rt[sid]=Q}}
+ else{const lk=new Set(P.lock.map(x=>x.id));for(const q of P.days){const rk=`${sid}|${q}|0`;if(DEL.m==='flight'){if(!lk.has(rk+(P.out?'|o':'|r')))delOv(rk,P.out?'o':'r')}else if(!lk.has(rk+'|o')&&!lk.has(rk+'|r'))delOv(rk,1)}}
+ DEL.undo=snap;DSP.sheet=null;saveAll();toast(`${P.L.length} ${P.L.length===1?'Flug':'Flüge'} im Entwurf gelöscht. Mit „Flugplan veröffentlichen“ wird's wirksam.`);return false}
+document.addEventListener('change',e=>{const id=e.target.id;if(id==='delfrom'||id==='delto'){DEL[id==='delfrom'?'from':'to']=e.target.value;render()}});

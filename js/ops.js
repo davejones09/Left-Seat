@@ -112,7 +112,7 @@ function gapCalc(){const t=now(),t0=Math.max(t+HR,keyMs(DSP.day||dayKey(t),0)),t
   if(st<t1&&loc===O.hub)gaps.push([st,t1]);
   for(const[g0,g1]of gaps){if(g1-g0<2*HR)continue;let best=null;
    for(const r of O.routes){if(!rtOk(a,r.t))continue;const bo=bmFT(O.hub,r.t,a.kt);if(g1-g0<(bo*2+TURNO[grpOf(a)])*MIN+2*tu)continue;
-    for(let s=Math.ceil((g0+tu)/(5*MIN))*5*MIN,i=0;i<72&&s<g1;i++,s+=20*MIN){const k=dayKey(s),p=lp(s),S={id:'GAP',rid:r.id,t:r.t,fn:nextFn(r.id),fid:f.id,dep:pad(p.h)+':'+pad(p.mi),lay:0,wd:null,dates:[k],from:k,to:k,chg:[]},L=withDraft(()=>dayInsts(S,k,true));
+    for(let s=Math.ceil((g0+tu)/(5*MIN))*5*MIN,i=0;i<72&&s<g1;i++,s+=20*MIN){const k=dayKey(s),p=lp(s),S={id:'GAP',rid:r.id,t:r.t,fn:null,fid:f.id,dep:pad(p.h)+':'+pad(p.mi),lay:0,wd:null,dates:[k],from:k,to:k,chg:[]},L=withDraft(()=>dayInsts(S,k,true));
      if(L.length<2||L[0].dep!==s)continue;if(L[1].arr+tu>g1)break;if(L.some(x=>cfSec(x)))continue;const pr=L.reduce((q,x)=>q+econX(Object.assign({},x,{id:'gap|'+x.id})).profit,0),w=rtFeas(a,r.t);
      const c={f,r,S,L,pr,w,g0,g1};if(!best||c.pr>best.pr)best=c;break}}
    if(best)out.push(best)}}

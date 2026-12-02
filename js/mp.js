@@ -1,6 +1,6 @@
 /* Left Seat – Multiplayer für die Inhaber-Airline (nur in der Claude-Version: gemeinsame Datenbank) */
 const ROLES={owner:{n:'Inhaber',p:'*'},co:{n:'Mitinhaber',p:['fleet','net','staff','fin','company']},fleet:{n:'Flottenchef',p:['fleet','staff']},net:{n:'Netzplaner',p:['net']},pilot:{n:'Pilot',p:[]}};
-const SHARED=['events','deals','comp','extra','ctype','air','hub','diff','model','money','loan','fleet','crews','routes','led','rs','feed','claims','rep','market','lastSim','lastDay','seq','fnc','members','ovr','planRev','rel','relInit','graceUntil','mxp','autoRel','series','serInit','openCut','crewx','ros','logo'];
+const SHARED=['events','deals','comp','extra','ctype','air','hub','diff','model','money','loan','fleet','crews','routes','led','rs','feed','claims','rep','market','lastSim','lastDay','seq','fnc','members','ovr','planRev','rel','relInit','graceUntil','mxp','autoRel','series','serInit','openCut','fnFix','crewx','ros','logo'];
 const MPX={tried:false,db:null,user:null,uid:null,ok:false,aid:null,rev:0,writing:false,dirty:false,last:'',members:{},unsub:[],lock:false,ptr:null,meAt:0,meLast:'',ro:false,loaded:false};
 const nid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const isMP=()=>!!(O&&O.mpAid);
@@ -26,7 +26,7 @@ async function mpPush(){if(!isMP()||!MPX.ok||MPX.aid!==O.mpAid||!MPX.loaded)retu
   try{await MPX.db.doc('airlines/'+O.mpAid).set({state:JSON.parse(body),rev,by:MPX.uid,at:now()});MPX.rev=rev;MPX.last=body}
   catch(e){MPX.writing=false;if(e&&e.code==='invalid_argument'&&!MPX.ro){MPX.ro=true;toast('Du hast keine Schreibrechte. Der Inhaber muss dich beim Teilen als Editor einladen.')}else if(e&&e.code==='quota_exceeded')toast('Der Online-Speicher ist voll.');return}
   MPX.writing=false}}
-async function mpMe(force){if(!isMP()||!MPX.ok)return;const c=O.active&&O.claims[O.active];const body={pilot:O.pilot,xp:O.xp,loc:O.loc,flying:c&&c.st!=='rel'&&c.st!=='done'?{fn:O.air.icao+c.x.fn,f:c.x.f,t:c.x.t,st:c.st}:null};
+async function mpMe(force){if(!isMP()||!MPX.ok)return;const c=O.active&&O.claims[O.active];const body={pilot:O.pilot,xp:O.xp,loc:O.loc,flying:c&&c.st!=='rel'&&c.st!=='done'?{fn:FNO(c.x),f:c.x.f,t:c.x.t,st:c.st}:null};
  const s=JSON.stringify(body);if(!force&&s===MPX.meLast&&now()-MPX.meAt<2*MIN)return;MPX.meLast=s;MPX.meAt=now();try{await MPX.db.doc(`airlines/${O.mpAid}/members/${MPX.uid}`).set(Object.assign(body,{lastSeen:now()}))}catch(e){}}
 async function mpTick(){if(!isMP()||!MPX.ok||!MPX.loaded)return;mpMe();
  try{const r=await MPX.db.doc(`airlines/${O.mpAid}/locks/sim`).acquire({holder:MPX.uid,ttlMs:90000});MPX.lock=!!r.acquired}catch(e){MPX.lock=false}
@@ -49,7 +49,7 @@ function mpRole(uid,role){if(myRole()!=='owner')return toast('Nur der Inhaber ve
 /* Mitfliegen als First Officer */
 function oJoinFO(id){const c=O.claims[id];if(!c||c.st==='rel'||c.st==='done')return;if(O.active)return toast('Du hast schon einen Flug.');c.crew=c.crew||[];if(!c.crew.some(m=>m.uid===MPX.uid))c.crew.push({uid:MPX.uid,pilot:O.pilot});O.active=id;O.last=null;O.loc=c.x.f;O.tab='flight';saveAll();render();scrollTo(0,0)}
 function foCheck(){if(!O.active)return;const c=O.claims[O.active];if(!c||c.by===MPX.uid)return;const fo=(c.crew||[]).some(m=>m.uid===MPX.uid);if(!fo){O.active=null;return}
- if(c.st==='done'&&c.res){O.log.unshift({at:c.off||now(),fn:O.air.icao+c.x.fn+' (FO)',f:c.x.f,t:c.x.t,ac:c.res.ac,c:'Mit '+mName(c.by),bm:c.res.block,fpm:c.res.fpm,sc:c.res.sc,pay:0});O.xp+=Math.round(c.res.block/60*20);O.loc=c.x.t;O.active=null;O.note=`Flug ${O.air.icao}${c.x.fn} mit ${mName(c.by)} gelandet. Bewertung ${c.res.sc}, steht in deinem Logbuch.`}
+ if(c.st==='done'&&c.res){O.log.unshift({at:c.off||now(),fn:FNO(c.x)+' (FO)',f:c.x.f,t:c.x.t,ac:c.res.ac,c:'Mit '+mName(c.by),bm:c.res.block,fpm:c.res.fpm,sc:c.res.sc,pay:0});O.xp+=Math.round(c.res.block/60*20);O.loc=c.x.t;O.active=null;O.note=`Flug ${O.air.icao}${c.x.fn} mit ${mName(c.by)} gelandet. Bewertung ${c.res.sc}, steht in deinem Logbuch.`}
  else if(c.st==='rel'){O.active=null;O.note=`${mName(c.by)} hat ${O.air.icao}${c.x.fn} an die Firmen-Crew abgegeben.`}}
 function onlineTxt(){if(!isMP())return'';const ids=Object.keys(O.members||{}),on=ids.filter(u=>u===MPX.uid||online(MPX.members[u])).length;return `${on} von ${ids.length} online`}
 function vCrewBox(){if(!isMP())return'';const ids=Object.keys(O.members||{});
