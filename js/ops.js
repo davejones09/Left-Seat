@@ -92,10 +92,11 @@ function sugCalc(){const hub=A[O.hub],types=fleetTypes();if(!types.length)return
   if(best)out.push(best)}
  return out.sort((p,q)=>q.sc-p.sc)}
 function sugHTML(){if(!SUG.open)return'';if(!SUG.list||now()-SUG.at>10*MIN){SUG.list=sugCalc();SUG.at=now()}const types=fleetTypes();
- const L=SUG.list.filter(c=>(!SUG.c||c.cat===SUG.c)&&(!SUG.ac||acName(c.a)===SUG.ac)).slice(0,5);
+ const L=SUG.list.filter(c=>(!SUG.c||c.cat===SUG.c)&&(!SUG.ac||acName(c.a)===SUG.ac)&&(!SUG.l||apCC(c.x.i)===SUG.l)).slice(0,5);
  return `<div class="sug"><div class="sgrid"><label class="small" for="sugc">Kategorie</label><select id="sugc"><option value="">alle</option>${['K','M','L'].map(k=>`<option value="${k}"${SUG.c===k?' selected':''}>${RCAT[k].n}</option>`).join('')}</select>
+ <label class="small" for="sugl">Land</label><select id="sugl">${landOpts(SUG.list.map(c=>c.x.i),SUG.l)}</select>
  <label class="small" for="sugac">Flugzeug</label><select id="sugac"><option value="">bestes aus der Flotte</option>${types.map(q=>`<option${SUG.ac===acName(q.a)?' selected':''}>${esc(acName(q.a))}</option>`).join('')}</select></div>
- ${L.length?L.map((c,i)=>`<div class="sugc${SUG.show===c.x.i?' on':''}"><div class="sugh"><b>${i+1}. ${esc(c.x.c)} <span class="small">${c.x.i}</span></b>${rcatB(c.d)}<span class="szb">${apSz(c.x)}</span></div>
+ ${L.length?L.map((c,i)=>`<div class="sugc${SUG.show===c.x.i?' on':''}"><div class="sugh"><b title="${esc(apFull(c.x.i))}">${i+1}. ${apFlag(c.x.i)} ${esc(c.x.c)} <span class="small">${c.x.i}${apCC(c.x.i)!=='DE'?' · '+esc(apLand(c.x.i)):''}</span></b>${rcatB(c.d)}<span class="szb">${apSz(c.x)}</span></div>
   <p class="small" style="margin:4px 0">${c.d} nm · ${Math.round(c.d*NM_KM).toLocaleString('de-DE')} km · ${esc(acName(c.a))} · ca. ${Math.round(c.lf*100)} % Auslastung · <b class="${c.pr<0?'neg':'pos'}">${c.pr>=0?'+':''}${eur(c.pr)}</b> pro Flug</p>
   <p class="small" style="margin:0">${[c.ao?`<span class="pos">Angebot: ${esc(AOK[c.ao.kind])}</span>`:'',c.comp?`<span class="neg">Konkurrenz ${esc(c.comp.n)}</span>`:'Keine Konkurrenz',c.cfh?'<span class="warn">Sperrzeit</span>':'',c.w.lvl?`<span class="warn">⚖ ${esc(c.w.txt)}</span>`:c.w.tight?'<span class="warn">Piste knapp</span>':'',`${c.free>=c.rot*4?'':'<span class="warn">'}Flotte frei: ${Math.round(c.free)} h/Woche${c.free>=c.rot*4?'':'</span>'}`].filter(Boolean).join(' · ')}</p>
   <div class="btns" style="margin:8px 0 0"><button type="button" class="pri" data-a="opsopen" data-id="${c.x.i}">Eröffnen</button><button type="button" data-a="opsmap" data-id="${c.x.i}">Auf Karte zeigen</button></div></div>`).join(''):'<p class="small">Keine passenden Ziele. Filter ändern.</p>'}
@@ -131,8 +132,41 @@ function opsAct(a,id){switch(a){
  case'opsmap':SUG.show=SUG.show===id?null:id;break;
  case'opsrf':RFL.c=id;break;
  default:return false}render();return true}
-const RFL={c:''};
+const RFL={c:''};let DLAND=[];
 document.addEventListener('change',e=>{const id=e.target.id;
  if(id==='dspfid'){const x=typeof selLeg==='function'&&selLeg(),el=$('#dsprw');if(el&&x&&x.rid)el.innerHTML=rwHint(e.target.value,x.rid);return}
  if(id==='sugc'||id==='sugac'){SUG[id==='sugc'?'c':'ac']=e.target.value;render()}
- else if(id==='rfc'||id==='rfs'){RFL[id==='rfc'?'dc':'ds']=e.target.value;const s=$('#rt');if(s){s.innerHTML=destOpts();routePreview()}}});
+ else if(id==='rfl2'){RFL.cl=e.target.value;render()}
+ else if(id==='sugl'){SUG.l=e.target.value;render()}
+ else if(id==='rfc'||id==='rfs'||id==='rfl'){RFL[id==='rfc'?'dc':id==='rfs'?'ds':'dl']=e.target.value;const s=$('#rt');if(s){s.innerHTML=destOpts();routePreview()}}});
+
+/* ---------- Länder (aus dem ICAO-Präfix) ---------- */
+const ICC={BI:'IS',BK:'XK',DA:'DZ',DB:'BJ',DG:'GH',DI:'CI',DN:'NG',DT:'TN',DX:'TG',EB:'BE',ED:'DE',ET:'DE',EE:'EE',EF:'FI',EG:'GB',EH:'NL',EI:'IE',EK:'DK',EL:'LU',EN:'NO',EP:'PL',ES:'SE',EV:'LV',EY:'LT',
+ FA:'ZA',FB:'BW',FI:'MU',FK:'CM',FL:'ZM',FM:'MG',FQ:'MZ',FS:'SC',FV:'ZW',FY:'NA',FZ:'CD',GC:'ES',GL:'LR',GM:'MA',GO:'SN',GU:'GN',GV:'CV',HA:'ET',HD:'DJ',HE:'EG',HK:'KE',HR:'RW',HT:'TZ',HU:'UG',
+ LA:'AL',LB:'BG',LC:'CY',LD:'HR',LE:'ES',LF:'FR',LG:'GR',LH:'HU',LI:'IT',LJ:'SI',LK:'CZ',LL:'IL',LM:'MT',LO:'AT',LP:'PT',LQ:'BA',LR:'RO',LS:'CH',LT:'TR',LU:'MD',LW:'MK',LY:'RS',LZ:'SK',
+ MB:'TC',MD:'DO',MG:'GT',MK:'JM',MM:'MX',MN:'NI',MP:'PA',MR:'CR',MU:'CU',MW:'KY',MY:'BS',NC:'CK',NF:'FJ',NS:'WS',NT:'PF',NW:'NC',NZ:'NZ',OB:'BH',OE:'SA',OJ:'JO',OK:'KW',OL:'LB',OM:'AE',OO:'OM',OP:'PK',OT:'QA',
+ PA:'US',PG:'GU',PH:'US',RC:'TW',RJ:'JP',RK:'KR',RO:'JP',RP:'PH',SA:'AR',SB:'BR',SC:'CL',SE:'EC',SG:'PY',SK:'CO',SL:'BO',SP:'PE',SU:'UY',SV:'VE',TA:'AG',TB:'BB',TF:'FR',TJ:'PR',TL:'LC',TX:'BM',
+ UA:'KZ',UB:'AZ',UD:'AM',UG:'GE',UT:'UZ',VA:'IN',VC:'LK',VD:'KH',VE:'IN',VG:'BD',VH:'HK',VI:'IN',VL:'LA',VM:'MO',VN:'NP',VO:'IN',VR:'MV',VT:'TH',VV:'VN',VY:'MM',WA:'ID',WB:'MY',WI:'ID',WM:'MY',WS:'SG',
+ ZB:'CN',ZG:'CN',ZJ:'CN',ZL:'CN',ZS:'CN',ZU:'CN',K:'US',C:'CA',Y:'AU'};
+const ICCX={FMEE:'RE',TNCM:'SX',TNCA:'AW',TNCC:'CW',EKVG:'FO'};
+const CCN={IS:'Island',XK:'Kosovo',DZ:'Algerien',BJ:'Benin',GH:'Ghana',CI:'Elfenbeinküste',NG:'Nigeria',TN:'Tunesien',TG:'Togo',BE:'Belgien',DE:'Deutschland',EE:'Estland',FI:'Finnland',GB:'Großbritannien',NL:'Niederlande',IE:'Irland',DK:'Dänemark',FO:'Färöer',LU:'Luxemburg',NO:'Norwegen',PL:'Polen',SE:'Schweden',LV:'Lettland',LT:'Litauen',
+ ZA:'Südafrika',BW:'Botswana',MU:'Mauritius',CM:'Kamerun',ZM:'Sambia',MG:'Madagaskar',RE:'Réunion',MZ:'Mosambik',SC:'Seychellen',ZW:'Simbabwe',NA:'Namibia',CD:'Kongo',ES:'Spanien',LR:'Liberia',MA:'Marokko',SN:'Senegal',GN:'Guinea',CV:'Kap Verde',ET:'Äthiopien',DJ:'Dschibuti',EG:'Ägypten',KE:'Kenia',RW:'Ruanda',TZ:'Tansania',UG:'Uganda',
+ AL:'Albanien',BG:'Bulgarien',CY:'Zypern',HR:'Kroatien',FR:'Frankreich',GR:'Griechenland',HU:'Ungarn',IT:'Italien',SI:'Slowenien',CZ:'Tschechien',IL:'Israel',MT:'Malta',AT:'Österreich',PT:'Portugal',BA:'Bosnien-Herzegowina',RO:'Rumänien',CH:'Schweiz',TR:'Türkei',MD:'Moldau',MK:'Nordmazedonien',RS:'Serbien',ME:'Montenegro',SK:'Slowakei',
+ TC:'Turks- und Caicosinseln',DO:'Dominikanische Republik',GT:'Guatemala',JM:'Jamaika',MX:'Mexiko',NI:'Nicaragua',PA:'Panama',CR:'Costa Rica',CU:'Kuba',KY:'Kaimaninseln',BS:'Bahamas',CK:'Cookinseln',FJ:'Fidschi',WS:'Samoa',PF:'Französisch-Polynesien',NC:'Neukaledonien',NZ:'Neuseeland',
+ BH:'Bahrain',SA:'Saudi-Arabien',JO:'Jordanien',KW:'Kuwait',LB:'Libanon',AE:'Vereinigte Arabische Emirate',OM:'Oman',PK:'Pakistan',QA:'Katar',US:'USA',GU:'Guam',TW:'Taiwan',JP:'Japan',KR:'Südkorea',PH:'Philippinen',AR:'Argentinien',BR:'Brasilien',CL:'Chile',EC:'Ecuador',PY:'Paraguay',CO:'Kolumbien',BO:'Bolivien',PE:'Peru',UY:'Uruguay',VE:'Venezuela',
+ AG:'Antigua und Barbuda',BB:'Barbados',PR:'Puerto Rico',LC:'St. Lucia',BM:'Bermuda',SX:'Sint Maarten',AW:'Aruba',CW:'Curaçao',KZ:'Kasachstan',AZ:'Aserbaidschan',AM:'Armenien',GE:'Georgien',UZ:'Usbekistan',IN:'Indien',LK:'Sri Lanka',KH:'Kambodscha',BD:'Bangladesch',HK:'Hongkong',LA:'Laos',MO:'Macau',NP:'Nepal',MV:'Malediven',TH:'Thailand',VN:'Vietnam',MM:'Myanmar',ID:'Indonesien',MY:'Malaysia',SG:'Singapur',CN:'China',CA:'Kanada',AU:'Australien'};
+const REG=[['Deutschland',['DE']],['Europa',['AT','CH','FR','IT','ES','PT','GB','IE','NL','BE','LU','DK','FO','NO','SE','FI','IS','EE','LV','LT','PL','CZ','SK','HU','SI','HR','BA','RS','ME','XK','MK','AL','GR','BG','RO','MD','MT','CY','TR']],
+ ['Nordafrika',['MA','DZ','TN','EG']],['Naher Osten',['IL','JO','LB','SA','AE','QA','BH','KW','OM']],['Afrika',['CV','SN','GN','LR','CI','GH','TG','BJ','NG','CM','CD','ET','DJ','KE','UG','RW','TZ','ZM','ZW','MZ','MG','RE','MU','SC','BW','NA','ZA']],
+ ['Asien',['GE','AM','AZ','KZ','UZ','PK','IN','NP','BD','LK','MV','MM','TH','LA','KH','VN','MY','SG','ID','PH','CN','HK','MO','TW','KR','JP']],['Nordamerika',['US','CA']],
+ ['Mittelamerika & Karibik',['MX','GT','NI','CR','PA','CU','JM','BS','KY','TC','DO','PR','AG','LC','BB','SX','AW','CW','BM']],['Südamerika',['CO','VE','EC','PE','BO','BR','PY','UY','AR','CL']],['Ozeanien',['AU','NZ','GU','FJ','WS','CK','PF','NC']]];
+function apCC(i){if(ICCX[i])return ICCX[i];if(/^LYTV|^LYPG/.test(i))return'ME';return ICC[i.slice(0,2)]||ICC[i[0]]||''}
+const flag=cc=>cc&&/^[A-Z]{2}$/.test(cc)?String.fromCodePoint(...[...cc].map(c=>0x1F1E6+c.charCodeAt(0)-65)):'';
+const apFlag=i=>flag(apCC(i));
+const apLand=i=>CCN[apCC(i)]||'';
+/* Klarname für Hover: „LOWW Wien (Österreich)“ */
+const apFull=i=>A[i]?`${i} ${A[i].c}${apCC(i)&&apCC(i)!=='DE'?' ('+apLand(i)+')':''}`:i;
+/* Land-Auswahl, nach Regionen gruppiert; L = Liste von ICAOs */
+function landOpts(L,sel,all){const n={};for(const i of L){const c=apCC(i);if(c)n[c]=(n[c]||0)+1}
+ return `<option value="">${all||'alle Länder'}</option>`+REG.map(([r,cs])=>{const o=cs.filter(c=>n[c]).sort((p,q)=>p==='DE'?-1:CCN[p].localeCompare(CCN[q],'de'));return o.length?`<optgroup label="${r}">${o.map(c=>`<option value="${c}"${sel===c?' selected':''}>${flag(c)} ${CCN[c]} (${n[c]})</option>`).join('')}</optgroup>`:''}).join('')}
+/* ICAO-Codes in Hinweistexten um den Ort ergänzen */
+const apTxt=t=>String(t).replace(/\b([A-Z]{4})\b(?! \()/g,(m,i)=>A[i]?`${i} (${A[i].c})`:m);
