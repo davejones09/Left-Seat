@@ -4,7 +4,7 @@ function fcat(t){t=String(t||'');
  if(/fällt aus|Verspät|Streik|Unwetter|Störung|Sperrung|überfällig|Nebel|Schnee|Gewitter|Ausfall|Vogelschlag|technisch/i.test(t))return'dis';
  if(/Check|Wartung|Überführung|umgebaut|Umbau|ausgeliefert|wieder im Dienst/.test(t))return'mx';
  if(/bietet dir|Angebot|Konkurrenz|Anfrage|Charter|Markt/.test(t))return'mkt';
- if(/Flugplan|freigegeben|Freigabe|Serie|Strecke|disponiert/.test(t))return'plan';
+ if(/Flugplan|freigegeben|Freigabe|Serie|Umlauf|Strecke|disponiert/.test(t))return'plan';
  if(/Schichtplan|Dienst|beigetreten|verlassen|Crew|Rolle/.test(t))return'crew';
  if(/Pax|\d t (Fracht|an Bord)|\/\d+ t|geflogen von/.test(t))return'flt';
  if(/€|Kredit|gekauft|geleast|verkauft|zurückgegeben|Entschädigung|Förderung|Leasing|Startbonus|Zuschlag/.test(t))return'fin';return'misc'}

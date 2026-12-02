@@ -34,15 +34,22 @@ let DCTX=null;
 /* Flugserien: {id,rid,t,fn,fid|null,dep,lay,wd:[0..6 Mo–So]|null,dates:[Tage]|null,from,to|null,chg:[{at,fid?,dep?,lay?}]} */
 const WDI=k=>((Math.floor(keyMs(k,12)/DAY)+3)%7+7)%7;
 const serOn=(S,k)=>!(k<S.from||(S.to&&k>S.to))&&(S.dates?S.dates.includes(k):(S.wd||[]).includes(WDI(k)));
+/* Flugnummern: erst bei Freigabe, pro Umlauf fest, im ganzen Flugplan eindeutig */
+const FNO=x=>x&&x.fn?O.air.icao+x.fn:'—';
+function fnRel(){const rel=O.rel||{},sids=new Set(Object.keys(rel).map(k=>k.split('|')[0]));for(const S of O.series||[])if(!S.fn&&sids.has(S.id)){S.fn=nextFn(S.rid);feed(now(),`Umlauf ${O.hub} ⇄ ${S.t}: Flugnummern ${O.air.icao}${S.fn}/${+S.fn+1} vergeben.`)}}
+function fnFix(){if(O.fnFix)return;const rel=O.rel||{},sids=new Set(Object.keys(rel).map(k=>k.split('|')[0])),seen=new Set();if(O.draft)(O.draft.sadd||[]).forEach(S=>S.fn=null);
+ for(const S of O.series||[])if(!sids.has(S.id))S.fn=null;
+ for(const S of O.series||[]){if(!S.fn)continue;if(seen.has(+S.fn)){const o=+S.fn;S.fn=null;S.fn=nextFn(S.rid);feed(now(),`Umlauf ${O.hub} ⇄ ${S.t}: ${O.air.icao}${o}/${o+1} → ${O.air.icao}${S.fn}/${+S.fn+1} (Nummer war doppelt).`)}seen.add(+S.fn)}O.fnFix=1}
 function serAll(){const L=O.series||[];if(!DCTX)return L;const d=O.draft||{};return L.filter(s=>!(d.sdel||[]).includes(s.id)).concat(d.sadd||[])}
 function serEff(S,k){const R=Object.assign({},S),P=DCTX&&DCTX.rt[S.id];if(P)['wd','dates','from','to'].forEach(q=>{if(q in P)R[q]=P[q]});
  const ch=(S.chg||[]).filter(c=>c.at<=k&&!(P&&P.chg&&c.at>=P.chg.at)).sort((p,q)=>p.at<q.at?-1:1);if(P&&P.chg&&P.chg.at<=k)ch.push(P.chg);for(const c of ch)for(const q of['fid','dep','lay'])if(q in c)R[q]=c[q];return R}
 function templAc(t){const d=dist(A[O.hub],A[t]);const L=O.fleet.map(fAc).filter(a=>a&&a.range*.9>=d);return L[0]||O.fleet.map(fAc).filter(Boolean)[0]||ACS.find(a=>a.seg==='air'&&a.n==='A320')}
 function dayInsts(S,k,wu){const R=serEff(S,k);if(!serOn(R,k))return[];const OV=DCTX?DCTX.ovr:(O.ovr||{}),a0=fAc(fItem(R.fid))||templAc(S.t);if(!a0)return[];
- const[h,m]=R.dep.split(':').map(Number),d=Math.round(dist(A[O.hub],A[S.t])),lay=(R.lay||0)*MIN,t=keyMs(k,h,m),out=[];
+ const[h,m]=R.dep.split(':').map(Number),d=Math.round(dist(A[O.hub],A[S.t])),lay=(R.lay||0)*MIN,t=keyMs(k,h,m),out=[];let DL;
  {const ov=OV[`${S.id}|${k}|0`]||{},base=R.fid&&fItem(R.fid)?R.fid:null,fid=ov.fid&&fItem(ov.fid)?ov.fid:base,fidR=ov.fidR&&fItem(ov.fidR)?ov.fidR:fid,a=fAc(fItem(fid))||a0,aR=fAc(fItem(fidR))||a,bm=bmFT(O.hub,S.t,a.kt),bm2=bmFT(S.t,O.hub,aR.kt),tu=TURNO[grpOf(a)]*MIN,s=t+(ov.sh||0)*MIN,un=ov.off||!fid?1:0;
-  const rd=Math.max(t+bm*MIN+tu+lay+(ov.rsh||0)*MIN,s+bm*MIN+tu),fn=+S.fn;
-  out.push({id:`${S.id}|${k}|0|o`,rid:S.rid,sid:S.id,f:O.hub,t:S.t,dep:s,arr:s+bm*MIN,bm,d,fid:un&&!fid?null:fid,fn:String(fn),un},{id:`${S.id}|${k}|0|r`,rid:S.rid,sid:S.id,f:S.t,t:O.hub,dep:rd,arr:rd+bm2*MIN,bm:bm2,d,fid:un&&!fidR?null:fidR,fn:String(fn+1),un})}
+  const rd=Math.max(t+bm*MIN+tu+lay+(ov.rsh||0)*MIN,s+bm*MIN+tu),fn=S.fn?+S.fn:0;DL=ov.del;
+  out.push({id:`${S.id}|${k}|0|o`,rid:S.rid,sid:S.id,f:O.hub,t:S.t,dep:s,arr:s+bm*MIN,bm,d,fid:un&&!fid?null:fid,fn:fn?String(fn):'',un},{id:`${S.id}|${k}|0|r`,rid:S.rid,sid:S.id,f:S.t,t:O.hub,dep:rd,arr:rd+bm2*MIN,bm:bm2,d,fid:un&&!fidR?null:fidR,fn:fn?String(fn+1):'',un})}
+ if(DL===1)return[];if(DL==='o')out.shift();else if(DL==='r')out.pop();
  return out.filter(x=>wu||!x.un)}
 /* Einmalig: offene Serien aus der Umstellung enden am 06.12.; nur per Tag zugeteilte Tage ab 07.12. bleiben */
 function openCut(){const cut='2026-12-07',last='2026-12-06',ov=O.ovr||{};O.series=(O.series||[]).filter(S=>{if(S.fid||(S.chg||[]).some(c=>c.fid)||S.from!=='2026-12-04'||S.dates)return true;
@@ -83,22 +90,22 @@ function econX(x){const f=fItem(x.fid),a=fAc(f),r=O.routes.find(q=>q.id===x.rid)
  const lf=clamp(D/(rFreq(r.id)*seats)*paxVar(x)*relF(x),.22,.88+.12*hsh(x.id+'c')),pax=Math.min(wl?wl.maxPax:1e9,Math.round(seats*lf)),price=(45+x.d*.14)*M_().price*TIER[r.tier].p;
  const tix=Math.round(pax*price),anc=Math.round(pax*M_().anc),fuel=Math.round(a.burn*x.bm/60*fuelP(dayKey(x.dep))),fees=Math.round(a.mtow/1000*2.5+x.d*1.1+pax*6),mx=Math.round(MXH[grpOf(a)]*x.bm/60*(1+(f.age||0)*.02));
  return{a,wl,seats,pax,lf:seats?pax/seats:lf,price,tix,anc,fuel,fees,mx,profit:tix+anc-fuel-fees-mx}}
-function settle(x,self){const L=led(monthKey(x.dep)),why=cxReason(x);if(why&&!self){L.cx++;O.rep=clamp(O.rep-.3,0,100);feed(x.dep,`${O.air.icao}${x.fn} ${x.f}–${x.t} fällt aus: ${why}.`);return null}
+function settle(x,self){const L=led(monthKey(x.dep)),why=cxReason(x);if(why&&!self){L.cx++;O.rep=clamp(O.rep-.3,0,100);feed(x.dep,`${FNO(x)} ${x.f}–${x.t} fällt aus: ${why}.`);return null}
  const e=econX(x),late=self?self.late:hsh(x.id+'d')<.12+(O.rep<40?.08:0)+evLate(x);L.cost.fuel+=e.fuel;L.cost.fees+=e.fees;L.cost.mx+=e.mx;const f0=fItem(x.fid);
- if(e.ferry){O.money+=e.profit+(self&&self.save||0);if(self&&self.save)L.rev.oth+=self.save;feed(x.arr,`Überführung ${O.air.icao}${x.fn} ${x.f}–${x.t}${self?' (geflogen von '+O.pilot+')':''}: ${eur(e.profit)}.`);return e}
+ if(e.ferry){O.money+=e.profit+(self&&self.save||0);if(self&&self.save)L.rev.oth+=self.save;feed(x.arr,`Überführung ${FNO(x)} ${x.f}–${x.t}${self?' (geflogen von '+O.pilot+')':''}: ${eur(e.profit)}.`);return e}
  if(f0){f0.aBh=(f0.aBh||0)+x.bm/60;f0.cBh=(f0.cBh||0)+x.bm/60}
  if(e.cargo){L.rev.cargo=(L.rev.cargo||0)+e.crg;L.kg=(L.kg||0)+e.kg;L.kgc=(L.kgc||0)+e.cap}else{L.rev.tix+=e.tix;L.rev.anc+=e.anc;L.pax+=e.pax;L.seats+=e.seats}L.fl++;if(!late)L.otp++;
  if(self&&self.save){L.rev.oth+=self.save}const rs=x.rid?(O.rs[x.rid]||(O.rs[x.rid]={fl:0,pax:0,seats:0,profit:0})):{fl:0,pax:0,seats:0,profit:0};rs.fl++;rs.pax+=e.cargo?e.kg:e.pax;rs.seats+=e.cargo?e.cap:e.seats;rs.profit+=e.profit;
  const inc=aoBonus(x,e);if(inc){L.rev.inc=(L.rev.inc||0)+inc;rs.profit+=inc;O.money+=inc}catLed(L,x,e,inc);O.money+=e.profit+(self&&self.save||0);const f=fItem(x.fid);if(f)f.bh=(f.bh||0)+x.bm/60;O.rep=clamp(O.rep+(late?-.15:.06),0,100);
- feed(x.arr,`${O.air.icao}${x.fn} ${x.f}–${x.t}${self?' (geflogen von '+O.pilot+')':''}: ${e.cargo?(e.kg/1000).toFixed(1)+'/'+(e.cap/1000).toFixed(0)+' t '+CG[e.cg].n:e.pax+'/'+e.seats+' Pax'}, ${e.profit>=0?'+':''}${eur(e.profit)}${late?', verspätet':''}.`);return e}
+ feed(x.arr,`${FNO(x)} ${x.f}–${x.t}${self?' (geflogen von '+O.pilot+')':''}: ${e.cargo?(e.kg/1000).toFixed(1)+'/'+(e.cap/1000).toFixed(0)+' t '+CG[e.cg].n:e.pax+'/'+e.seats+' Pax'}, ${e.profit>=0?'+':''}${eur(e.profit)}${late?', verspätet':''}.`);return e}
 function chargeDay(k){const L=led(k.slice(0,7)),staff=Object.keys(O.crews).reduce((s,g)=>s+O.crews[g]*CREWC[g],0)/30,lease=O.fleet.filter(f=>f.mode==='lease').reduce((s,f)=>s+f.lease,0)/30,
  ins=O.fleet.reduce((s,f)=>{const a=fAc(f);return s+(a?acVal(a)*.0006:0)},0)/30;let loan=0;if(O.loan.rem>0){loan=Math.min(O.loan.pay/30,O.loan.rem*(1+.06/365));O.loan.rem=Math.max(0,O.loan.rem*(1+.06/365)-loan)}
  const od=O.money<0?-O.money*D_().od/30:0;L.cost.staff+=staff;L.cost.lease+=lease;L.cost.ins+=ins;L.cost.loan+=loan;L.cost.od+=od;O.money-=staff+lease+ins+loan+od;
  O.fleet.forEach(f=>{if(f.mode==='buy')f.age=(f.age||0)+1/365});rollEvents(k);aoRoll(k);dspPrune();nightstops(k);relPrune();for(const r of O.routes)if(r.inc&&r.inc.check&&now()>r.inc.check&&now()<r.inc.until&&rFreq(r.id)<r.inc.minF*2&&insts(now(),now()+7*DAY,'dep').filter(x=>x.rid===r.id&&x.f===O.hub).length<r.inc.minF)aoBreak(r,'Zu wenige Flüge');O.extra=(O.extra||[]).filter(x=>x.arr>now()-3*DAY)}
-function oSim(){const t=now();let ch=false;if(!O.serInit){serInit();ch=true}if(O.serInit&&!O.openCut){openCut();ch=true}if(!O.relInit){relInit();ch=true}if(mxpTick(t))ch=true;if(autoRelTick(t))ch=true;while(O.fleet.filter(f=>f.from<=t).length<2&&O.fleet.some(f=>f.from>t)){const f=O.fleet.filter(f=>f.from>t).reduce((x,y)=>y.from<x.from?y:x);f.from=t;ch=true;feedU(`${f.reg} wurde vorzeitig ausgeliefert. Die ersten beiden Flugzeuge sind sofort einsatzbereit.`)}const today=dayKey(t);if(!O.lastDay)O.lastDay=today;
+function oSim(){const t=now();let ch=false;if(!O.serInit){serInit();ch=true}if(O.serInit&&!O.openCut){openCut();ch=true}if(!O.relInit){relInit();ch=true}if(O.relInit&&!O.fnFix){fnFix();ch=true}if(mxpTick(t))ch=true;if(autoRelTick(t))ch=true;while(O.fleet.filter(f=>f.from<=t).length<2&&O.fleet.some(f=>f.from>t)){const f=O.fleet.filter(f=>f.from>t).reduce((x,y)=>y.from<x.from?y:x);f.from=t;ch=true;feedU(`${f.reg} wurde vorzeitig ausgeliefert. Die ersten beiden Flugzeuge sind sofort einsatzbereit.`)}const today=dayKey(t);if(!O.lastDay)O.lastDay=today;
  let guard=0;while(O.lastDay<today&&guard++<70){O.lastDay=addDays(O.lastDay,1);chargeDay(O.lastDay);ch=true}
  const from=Math.max(O.lastSim||t,t-60*DAY);if(t-from>=MIN){for(const x of insts(from,t,'arr')){const c=O.claims[x.id];if(c&&c.st!=='rel')continue;if(!isRel(x))continue;settle(x);ch=true}O.lastSim=t}
- for(const id in O.claims){const c=O.claims[id];if(c.st==='plan'&&t>c.x.dep+60*MIN){c.st='rel';if(O.active===id)O.active=null;if(c.x.arr<=t)settle(c.x);O.note=`${O.air.icao}${c.x.fn} hat eine Crew der Firma übernommen.`;ch=true}
+ for(const id in O.claims){const c=O.claims[id];if(c.st==='plan'&&t>c.x.dep+60*MIN){c.st='rel';if(O.active===id)O.active=null;if(c.x.arr<=t)settle(c.x);O.note=`${FNO(c.x)} hat eine Crew der Firma übernommen.`;ch=true}
   if((c.st==='done'||c.st==='rel')&&t-c.x.arr>3*DAY)delete O.claims[id]}
  for(const f of O.fleet){const a=fAc(f);if(!a)continue;if(f.mx&&t>=mxEnd(f.mx)){const m=f.mx;if(m.k==='P2F'&&m.to){f.key=m.to;feed(t,`${f.reg} ist umgebaut und fliegt jetzt als ${acName(getAc(m.to))}.`)}else feed(t,`${f.reg}: ${mxName(m)} abgeschlossen, wieder im Dienst.`);f.aBh=0;if(m.k!=='A')f.cBh=0;f.mx=null;ch=true}
   if(!f.mx&&f.from<=t&&!(O.mxp||[]).some(p=>p.fid===f.id)){if((f.cBh||0)>=C_INT){mxAuto(f,'C');ch=true}else if((f.aBh||0)>=A_INT){mxAuto(f,'A');ch=true}}}
@@ -129,7 +136,7 @@ function oComplete(inp){const c=O.claims[O.active];if(!c)return;const x=c.x,item
  const arrDl=Math.round((c.on-x.arr)/MIN);if(arrDl<=15)add(`Pünktlich (${arrDl<=0?'vor Plan':'+'+arrDl+' min'})`,2);else add(`Ankunft +${arrDl} min`,arrDl>60?-20:-8);
  if(inp.fuel>0){const a=fAc(fItem(x.fid)),r=inp.fuel/(a.burn*x.bm/60);if(r<.97)add('Sparsamer Kraftstoffverbrauch',3);else if(r>1.1)add('Kraftstoff deutlich über Plan',-5)}extraItems(inp,add,false);sc=clamp(Math.round(sc),0,100);
  const save=Math.round(CREWC[grpOf(fAc(fItem(x.fid)))]/60);const e=settle(x,{late:arrDl>15,save});O.rep=clamp(O.rep+(sc-60)/12,0,100);const xp=Math.round(inp.block/60*25+sc*.6);O.xp+=xp;c.st='done';c.res={sc,fpm:inp.fpm,block:inp.block,ac:e?acName(e.a)+' · '+e.a.reg:''};O.active=null;O.loc=x.t;
- O.log.unshift({at:c.off||now(),fn:O.air.icao+x.fn,f:x.f,t:x.t,ac:e?acName(e.a)+' · '+e.a.reg:'',c:(c.crew&&c.crew.length?'Mit '+c.crew.map(m=>m.pilot).join(', '):'Eigene Airline'),bm:inp.block,fpm:inp.fpm,sc,pay:e?e.profit:0});
+ O.log.unshift({at:c.off||now(),fn:FNO(x),f:x.f,t:x.t,ac:e?acName(e.a)+' · '+e.a.reg:'',c:(c.crew&&c.crew.length?'Mit '+c.crew.map(m=>m.pilot).join(', '):'Eigene Airline'),bm:inp.block,fpm:inp.fpm,sc,pay:e?e.profit:0});
  O.last={x,sc,items,e,save,xp,rep:Math.round((sc-60)/12),total:(e?e.profit:0)+save};saveAll();render();scrollTo(0,0)}
 
 /* ---------- Ansichten ---------- */
@@ -139,7 +146,7 @@ function oTop(){const L=led(monthKey(now())),pr=pnl(L).res;
  +tabsHTML([['dash','Übersicht'],['plan','Flugplan'],['disp','Disposition'],['flight',O.active?'Aktiver Flug ●':'Flug'],['fleet','Flotte & Markt'],['routes','Strecken'],['staff','Personal'],['fin','Finanzen'],['log','Logbuch'],['prot','Protokoll'],['company','Firma']],O.tab)}
 function netMap(key,hi){const hub=A[O.hub];if(typeof _lp!=='undefined')_lp.t=0;const sg=key==='own-routes'&&typeof SUG!=='undefined'&&SUG.show&&A[SUG.show]?A[SUG.show]:null;mapQueue({key:key+(sg?'-'+sg.i:''),planesFn:livePlanes,routes:O.routes.map(r=>({a:hub,b:A[r.t],hi:r.id===hi})).concat(sg?[{a:hub,b:sg,hi:1}]:[]),marks:[{a:hub,cls:'here',label:hub.i+' · '+hub.c,bold:1},...O.routes.map(r=>({a:A[r.t],label:r.t,bold:r.id===hi})),...(sg?[{a:sg,label:sg.i+' · '+sg.c+' (Vorschlag)',bold:1}]:[])]})}
 function pnl(L){const rev=L.rev.tix+L.rev.anc+(L.rev.cargo||0)+L.rev.oth+(L.rev.inc||0),cost=Object.values(L.cost).reduce((a,b)=>a+b,0);return{rev,cost,res:rev-cost}}
-function oDash(){const L=led(monthKey(now())),P=pnl(L),up=insts(now(),now()+12*HR,'dep').slice(0,6);netMap('own-net');if(MQ){const live=Object.values(O.claims).filter(c=>c.st==='air'||c.st==='plan');live.forEach(c=>{MQ.routes.push({a:A[c.x.f],b:A[c.x.t],hi:1});MQ.marks.push({a:A[c.x.t],label:`${O.air.icao}${c.x.fn} · ${c.pilot||''}`,bold:1})})}
+function oDash(){const L=led(monthKey(now())),P=pnl(L),up=insts(now(),now()+12*HR,'dep').slice(0,6);netMap('own-net');if(MQ){const live=Object.values(O.claims).filter(c=>c.st==='air'||c.st==='plan');live.forEach(c=>{MQ.routes.push({a:A[c.x.f],b:A[c.x.t],hi:1});MQ.marks.push({a:A[c.x.t],label:`${FNO(c.x)} · ${c.pilot||''}`,bold:1})})}
  const hint=!O.fleet.length?'Starte im Tab „Flotte & Markt“: Kauf oder least dein erstes Flugzeug.':!O.routes.length?'Leg im Tab „Strecken“ deine erste Strecke an.':Object.keys(need()).some(g=>O.crews[g]<need()[g])?'Dir fehlen Crews. Im Tab „Personal“ stellst du sie mit einem Klick ein.':null;
  return `${O.note?`<p class="notice">${esc(O.note)} <button data-a="onote">OK</button></p>`:''}${hint?`<p class="notice"><span><b>Nächster Schritt:</b> ${hint}</span></p>`:''}
  <div class="tot"><div><b>${mio(O.money)}</b><span>Kontostand</span></div><div><b class="${P.res<0?'neg':'pos'}">${P.res>=0?'+':''}${mio(P.res)}</b><span>Ergebnis ${MON[+monthKey(now()).slice(5)-1]}</span></div>
@@ -156,7 +163,7 @@ function oFlight(){const c=O.claims[O.active];if(c&&isMP()&&c.by!==MPX.uid)retur
  const x=c.x,f=fItem(x.fid),a=fAc(f),F=A[x.f],T=A[x.t],trip=a.burn*x.bm/60,fuel=Math.round((trip+a.burn+200)/100)*100,alt=altnFor(T,a.rwy),e=econX(x),fl=cruiseFL(x.d,a,x.f,x.t,hsh(x.id+'fl'),e.lf||0);
  const sb=sbLink({airline:O.air.icao,fltnum:x.fn,type:a.sbid||a.sb,orig:x.f,dest:x.t,dep:x.dep,bm:x.bm,reg:f.reg,pax:e.pax,kg:e.kg,fl,altn:alt?alt.a.i:'',cpt:O.pilot});
  mapQueue({key:'ownfl-'+x.id,routes:[{a:F,b:T,hi:1}],marks:[{a:F,cls:'here',label:F.i,bold:1},{a:T,label:T.i+' · '+T.c,bold:1}]});
- const plan=`${O.air.icao}${x.fn} · „${O.air.cs} ${x.fn}“\n${x.f} → ${x.t}\n${acName(a)} · ${f.reg}\nAbflug ${fT(x.dep)} (${fZ(x.dep)})\nBlock ${hm(x.bm)} h · ${flTxt(fl)} · Block Fuel ca. ${fuel} kg\n${e.ferry?'Überführung ohne Zuladung':e.cargo?'Fracht '+cgLine(e.kg,e.cg):'Pax '+e.pax+'/'+e.seats}\nAusweich ${alt?alt.a.i:'–'}${e.wl?'\n'+e.wl.txt:''}`;
+ const plan=`${FNO(x)} · „${O.air.cs} ${x.fn}“\n${x.f} → ${x.t}\n${acName(a)} · ${f.reg}\nAbflug ${fT(x.dep)} (${fZ(x.dep)})\nBlock ${hm(x.bm)} h · ${flTxt(fl)} · Block Fuel ca. ${fuel} kg\n${e.ferry?'Überführung ohne Zuladung':e.cargo?'Fracht '+cgLine(e.kg,e.cg):'Pax '+e.pax+'/'+e.seats}\nAusweich ${alt?alt.a.i:'–'}${e.wl?'\n'+e.wl.txt:''}`;
  return `<div class="fl"><section class="card"><span class="bd${e.cargo?' b-cargo':''}">${e.ferry?'Überführung':e.cargo?'Fracht':'Eigene Airline'}</span><div class="big-rt" style="margin:12px 0 4px">${F.i}<span class="ar"></span>${T.i}</div><p class="city" style="margin:0 0 16px">${esc(F.c)} → ${esc(T.c)}</p>
  <dl class="kv"><dt>Flug</dt><dd>${esc(O.air.icao)}${x.fn} · „${esc(O.air.cs)} ${x.fn}“</dd><dt>Flugzeug</dt><dd>${esc(acName(a))} · ${esc(f.reg)}</dd><dt>Abflug</dt><dd>${fT(x.dep)} · ${fZ(x.dep)}</dd><dt>Ankunft plan</dt><dd>${fH(x.arr)}</dd>
  <dt>Distanz</dt><dd>${x.d} nm</dd><dt>Blockzeit</dt><dd>${dur(x.bm)}</dd><dt>Reiseflughöhe</dt><dd>${flTxt(fl)}</dd><dt>Block Fuel</dt><dd>ca. ${kg(fuel)}</dd><dt>Ausweich</dt><dd>${alt?`${alt.a.i} · ${esc(alt.a.c)}`:'–'}</dd>${e.ferry?'<dt>Art</dt><dd>Überführung zur Wartung, ohne Zuladung</dd>':e.cargo?`<dt>Fracht</dt><dd>${cgLine(e.kg,e.cg)} von ${(e.cap/1000).toFixed(0)} t</dd><dt>Hinweis</dt><dd>${esc(CG[e.cg].note)}</dd>`:`<dt>Passagiere</dt><dd>${e.pax} von ${e.seats}</dd>`}${e.wl?`<dt>Gewicht</dt><dd class="warn">⚖ ${esc(e.wl.txt)}</dd>`:''}</dl>
