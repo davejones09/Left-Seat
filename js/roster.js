@@ -22,19 +22,29 @@ function buildPairings(t0,t1){const legs=insts(t0-DAY,t1+2*DAY,'dep').filter(x=>
    if(duty){const last=duty.legs[duty.legs.length-1],gap=x.dep-last.arr,fdp=x.arr+30*MIN-duty.start;if(x.f===last.t&&gap<=3*HR&&fdp<=maxFDP(duty.start,duty.legs.length+1))duty.legs.push(x);else{close();if(last.t===O.hub){P.push(pair);pair=null}}}
    if(!duty){if(!pair){if(x.f!==O.hub)continue;pair={fid,duties:[]}}duty={start:rep,legs:[x]}}}
   close();if(pair&&pair.duties.length)P.push(pair)}
+ /* Umläufe an der Basis zu längeren Diensten zusammenlegen: Ziel 4 Flüge, höchstens 6; Flugzeugwechsel an der Basis ab 45 min */
+ const one=P.filter(p=>p.duties.length===1&&p.duties[0].legs[p.duties[0].legs.length-1].t===O.hub).sort((p,q)=>p.duties[0].legs[0].dep-q.duties[0].legs[0].dep),used=new Set(),M=[];
+ const tyOf=L=>new Set(L.map(x=>fItem(x.fid).key));
+ for(const a of one){if(used.has(a))continue;used.add(a);const d={start:a.duties[0].start,legs:a.duties[0].legs.slice()};
+  for(;;){const last=d.legs[d.legs.length-1],n=d.legs.length,bm=d.legs.reduce((s,x)=>s+x.bm,0),ty=tyOf(d.legs);if(n>=6)break;
+   const C=one.filter(b=>{if(used.has(b))return false;const L=b.duties[0].legs,f=L[0],gap=f.dep-last.arr,mc=(f.fid===last.fid?30:45)*MIN;if(gap<mc||gap>4*HR)return false;if(n>=4&&(gap>90*MIN||bm+L.reduce((s,x)=>s+x.bm,0)>6*60))return false;
+    return L[L.length-1].arr+30*MIN-d.start<=maxFDP(d.start,n+L.length)&&n+L.length<=6}).sort((p,q)=>{const sp=[...tyOf(p.duties[0].legs)].every(k=>ty.has(k))?0:1,sq=[...tyOf(q.duties[0].legs)].every(k=>ty.has(k))?0:1;return sp-sq||p.duties[0].legs[0].dep-q.duties[0].legs[0].dep});
+   if(!C.length||n>=4&&!C.length)break;const b=C[0];used.add(b);d.legs.push(...b.duties[0].legs);if(d.legs.length>=4&&!(d.legs.length<6))break}
+  M.push({fid:d.legs[0].fid,duties:[d]})}
+ P.splice(0,P.length,...P.filter(p=>!one.includes(p)),...M);
  for(const p of P){p.duties.forEach(d=>{d.end=d.legs[d.legs.length-1].arr+30*MIN;d.bm=d.legs.reduce((s,x)=>s+x.bm,0);d.at=d.legs[d.legs.length-1].t});p.start=p.duties[0].start;p.end=p.duties[p.duties.length-1].end;p.bm=p.duties.reduce((s,d)=>s+d.bm,0);p.types=[...new Set(p.duties.flatMap(d=>d.legs.map(x=>fItem(x.fid).key)))]}
  return P.filter(p=>p.start>=t0-HR&&p.start<t1).sort((p,q)=>p.start-q.start)}
 /* Passt ein Dienst in die Verfügbarkeit? (deutsche Zeit, Tagesfenster des Starttags) */
 function avOk(c,d){const av=avOf(c),a=lp(d.start),w=WDI(dayKey(d.start)),win=av[w];if(!win)return false;const s=a.h*60+a.mi,len=Math.round((d.end-d.start)/MIN);return s>=win[0]&&s+len<=Math.max(win[1],win[0])+(win[1]>=1440?720:0)}
-/* Schichtarten nach Check-in (deutsche Zeit): Früh < 11 Uhr, Spät 11–17 Uhr, Nacht ab 17 Uhr oder mit Nightstop */
-const SHN={F:'Früh',S:'Spät',N:'Nacht'};
-const shiftOf=p=>{if(p.duties.length>1||p.duties.some(d=>d.at!==O.hub))return'N';const h=lp(p.start).h;return h<11?'F':h<17?'S':'N'};
+/* Schichtarten nach Check-in (deutsche Zeit): Früh bis 8 Uhr, Tag bis 14 Uhr, Spät bis 20 Uhr, Nacht danach oder mit Nightstop */
+const SHN={F:'Früh',T:'Tag',S:'Spät',N:'Nacht'};
+const shiftOf=p=>{if(p.duties.length>1||p.duties.some(d=>d.at!==O.hub))return'N';const a=lp(p.start),m=a.h*60+a.mi;return m<=480?'F':m<=840?'T':m<=1200?'S':'N'};
 const wkIdx=k=>Math.floor((Math.floor(keyMs(k,12)/DAY)+3)/7);
 const shB=s=>s?`<span class="shb sh${s}" title="${SHN[s]}dienst">${s}</span>`:'';
 function genRoster(fromK,days){const t0=keyMs(fromK,0),t1=keyMs(addDays(fromK,days),0),P=buildPairings(t0,t1),C=crewList().filter(c=>c.rt.length),st={};
- for(const c of C)st[c.uid]={bm:0,iv:[],days:new Set(),cnt:{F:0,S:0,N:0}};
+ for(const c of C)st[c.uid]={bm:0,iv:[],days:new Set(),cnt:{F:0,T:0,S:0,N:0}};
  P.forEach(p=>{p.sh=shiftOf(p);p.k=dayKey(p.start)});
- const kinds=['F','S','N'].filter(q=>P.some(p=>p.sh===q)),free=C.filter(c=>!c.ws).map(c=>c.uid).sort();
+ const kinds=['F','T','S','N'].filter(q=>P.some(p=>p.sh===q)),free=C.filter(c=>!c.ws).map(c=>c.uid).sort();
  const target=(c,k)=>c.ws||(kinds.length?kinds[(free.indexOf(c.uid)+wkIdx(k))%kinds.length]:null);
  const fits=(c,p)=>{if(!p.duties.every((d,i)=>!i||d.start-p.duties[i-1].end>=10*HR))return false;if(!p.types.every(k=>c.rt.includes(k)))return false;const s=st[c.uid];
   if(s.iv.some(([a,b])=>p.start<b+12*HR&&p.end+12*HR>a))return false;if(!p.duties.every(d=>avOk(c,d)))return false;
@@ -50,7 +60,7 @@ function genRoster(fromK,days){const t0=keyMs(fromK,0),t1=keyMs(addDays(fromK,da
  const open=P.filter(p=>!p.done);
  const duties=[];for(const {uid,p} of assigned)p.duties.forEach((d,i)=>duties.push({uid,k:dayKey(d.start),sh:p.sh,start:d.start,end:d.end,bm:d.bm,at:d.at,ns:d.at!==O.hub,legs:d.legs.map(x=>({id:x.id,fn:x.fn,f:x.f,t:x.t,dep:x.dep,arr:x.arr,bm:x.bm,d:x.d,fid:x.fid}))}));
  O.ros={from:fromK,days,gen:now(),by:O.pilot,duties:duties.sort((a,b)=>a.start-b.start),open:open.length};feed(now(),`Schichtplan ${fDay(fromK)}–${fDay(addDays(fromK,days-1))} erstellt: ${duties.length} Dienste${open.length?`, ${open.length} Umläufe bleiben bei Firmen-Crews`:''}.`);return O.ros}
-const shCnt=(R,uid)=>{const c={F:0,S:0,N:0};let prev=null;for(const d of R.duties){if(d.uid!==uid)continue;if(d.sh&&!(prev&&prev.ns))c[d.sh]++;prev=d}return c};
+const shCnt=(R,uid)=>{const c={F:0,T:0,S:0,N:0};let prev=null;for(const d of R.duties){if(d.uid!==uid)continue;if(d.sh&&!(prev&&prev.ns))c[d.sh]++;prev=d}return c};
 const rosLeg=id=>{const R=O.ros;if(!R)return null;for(const d of R.duties)for(const x of d.legs)if(x.id===id)return d;return null};
 function rosStale(){const R=O.ros;if(!R)return false;const t0=keyMs(R.from,0),cur=new Map(insts(t0-DAY,t0+(R.days+2)*DAY,'dep').map(x=>[x.id,x]));return R.duties.some(d=>d.end>now()&&d.legs.some(x=>{const y=cur.get(x.id);return!y||y.dep!==x.dep||y.fid!==x.fid}))}
 /* Dienst abgeben */
@@ -66,13 +76,13 @@ function rosHTML(){const C=crewList(),R=O.ros,me=myUid();if(!ROS.view)ROS.view=m
   <p class="small" id="rtx-${esc(c.uid)}" style="margin:4px 0 8px">Typenberechtigungen: ${c.rt.length?c.rt.map(k=>esc((getAc(k)||{}).icao||k)).join(', '):'<span class="warn">noch keine</span>'}</p>
   ${ed?`<details><summary class="small">Berechtigungen bearbeiten</summary><div class="rtl">${rtTypes().map(({k,a})=>`<label class="chk small"><input type="checkbox" data-rt="${c.uid}" value="${k}"${c.rt.includes(k)?' checked':''}> ${esc(acName(a))}</label>`).join('')}</div></details>
   <details><summary class="small">Verfügbarkeit</summary><div class="avl">${WDN2.map((w,i)=>`<div class="avr"><b>${w}</b><label class="chk small"><input type="checkbox" data-avon="${c.uid}|${i}"${av[i]?' checked':''}> verfügbar</label>${av[i]?`<input type="time" data-avf="${c.uid}|${i}" value="${hhmm(av[i][0])}"><span>–</span><input type="time" data-avt="${c.uid}|${i}" value="${av[i][1]>=1440?'23:59':hhmm(av[i][1])}">`:''}</div>`).join('')}</div><p class="small">Ein Dienst muss im Fenster seines Starttags beginnen und enden.</p></details>
-  <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:8px">Wunschschicht <select data-ws="${c.uid}">${[['','egal (Wechsel)'],['F','lieber Früh'],['S','lieber Spät'],['N','lieber Nacht']].map(([v,n])=>`<option value="${v}"${c.ws===v?' selected':''}>${n}</option>`).join('')}</select></label>`:`<p class="small">Wunschschicht: ${c.ws?SHN[c.ws]:'egal'}</p>`}</section>`}).join('');
+  <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:8px">Wunschschicht <select data-ws="${c.uid}">${[['','egal (Wechsel)'],['F','lieber Früh'],['T','lieber Tag'],['S','lieber Spät'],['N','lieber Nacht']].map(([v,n])=>`<option value="${v}"${c.ws===v?' selected':''}>${n}</option>`).join('')}</select></label>`:`<p class="small">Wunschschicht: ${c.ws?SHN[c.ws]:'egal'}</p>`}</section>`}).join('');
  let plan='';if(R){const mine=R.duties.map((d,i)=>Object.assign({i},d)).filter(d=>ROS.view==='*'||d.uid===ROS.view),bm=mine.reduce((s,d)=>s+d.bm,0),dh=mine.reduce((s,d)=>s+(d.end-d.start)/MIN,0);
-  const rows=[];for(let n=0;n<R.days;n++){const k=addDays(R.from,n),ds=mine.filter(d=>d.k===k);rows.push(ds.length?ds.map(d=>`<tr><td><b>${fDay(k)}</b> ${shB(d.sh)}</td><td>${fH(d.start)}</td><td>${d.legs.map(x=>`<b>${esc(FNO(x))}</b> ${x.f}→${x.t} ${fH(x.dep)}–${fH(x.arr)}<br><span class="small">${esc(legAc(x))}</span>`).join('<br>')}${d.ns?`<br><span class="small warn">Nightstop ${d.at}</span>`:''}</td><td>${fH(d.end)}</td><td class="num">${hm((d.end-d.start)/MIN)}</td><td class="num">${hm(d.bm)}</td>
+  const rows=[];for(let n=0;n<R.days;n++){const k=addDays(R.from,n),ds=mine.filter(d=>d.k===k);rows.push(ds.length?ds.map(d=>`<tr><td><b>${fDay(k)}</b> ${shB(d.sh)}</td><td>${fH(d.start)}</td><td>${d.legs.map((x,i,a)=>`${i&&a[i-1].fid!==x.fid?`<span class="small warn">↪ Wechsel auf ${esc((fItem(x.fid)||{}).reg||'')}</span><br>`:''}<b>${esc(FNO(x))}</b> ${x.f}→${x.t} ${fH(x.dep)}–${fH(x.arr)}<br><span class="small">${esc(legAc(x))}</span>`).join('<br>')}${d.ns?`<br><span class="small warn">Nightstop ${d.at}</span>`:''}</td><td>${fH(d.end)}</td><td class="num">${hm((d.end-d.start)/MIN)}</td><td class="num">${hm(d.bm)}</td>
    <td>${(oc('staff')||d.uid===me)&&crewList().length>1?`<select data-give="${d.i}"><option value="">abgeben an …</option>${crewList().filter(c=>c.uid!==d.uid).map(c=>`<option value="${c.uid}">${esc(c.name)}</option>`).join('')}</select>`:''}</td></tr>`).join(''):`<tr class="free"><td><b>${fDay(k)}</b></td><td colspan="6"><b>FREI</b></td></tr>`)}
   plan=`<div class="dsph" style="margin-top:18px"><div class="seg">${crewList().map(c=>`<button data-a="rosv" data-id="${c.uid}"${ROS.view===c.uid?' class="on"':''}>${esc(c.name)}</button>`).join('')}${crewList().length>1?`<button data-a="rosv" data-id="*"${ROS.view==='*'?' class="on"':''}>Alle</button>`:''}</div><span class="dspc"><button class="pri" data-a="rospdf"${ROS.view==='*'?' disabled':''}>Als PDF herunterladen</button><button data-a="rosprint">Druckansicht</button></span></div>
   <p class="small">Zeitraum ${fDay(R.from)}–${fDay(addDays(R.from,R.days-1))} · erstellt ${fT(R.gen)}${R.by?' von '+esc(R.by):''} · ${hm(bm)} Block, ${hm(dh)} Dienst${R.open?` · ${R.open} Umläufe ohne Echtspieler (Firmen-Crews)`:''}</p>
-  <p class="small">${(ROS.view==='*'?crewList():crewList().filter(c=>c.uid===ROS.view)).map(c=>{const q=shCnt(R,c.uid);return `${esc(c.name)}: ${q.F}× Früh · ${q.S}× Spät · ${q.N}× Nacht`}).join(' &nbsp;|&nbsp; ')}</p>
+  <p class="small">${(ROS.view==='*'?crewList():crewList().filter(c=>c.uid===ROS.view)).map(c=>{const q=shCnt(R,c.uid);return `${esc(c.name)}: ${q.F}× Früh · ${q.T}× Tag · ${q.S}× Spät · ${q.N}× Nacht`}).join(' &nbsp;|&nbsp; ')}</p>
   ${rosStale()?'<p class="dhint">Die Disposition hat sich geändert. Erstelle den Schichtplan neu, damit er wieder stimmt.</p>':''}
   ${rosBars(R,ROS.view)}<details class="rtab"><summary class="small">Als Tabelle mit allen Zeiten</summary><div class="scroll"><table class="stack ros"><thead><tr><th>Tag</th><th>Check-in</th><th>Flüge</th><th>Check-out</th><th class="num">Dienst</th><th class="num">Block</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table></div></details>`}
  return `<h2 style="margin-top:28px">Echtspieler &amp; Schichtpläne</h2><p class="small" style="margin-top:-6px">Trag deine Add-ons als Typenberechtigungen ein. Der Schichtplan verteilt disponierte Flüge fair auf euch, mit Ruhezeiten (12 h, im Hotel 10 h), höchstens 6 Diensttagen am Stück und mindestens 2 freien Tagen pro Woche. Was ihr davon fliegt, entscheidet ihr selbst, den Rest übernehmen Firmen-Crews.</p>
@@ -106,7 +116,7 @@ function rosPdf(uid){const R=O.ros;if(!R)return;const c=crewList().find(q=>q.uid
   const hd=[['Tag',40],['Check-in',108],['Flüge',158],['UTC',318],['Flugzeug',384],['Check-out',434],['Dienst',484],['Block',526]];P.rect(40,y-12,P.W-80,18,'#f4f2ed');hd.forEach(([t,x])=>P.text(x+3,y,t,{s:8.5,b:1,c:mute}));y+=16};
  head();y=pdfWeek(P,R,mine,y);if(y>640){P.page();y=50}thead();let bm=0,dh=0;
  for(let n=0;n<R.days;n++){const k=addDays(R.from,n),ds=mine.filter(d=>d.k===k);if(!ds.length){if(y>780){head();thead()}P.text(43,y+4,fDay(k),{s:9.5,b:1});P.text(161,y+4,'FREI',{s:9.5,b:1,c:'#1b7a4d'});P.line(40,y+12,P.W-40,y+12,'#eeeeea');y+=22;continue}
-  for(const d of ds){const hgt=Math.max(22,d.legs.length*23+(d.ns?13:0)+9);if(y+hgt>800){head();thead()}P.rect(40,y-6,3,hgt-4,red);P.text(47,y+4,fDay(k),{s:9.5,b:1});if(d.sh)P.text(47,y+15,SHN[d.sh],{s:7.5,b:1,c:d.sh==='F'?'#1b7a4d':d.sh==='S'?'#2b6ea8':'#7a4bb0'});P.text(111,y+4,fH(d.start),{s:9.5});
+  for(const d of ds){const hgt=Math.max(22,d.legs.length*23+(d.ns?13:0)+9);if(y+hgt>800){head();thead()}P.rect(40,y-6,3,hgt-4,red);P.text(47,y+4,fDay(k),{s:9.5,b:1});if(d.sh)P.text(47,y+15,SHN[d.sh],{s:7.5,b:1,c:d.sh==='F'?'#1b7a4d':d.sh==='T'?'#b07d00':d.sh==='S'?'#2b6ea8':'#7a4bb0'});P.text(111,y+4,fH(d.start),{s:9.5});
    d.legs.forEach((x,i)=>{const ly=y+4+i*23;P.text(206,ly+10,legAc(x),{s:7.5,c:mute});P.text(161,ly,x.fn?FNO(x):'-',{s:9.5,b:1});P.text(206,ly,`${x.f}-${x.t}  ${fH(x.dep)}-${fH(x.arr)}`,{s:9});P.text(321,ly,`${fZ(x.dep).replace(/Z$/,'')}-${fZ(x.arr)}`,{s:8,c:mute});P.text(387,ly,(fItem(x.fid)||{}).reg||'',{s:8.5,c:mute})});
    if(d.ns)P.text(161,y+4+d.legs.length*23,`Nightstop ${d.at} · ${(A[d.at]||{}).c||''}`,{s:8.5,c:'#a67c00'});P.text(437,y+4,fH(d.end),{s:9.5});P.text(487,y+4,hm((d.end-d.start)/MIN),{s:9.5});P.text(529,y+4,hm(d.bm),{s:9.5});
    P.line(40,y+hgt-8,P.W-40,y+hgt-8,'#eeeeea');y+=hgt;bm+=d.bm;dh+=(d.end-d.start)/MIN}}
