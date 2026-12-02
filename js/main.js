@@ -43,6 +43,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  case'onblock':{const s=SH.mode==='jet'?J.active:SH.mode==='own'?O.claims[O.active]:curSec().s;s.on=now();if(SH.mode==='air')s.ph='deb';else s.st='deb';saveAll();render();break}
  case'onote':O.note=null;saveAll();render();break;
  case'oclaim':oClaim(id);break;
+ case'oactv':if(O.claims[id]){O.active=id;O.last=null;O.tab='flight';saveAll()}break;
  case'oabort':oAbort();break;
  case'obuy':case'olease':{if(!needP('fleet'))break;const mm=O.market.list.find(x=>x.id===id);if(mm)oAcquire(mm,a==='obuy'?'buy':'lease');break}
  case'odisp':if(!needP('fleet'))break;if(!arm('Wirklich?'))break;oDispose(id);break;
