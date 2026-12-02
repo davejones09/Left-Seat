@@ -17,7 +17,7 @@ function render(){
  if(!SH.mode)return renderChoose();
  let html;
  if(SH.mode==='jet'){if(!J||!J.ac)return jSetup();const v={board:jBoard,flight:jFlight,clients:jClients,log:()=>logHTML(J.log),quals:jQuals,hangar:jHangar}[J.tab]||jBoard;const body=v();html=jTop()+`<main class="band"><div class="wrap">${body}</div></main>`}
- else if(SH.mode==='own'){if(!O||!O.air||!O.air.n)return oSetup();if(isMP()&&!MPX.ok){$('#app').innerHTML=`<header class="top hero"><div class="tin"><div class="who"><div class="op">Online-Airline ${esc(O.mpAid)}</div><h1>${esc(O.air.n)}</h1><p>${MPX.tried?'Diese Airline ist online und läuft nur in der Claude-Version von Left Seat.':'Verbinde mit deiner Online-Airline …'}</p></div></div></header><main class="band"><div class="wrap"><button data-a="mode">Karriere wechseln</button></div></main>`;return}const v={dash:oDash,plan:oPlan,disp:oDisp,prot:oProt,flight:oFlight,fleet:oFleet,routes:oRoutes,staff:oStaff,fin:oFin,log:()=>logHTML(O.log),company:oCompany}[O.tab]||oDash;const body=v();html=oTop()+`<main class="band"><div class="wrap">${offCard()}${body}</div></main>`}
+ else if(SH.mode==='own'){if(!O||!O.air||!O.air.n)return oSetup();if(isMP()&&!MPX.ok){$('#app').innerHTML=`<header class="top hero"><div class="tin"><div class="who"><div class="op">Online-Airline ${esc(O.mpAid)}</div><h1>${esc(O.air.n)}</h1><p>${MPX.tried?(MPX.web?'Melde dich an, um mit deiner Online-Airline weiterzuspielen.':'Diese Airline ist online und läuft nur in der Claude-Version von Left Seat.'):'Verbinde mit deiner Online-Airline …'}</p></div></div></header><main class="band"><div class="wrap">${MPX.tried&&MPX.web?`<section class="card" style="margin-bottom:16px">${vLogin()}</section>`:''}<button data-a="mode">Karriere wechseln</button></div></main>`;return}const v={dash:oDash,plan:oPlan,disp:oDisp,prot:oProt,flight:oFlight,fleet:oFleet,routes:oRoutes,staff:oStaff,fin:oFin,log:()=>logHTML(O.log),company:oCompany}[O.tab]||oDash;const body=v();html=oTop()+`<main class="band"><div class="wrap">${offCard()}${body}</div></main>`}
  else{if(!AL||!AL.fleet.length)return aSetup();const v={roster:aRoster,flight:aFlight,swap:aSwap,log:()=>logHTML(AL.log),career:aCareer,company:aCompany}[AL.tab]||aRoster;const body=v();html=aTop()+`<main class="band"><div class="wrap">${body}</div></main>`}
  const _st=uiState();$('#app').innerHTML=html;uiRestore(_st);updSpec();routePreview();mapMount();if(typeof dspScroll==='function')dspScroll()}
 const cur=()=>SH.mode==='jet'?J:SH.mode==='own'?O:AL;
@@ -54,6 +54,10 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  case'odeal':{if(!needP('net'))break;const[d,y]=id.split('|');oDeal(d,y==='1');break}
  case'oconv':if(!needP('fleet'))break;if(!arm('Wirklich umbauen?'))break;oConvert(id);break;
  case'mponline':mpGoOnline();break;
+ case'lgup':mpLogin('up');break;
+ case'lgout':mpLogout();break;
+ case'install':pwaInstall();break;
+ case'pwaupd':pwaReload();break;
  case'mpleave':if(!arm('Wirklich verlassen?'))break;mpLeave();break;
  case'mprejoin':mpJoin(MPX.ptr,(O&&O.pilot)||(AL&&AL.pilot)||(J&&J.pilot)||'Kapitän');break;
  case'mpcopy':try{navigator.clipboard.writeText(O.mpAid).then(()=>toast('Code kopiert.'),()=>toast('Code: '+O.mpAid))}catch(x){toast('Code: '+O.mpAid)}break;
@@ -89,6 +93,7 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,fd=ne
  else if(k==='deb'){const bl=parseBlock(fd.get('block')),fpm=+fd.get('fpm');if(!(bl>0&&bl<1500))return toast('Blockzeit bitte als h:mm eingeben, z. B. 1:25.');if(!(fpm>=0))return toast('Bitte die Landerate eintragen.');
   const inp={block:Math.round(bl),fpm,fuel:+fd.get('fuel')||0,punct:+fd.get('punct')||0,pa:fd.has('pa'),ga:fd.has('ga'),turb:fd.has('turb'),lim:fd.has('lim'),div:fd.has('div')};SH.mode==='jet'?jComplete(inp):SH.mode==='own'?oComplete(inp):aComplete(inp)}
  else if(k==='ostart'){O=oFresh();O.pilot=String(fd.get('pilot')).trim();O.air={n:String(fd.get('an')).trim(),icao:up3(fd.get('ai'))||'XXX',cs:String(fd.get('ac2')).trim().toUpperCase()};O.hub=O.loc=fd.get('hub');O.model=fd.get('model')||'lc';O.ctype=fd.get('ctype')||'pax';O.diff=fd.get('diff')||'easy';O.money=DIFF[O.diff].cap;O.lastSim=now();O.lastDay=dayKey(now());genMarket();SH.mode='own';O.tab='fleet';saveAll();render();toast('Airline gegründet! Jetzt brauchst du ein Flugzeug.')}
+ else if(k==='login')mpLogin('in');
  else if(k==='mpjoin')mpJoin(fd.get('code'),String(fd.get('pilot')).trim());
  else if(k==='oorder'){if(!needP('fleet'))return;oOrderNew(fd.get('k'),fd.get('m'))}
  else if(k==='oroute'){openRoute(fd.get('t'),fd.get('tier'))}
