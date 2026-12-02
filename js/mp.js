@@ -69,7 +69,7 @@ function vJoin(){return `<form data-f="mpjoin" class="card" style="display:grid;
 
 /* ---------- Cloud-Spielstand: privater Bereich pro Account (data/users/<uid>/save) ---------- */
 const csDoc=()=>MPX.db.doc('data/users/'+MPX.uid+'/save');
-const csState=()=>({SH,J,AL,O:O?Object.assign({},O,{feed:(O.feed||[]).slice(0,300)}):null});
+const csState=()=>({SH,J,AL,O:O?Object.assign({},O,{feed:(O.feed||[]).slice(0,400)}):null});
 async function csLoad(){try{const s=await csDoc().get();const localAt=+(ld('leftseat-at')||0);
   if(s.exists){const d=s.data();if(d&&d.body&&(d.at||0)>localAt+5000){const b=JSON.parse(d.body);if(b&&b.SH){SH=b.SH;SH.my=SH.my||[];J=b.J||null;AL=b.AL||null;O=b.O||null;
    sv(K.sh,SH);if(J)sv(K.jet,J);else localStorage.removeItem(K.jet);if(AL)sv(K.air,AL);else localStorage.removeItem(K.air);if(O)sv(K.own,O);else localStorage.removeItem(K.own);sv('leftseat-at',d.at);
