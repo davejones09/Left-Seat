@@ -51,6 +51,7 @@ Drei getrennte Karrieren, alle in Echtzeit: **Privatjet-Charter**, **Airline (An
 - Online-Status, Live-Flüge auf der Karte, Betriebsprotokoll mit Namen
 - Der Hintergrundbetrieb läuft immer nur bei einem Spieler, damit nichts doppelt abgerechnet wird
 - Speichern zwei Spieler gleichzeitig, werden beide Änderungen zusammengeführt (Kasse, Listen, Einträge)
+- Umzug aus der Claude-Version: dort „Spielstand als Datei sichern“, in der Web-Version angemeldet „Datei laden“. Die Inhaber-Airline wird als eigene Airline übernommen und bekommt beim Online-Stellen einen neuen Code
 
 ## Für alle
 - Echtzeit (deutsche Zeit + UTC), Off-Block/On-Block per Knopf, Ruhezeiten laufen real

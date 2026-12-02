@@ -99,7 +99,11 @@ function expFile(){dlSave(`left-seat-${dayKey(now())}.json`,JSON.stringify({app:
 function impRead(file){const r=new FileReader();r.onload=()=>{let j;try{j=JSON.parse(r.result);if(!j||!j.SH)throw 0}catch(e){IMP=null;$('#impmsg').innerHTML='<p class="small neg">Das ist keine Left-Seat-Datei.</p>';return}IMP=j;
  const has=[j.J&&j.J.ac?'Privatjet':'',j.AL&&j.AL.fleet&&j.AL.fleet.length?'Airline (Angestellter)':'',j.O&&j.O.air&&j.O.air.n?'Airline (Inhaber): '+esc(j.O.air.n):''].filter(Boolean).join(', ')||'keine Karriere';
  $('#impmsg').innerHTML=`<p class="small">Datei${j.at?' vom '+fT(j.at):''} mit: ${has}.<br>Laden ersetzt deinen aktuellen Spielstand in diesem Browser.</p><div class="btns" style="margin:0"><button class="pri" data-a="impgo">Jetzt laden</button></div>`};r.readAsText(file)}
-function impGo(){const j=IMP;if(!j)return;SH=j.SH;SH.my=SH.my||[];J=j.J||null;AL=j.AL||null;O=j.O||null;IMP=null;saveAll();render();scrollTo(0,0);toast('Spielstand geladen.')}
+function impGo(){const j=IMP;if(!j)return;SH=j.SH;SH.my=SH.my||[];J=j.J||null;AL=j.AL||null;O=j.O||null;IMP=null;
+ if(O&&typeof MPX!=='undefined'){MPX.unsub.forEach(u=>u());MPX.unsub=[];Object.assign(MPX,{aid:null,loaded:false,rev:0,last:''});
+  if(O.mpAid&&MPX.web&&!MPX.ok){saveAll();render();scrollTo(0,0);return toast('Spielstand geladen. Melde dich an, damit deine Airline übernommen wird.')}
+  if(O.mpAid&&MPX.ok)mpConnect(O.mpAid);else if(!O.mpAid&&MPX.uid)oToMe([MPX.uid],false)}
+ saveAll();render();scrollTo(0,0);toast('Spielstand geladen.')}
 function vSave(){return `<section class="card" style="margin-top:24px"><h3>Spielstand</h3><p class="small" style="margin-top:0">Alle Karrieren werden in diesem Browser gespeichert. Online-Airlines liegen zusätzlich in der gemeinsamen Datenbank. Für ein anderes Gerät kopierst du den Code und fügst ihn dort ein.</p>
  ${fileBox()}<p class="small">Oder per Code:</p><textarea id="code" readonly>${code()}</textarea><div class="btns" style="margin-top:8px"><button data-a="copy" data-id="code">Code kopieren</button></div>
  <form data-f="imp" style="display:grid;gap:10px;margin-top:18px"><label>Spielstand laden<textarea name="c" placeholder="Code hier einfügen"></textarea></label><div><button>Laden</button></div></form>
