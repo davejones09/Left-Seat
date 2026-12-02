@@ -243,3 +243,4 @@ details{border-top:1px solid var(--line);padding:4px 0}
 button.on[data-a=opsug]{background:var(--pet);color:#fff}
 .shb{display:inline-block;min-width:16px;text-align:center;font:700 10px/1 Barlow,sans-serif;padding:3px 4px;border-radius:4px;color:#fff;vertical-align:middle;background:#1b7a4d}
 .shb.shS{background:#2b6ea8}.shb.shT{background:#b07d00}.shb.shN{background:#7a4bb0}
+.shN-t{color:#7a4bb0}
