@@ -24,18 +24,11 @@ function hotelTick(){const k=dayKey(now());if(O.hotelDay===k)return false;const 
  const c=Math.round(110+(A[O.loc].sz||1)*25);const L=led(monthKey(now()));L.cost.travel=(L.cost.travel||0)+c;O.money-=c;feedU(`Hotel in ${A[O.loc].c}: ${eur(c)}.`);return true}
 
 /* ---------- Verbindungen ---------- */
-const XAL=[{k:'L',n:'Zephyr Air',d:'Billigflieger',col:'#d9822b',base:25,km:.065,deps:[6.25,21.5],max:2000,minSz:1},
- {k:'N',n:'Meridian Airways',d:'Netzwerk-Airline',col:'#2b6ea8',base:70,km:.11,deps:[7,10,13.5,17,20],max:7000,minSz:1},
- {k:'P',n:'Aurelia',d:'Premium',col:'#7a4bb0',base:180,km:.2,deps:[8.5,12,18.25],max:9000,minSz:3}];
 const RAILC=new Set(['DE','AT','CH','FR','IT','ES','PT','GB','NL','BE','LU','DK','NO','SE','FI','PL','CZ','SK','HU','SI','HR','BA','RS','ME','MK','AL','GR','BG','RO','EE','LV','LT']);
 function railOk(f,t){const a=A[f],b=A[t];if(!a||!b)return false;const tg=x=>(x.tags||[]).includes('island');if(tg(a)||tg(b))return false;
  const c1=apCC(f),c2=apCC(t),eu=RAILC.has(c1)&&RAILC.has(c2),na=['US','CA'].includes(c1)&&['US','CA'].includes(c2);if(!eu&&!na)return false;
  if(['GB'].includes(c1)!==['GB'].includes(c2)&&!['FR','BE','NL','DE'].includes(c1==='GB'?c2:c1))return false;return dist(a,b)*NM_KM<=1200}
-/* nächstes Drehkreuz (Größe 4) als Umsteigeplatz */
-function hubNear(i,ex){const a=A[i];let b=null,bd=1e9;for(const x of APL){if(x.sz<3||x.i===ex||x.i===i)continue;const d=dist(a,x);if(d<bd){bd=d;b=x}}return b?b.i:null}
 function priceF(dep){const h=(dep-now())/HR;return h<24?1.6:h<72?1.25:1}
-function extLegs(al,f,t,k){/* Direktflüge einer fremden Airline an Tag k; Langstrecke nur zwischen großen Plätzen */const d=dist(A[f],A[t]);if(d<60||d>al.max)return[];const ms=d>1500?Math.max(3,al.minSz):al.minSz;if((A[f].sz||1)<ms||(A[t].sz||1)<ms)return[];
- const bm=bmFT(f,t,450)+10,out=[];al.deps.forEach((h,j)=>{if(hsh(al.k+f+t+k+j)<.35&&j)return;const dep=keyMs(k,Math.floor(h),Math.round(h%1*60))+Math.round(hsh(f+t+j)*6)*5*MIN;out.push({kind:'ext',al:al.k,car:al.n,f,t,dep,arr:dep+bm*MIN,km:d*NM_KM})});return out}
 function tripOptions(to,k){const f=myLoc(),t0=Math.max(now()+30*MIN,keyMs(k,0)),t1=keyMs(addDays(k,1),3),R=[];if(!A[to]||to===f)return R;
  /* eigene Airline: direkt oder über die Basis */
  const L=insts(t0,t1+DAY,'dep').filter(x=>x.rid&&!cxReason(x)&&isRel(x)&&x.dep>=t0&&x.dep<t1);
@@ -44,13 +37,8 @@ function tripOptions(to,k){const f=myLoc(),t0=Math.max(now()+30*MIN,keyMs(k,0)),
   else if(x.t===O.hub&&to!==O.hub){const y=L.find(q=>q.f===O.hub&&q.t===to&&q.dep>=x.arr+45*MIN);if(y)R.push({legs:[ownLeg(x),ownLeg(y)],price:0})}}
  /* Allianz-Partner und Mitflug-Abkommen: kostenlos */
  if(typeof allyLegs==='function')for(const x of allyLegs(f,to,t0,t1))R.push({legs:[x],price:0});
- /* fremde Airlines: direkt oder mit Umstieg am nächsten Drehkreuz */
- for(const al of XAL){const pf=k=>Math.round((al.base+al.km*k.km)*priceF(k.dep)/5)*5;
-  for(const x of extLegs(al,f,to,k))if(x.dep>=t0)R.push({legs:[x],price:pf(x)});
-  if(!R.some(r=>r.legs.length===1&&r.legs[0].al===al.k)){const H1=(A[f].sz||1)>=3?f:hubNear(f),H2=(A[to].sz||1)>=3?to:hubNear(to,H1);
-   const paths=[[f,H2,to],[f,H1,to],[f,H1,H2,to]].map(p=>p.filter((x,i)=>x&&(i===0||x!==p[i-1]))).filter(p=>p.length>2&&new Set(p).size===p.length);
-   for(const p of paths){let legs=[],ok=true,tmin=t0;for(let j=0;j<p.length-1;j++){const c=[0,1,2].flatMap(n=>extLegs(al,p[j],p[j+1],addDays(k,n))).find(q=>q.dep>=tmin);if(!c){ok=false;break}legs.push(c);tmin=c.arr+75*MIN}
-    if(ok&&legs[0].dep<t1){R.push({legs,price:Math.round(legs.reduce((q,x)=>q+pf(x),0)*.8/5)*5});break}}}}
+ /* KI-Airlines: direkt oder mit Umstieg an ihren Basen */
+ for(const r of kiTrips(f,to,k,t0,t1))R.push(r);
  /* Bahn */
  if(railOk(f,to)){const km=dist(A[f],A[to])*NM_KM*1.25,h=km/(km<350?95:125)+.75+(km>500?.5:0);for(let hr=6;hr<=21;hr+=km>600?3:2){const dep=keyMs(k,hr,Math.round(hsh(f+to+hr)*5)*10);if(dep<t0)continue;R.push({legs:[{kind:'rail',car:'Bahn',f,t:to,dep,arr:dep+Math.round(h*60)*MIN,km}],price:Math.round((19+km*.13)*(priceF(dep)>1?1.3:1))})}}
  return R.map(r=>Object.assign(r,{dep:r.legs[0].dep,arr:r.legs[r.legs.length-1].arr})).sort((p,q)=>p.arr-q.arr||p.price-q.price).slice(0,14)}
@@ -58,7 +46,7 @@ function tripOptions(to,k){const f=myLoc(),t0=Math.max(now()+30*MIN,keyMs(k,0)),
 /* ---------- Oberfläche ---------- */
 const TRV={to:null,k:null,opts:null};
 const chTxt={S:'<span class="pos">gute Chance</span>',K:'<span class="warn">knapp</span>',J:'<span class="warn">nur Jumpseat</span>',x:'<span class="neg">ausgebucht</span>'};
-function legTxt(x){return x.kind==='own'?`${esc(FNO(x))} · eigene Airline · ${chTxt[x.ch]||''}`:x.kind==='ally'?`${esc(x.fn)} · ${esc(x.car)} (Partner) · ${chTxt[x.ch]||''}`:x.kind==='rail'?'🚆 Bahn':`✈ ${esc(x.car)}`}
+function legTxt(x){return x.kind==='own'?`${esc(FNO(x))} · eigene Airline · ${chTxt[x.ch]||''}`:x.kind==='ally'?`${esc(x.fn)} · ${esc(x.car)} (Partner) · ${chTxt[x.ch]||''}`:x.kind==='rail'?'🚆 Bahn':`✈ ${esc(x.fn?x.fn+' · ':'')}${esc(x.car)}${x.cg?' · <span class="warn">Jumpseat (Kooperation)</span>':kiAgOn(x.al)?' · <span class="pos">Mitarbeitertarif</span>':''}`}
 function tripCard(){const T=O.trip,s=tripState();if(!T)return'';const L=T.legs,last=L[L.length-1];
  return `<section class="card trip"><h3>${s.st==='booked'?'Gebuchte Reise':'Unterwegs'} · ${locName(L[0].f)} → ${locName(last.t)}</h3>
  <ul class="tripl">${L.map((x,i)=>`<li class="${s.i===i&&s.st==='air'?'on':''}">${x.kind==='rail'?'🚆':'✈'} <b>${x.f} → ${x.t}</b> ${fT(x.dep)}–${fH(x.arr)} · ${legTxt(x)}${x.res?` · ${x.res==='S'?'Kabinenplatz':'Jumpseat'}`:''}</li>`).join('')}</ul>
