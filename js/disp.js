@@ -66,16 +66,16 @@ function nightstops(k){const L=led(k.slice(0,7));let c=0;for(const r of serAll()
 /* ---------- Wartung planen ---------- */
 const MXD={A:'A-Check',C:'C-Check',P2F:'Frachterumbau'};
 const mxCost=(a,k)=>k==='A'?ACHK[grpOf(a)]:k==='C'?CCHK[grpOf(a)]:(P2FC[grpOf(a)]||P2FC.N);
-function mxGeom(p){const f=fItem(p.fid),a=fAc(f);if(!a)return null;const mro=p.mro||mroDef(p.k),I=mroInfo(a,p.k,mro);if(mro===O.hub)return{from:p.start,end:p.start+I.dur,blk:[p.start,p.start+I.dur],loc:O.hub,legs:[],I};
+function mxGeom(p){const f=fItem(p.fid),a=fAc(f);if(!a)return null;const H=fHub(f),mro=p.mro||mroDef(p.k,H),I=mroInfo(a,p.k,mro,H);if(mro===H)return{from:p.start,end:p.start+I.dur,blk:[p.start,p.start+I.dur],loc:H,legs:[],I};
  const d=I.d,bm=I.bm,od=p.start,oa=od+bm*MIN,rd=oa+I.dur,ra=rd+bm*MIN;
- const L=d?[{id:`MXP|${p.id}|o`,f:O.hub,t:mro,dep:od,arr:oa,bm,d,fid:p.fid,ferry:1,mxp:1,fn:'9MX'},{id:`MXP|${p.id}|r`,f:mro,t:O.hub,dep:rd,arr:ra,bm,d,fid:p.fid,ferry:1,mxp:1,fn:'9MX'}]:[];
+ const L=d?[{id:`MXP|${p.id}|o`,f:H,t:mro,dep:od,arr:oa,bm,d,fid:p.fid,ferry:1,mxp:1,fn:'9MX'},{id:`MXP|${p.id}|r`,f:mro,t:H,dep:rd,arr:ra,bm,d,fid:p.fid,ferry:1,mxp:1,fn:'9MX'}]:[];
  return{from:od,end:ra,blk:[oa,rd],loc:mro,legs:L,I}}
 const mxpAll=()=>{if(!DCTX)return O.mxp||[];const d=O.draft||{};return(O.mxp||[]).filter(p=>!(d.mxdel||[]).includes(p.id)).concat(d.mxp||[])};
 function mxpTick(t){if(!O.mxp||!O.mxp.length)return false;let ch=false;for(const p of O.mxp.slice()){if(t<p.start)continue;const f=fItem(p.fid);if(f&&!f.mx){startMx(f,p.k,p.to,p.start,p.mro);ch=true}O.mxp=O.mxp.filter(q=>q!==p)}return ch}
 /* Nächste passende Zeit: Flugzeug an der Basis, keine Flüge im Weg, Überführung nicht in Sperrzeiten */
 function mxSlot(fid,k,from,mro){const f=fItem(fid),a=fAc(f);if(!a)return from;const tu=TURNO[grpOf(a)]*MIN;let s=Math.ceil(Math.max(from,f.from)/(30*MIN))*30*MIN;
  const legs=dspLegs(s-2*DAY,s+10*DAY).legs.filter(x=>x.fid===fid&&!x.un).sort((p,q)=>p.dep-q.dep);
- for(let i=0;i<14*48;i++,s+=30*MIN){const g=mxGeom({fid,k,start:s,mro});if(!g)return s;if(legs.some(x=>x.dep<g.end+tu&&x.arr>g.from-tu))continue;const prev=legs.filter(x=>x.arr<=g.from).pop();if(prev&&prev.t!==O.hub)continue;
+ for(let i=0;i<14*48;i++,s+=30*MIN){const g=mxGeom({fid,k,start:s,mro});if(!g)return s;if(legs.some(x=>x.dep<g.end+tu&&x.arr>g.from-tu))continue;const prev=legs.filter(x=>x.arr<=g.from).pop();if(prev&&prev.t!==fHub(f))continue;
   if(g.legs.some(x=>cfSec(x)))continue;return s}return s}
 function mxAuto(f,k){const p={id:nid('MX'),fid:f.id,k,start:mxSlot(f.id,k,now()+30*MIN),auto:1},a=fAc(f),sur=Math.round(mxCost(a,k)*.2);O.mxp=O.mxp||[];O.mxp.push(p);O.money-=sur;led(monthKey(now())).cost.mx+=sur;
  feedU(`${f.reg}: ${MXD[k]} überfällig, automatisch eingeplant ab ${fT(p.start)} (Kurzfristzuschlag ${eur(sur)}).`)}
@@ -95,8 +95,8 @@ const legLocked=x=>x.dep<=now()||!!(O.claims[x.id]&&O.claims[x.id].st!=='rel');
 function dspLegs(t0,t1){const legs=[],blks=[];let k=addDays(dayKey(t0),-2);const end=dayKey(t1);
  for(let i=0;i<24&&k<=end;i++,k=addDays(k,1))for(const r of serAll())for(const x of dayInsts(r,k,true))if(x.arr>t0-DAY&&x.dep<t1+DAY)legs.push(Object.assign({},x,{fid:x.un?null:x.fid}));
  for(const x of mxInsts().concat(O.extra||[]))if(x.arr>t0-DAY&&x.dep<t1+DAY)legs.push(x);
- for(const f of O.fleet)if(f.mx){const m=f.mx,b=m.ra?[m.oa,m.rd]:[m.from,m.until];blks.push({fid:f.id,k:m.k,from:b[0],end:b[1],loc:m.mro||O.hub,act:1,txt:mxName(m)})}
- for(const p of mxpAll()){const g=mxGeom(p);if(!g)continue;blks.push({fid:p.fid,k:p.k,from:g.blk[0],end:g.blk[1],loc:g.loc,p,txt:MXD[p.k]+(g.loc!==O.hub?' · '+(MRO[g.loc]||g.loc):'')});g.legs.forEach(x=>legs.push(x))}
+ for(const f of O.fleet)if(f.mx){const m=f.mx,b=m.ra?[m.oa,m.rd]:[m.from,m.until];blks.push({fid:f.id,k:m.k,from:b[0],end:b[1],loc:m.mro||fHub(f),act:1,txt:mxName(m)})}
+ for(const p of mxpAll()){const g=mxGeom(p);if(!g)continue;blks.push({fid:p.fid,k:p.k,from:g.blk[0],end:g.blk[1],loc:g.loc,p,txt:MXD[p.k]+(!isHub(g.loc)?' · '+(MRO[g.loc]||g.loc):'')});g.legs.forEach(x=>legs.push(x))}
  return{legs,blks}}
 /* Plausibilisierung pro Einzelflug */
 function dspConf(t0,t1){const {legs,blks}=dspLegs(t0,t1),hard=[],soft=[],bad=new Set(),t=now(),WT={};
@@ -105,12 +105,12 @@ function dspConf(t0,t1){const {legs,blks}=dspLegs(t0,t1),hard=[],soft=[],bad=new
   if(f.from>x.dep)add(x,`${f.reg} ist erst ab ${fT(f.from)} da`,1);if(x.rid&&!x.ferry){const r=O.routes.find(q=>q.id===x.rid);if(r&&!rkOk(r,a))add(x,rk(r)==='cargo'?`Frachtstrecke – ${a.icao} ist kein Frachter`:`Passagierstrecke – ${a.icao} ist ein Frachter (dafür eine Frachtstrecke eröffnen)`,1)}if(x.d>a.range*.9)add(x,`Reichweite von ${a.icao} reicht nicht`,1);{const w=wtLim(a,x.f,x.t,x.bm,x.ferry);if(w){if(w.lvl===2)add(x,w.txt||`Piste zu kurz für ${a.icao}`,1);}}
   const c=cfSec(x);if(c)add(x,`${c.what} ${fH(c.at)} in ${c.ap} während der Sperrzeit`,1);else{const s=cfSoft(x);if(s)add(x,`${s.what} in ${s.ap} in der Nachtbeschränkung`,0)}}
  const by={};for(const x of legs)if(x.fid)(by[x.fid]=by[x.fid]||[]).push({s:x.dep,e:x.arr,f:x.f,t:x.t,x});for(const b of blks)(by[b.fid]=by[b.fid]||[]).push({s:b.from,e:b.end,f:b.loc,t:b.loc,b});
- for(const fid in by){const f=fItem(fid),a=fAc(f),tu=a?TURNO[grpOf(a)]*MIN:0,L=by[fid].sort((p,q)=>p.s-q.s);for(let i=1;i<L.length;i++){const p=L[i-1],q=L[i],x=q.x||p.x;if(!x)continue;
+ for(const fid in by){const f=fItem(fid),a=fAc(f),tu=a?TURNO[grpOf(a)]*MIN:0,L=by[fid].sort((p,q)=>p.s-q.s);if(f&&L[0]&&L[0].x&&!L[0].x.mxp&&L[0].f!==fHub(f)&&L[0].x.dep>t0-DAY)add(L[0].x,`${f.reg} ist in ${fHub(f)} stationiert – erst über eine Hub-Strecke oder Überführung nach ${L[0].f} bringen`,0);for(let i=1;i<L.length;i++){const p=L[i-1],q=L[i],x=q.x||p.x;if(!x)continue;
   if(q.s<p.e+(p.x&&q.x?tu:0)){add(x,q.b||p.b?`${f.reg} ist zu der Zeit in der Wartung`:`überschneidet sich auf ${f.reg} mit ${p.x.ferry?'Überführung':FNO(p.x)}`,1);continue}
   if(q.x&&p.t!==q.f)add(q.x,`${f.reg} steht in ${p.t}, nicht in ${q.f} (kein Anschluss)`,1);else if(q.b&&p.x&&p.t!==q.f)add(p.x,`${f.reg} ist zur Wartung nicht in ${q.f}`,1)}}
  {const seen={};for(const x of legs){if(!x.fn||!x.sid)continue;const q=dayKey(x.dep)+'|'+x.fn;if(seen[q]&&seen[q]!==x.sid)add(x,`Flugnummer ${FNO(x)} am selben Tag doppelt`,1);else seen[q]=x.sid}}
  return{hard,soft,bad,wt:WT}}
-function locAt(fid,t,legs){const L=legs.filter(x=>x.fid===fid&&x.arr<=t).sort((p,q)=>p.arr-q.arr);return L.length?L[L.length-1].t:O.hub}
+function locAt(fid,t,legs){const L=legs.filter(x=>x.fid===fid&&x.arr<=t).sort((p,q)=>p.arr-q.arr);return L.length?L[L.length-1].t:fHub(fItem(fid))}
 /* Restzeit bis zum Check am Ende des Zeitraums */
 function remTxt(f,legs,blks,t1){const t=now(),pl=blks.filter(b=>b.fid===f.id&&b.from>t&&b.from<t1).sort((p,q)=>p.from-q.from)[0];if(pl)return `<b class="mxy">${pl.k==='A'?'A-Check':pl.k==='C'?'C-Check':'Umbau'} ${fT(pl.from)}</b>`;
  const L=legs.filter(x=>x.fid===f.id&&x.dep>t&&x.dep<t1).sort((p,q)=>p.dep-q.dep);let a=A_INT-(f.aBh||0),c=C_INT-(f.cBh||0),due=null;for(const x of L){a-=x.bm/60;c-=x.bm/60;if(!due&&(a<0||c<0))due=x.dep}
@@ -120,7 +120,7 @@ function oDisp(){if(!DSP.day)DSP.day=dayKey(now());const t=now(),t0=keyMs(DSP.da
  const legBar=(x,lane)=>{const L=X(x.dep),w=Math.max(8,X(x.arr)-L),lv=x.dep<=t&&x.arr>t,rel=isRel(x),cls=['gbar',x.ferry?'fer':rel?'rel':'pln',x.arr<=t?'done':'',lv?'livebar':'',dChanged(x)?'chg':'',C.bad.has(x.id)?'bad':'',legLocked(x)||!can||x.ferry?'lock':'',DSP.sel===x.id?'sel':''].join(' ');
   const pr=lv?Math.round((t-x.dep)/(x.arr-x.dep)*100):0,lab=x.ferry?(w<60?'Ü':`Überf. ${x.t}`):!x.fn?x.t:(w<62?x.fn:`${x.fn} ${x.t}`);
   return `<div class="${cls}" data-leg="${esc(x.id)}" style="left:${L}px;width:${w}px${lane?`;top:${11+lane*38}px`:''}" title="${esc((x.ferry?'Überführung':FNO(x))+' · '+apFull(x.f)+' → '+apFull(x.t)+' · '+fH(x.dep)+'–'+fH(x.arr))}">${lv?`<i class="gprog" style="width:${pr}%"></i>`:''}${C.bad.has(x.id)?'<b class="gwarn">⚠</b>':''}${(()=>{const r=typeof rosLeg==='function'&&rosLeg(x.id);if(!r)return'';const c=crewList().find(q=>q.uid===r.uid);return c?`<em class="gini">${initials(c.name)}</em>`:''})()}<span>${esc(lab)}${w>92?` <small>${fH(x.dep)}–${fH(x.arr)}</small>`:''}</span></div>`};
- const ground=(fid)=>{const L=legs.filter(x=>x.fid===fid&&!x.un).sort((p,q)=>p.dep-q.dep);let s='';for(let i=1;i<L.length;i++){const p=L[i-1],q=L[i];if(p.t!==q.f||q.dep<=p.arr||p.t===O.hub)continue;const a=p.arr,b=q.dep;if(b<=t0||a>=t1)continue;
+ const ground=(fid)=>{const L=legs.filter(x=>x.fid===fid&&!x.un).sort((p,q)=>p.dep-q.dep);let s='';for(let i=1;i<L.length;i++){const p=L[i-1],q=L[i];if(p.t!==q.f||q.dep<=p.arr||isHub(p.t))continue;const a=p.arr,b=q.dep;if(b<=t0||a>=t1)continue;
   const ns=b-a>=6*HR||dayKey(a)!==dayKey(b),w=X(b)-X(a);s+=`<div class="ggr${ns?' ns':''}" style="left:${X(a)}px;width:${w}px">${w>70?`<span>${p.t} ${ns?'Nightstop ':''}${hm((b-a)/MIN)}</span>`:''}</div>`}return s};
  const blkBar=b=>{const L=X(b.from),w=Math.max(8,X(b.end)-L),dr=b.p&&((d.mxp||[]).includes(b.p));return `<div class="gmx${dr?' chg':''}${b.p?' pl':''}" ${b.p?`data-mxp="${esc(b.p.id)}"`:''} style="left:${L}px;width:${w}px" title="${esc(b.txt+' '+fT(b.from)+'–'+fT(b.end))}"><span>🔧 ${esc(b.txt)}${w>120?` <small>${fH(b.from)}–${fH(b.end)}</small>`:''}</span></div>`};
  let bands='';{let st=t0,sk=null;for(let q=t0;q<=t1;q+=10*MIN){const w=q<t1?cfHit(O.hub,q):null,kk=w?w.k:null;if(kk!==sk){if(sk)bands+=`<i class="gcf ${sk}" style="left:${X(st)}px;width:${X(q)-X(st)}px"></i>`;st=q;sk=kk}}}
@@ -166,12 +166,12 @@ function relSheet(){if(REL.from==null){REL.from=now();REL.to=keyMs(addDays(dayKe
  <div class="sgrid"><label class="small" for="relfrom">Von</label><input type="datetime-local" id="relfrom" value="${dtl(REL.from)}"><label class="small" for="relto">Bis</label><input type="datetime-local" id="relto" value="${dtl(REL.to)}"></div>
  <div class="btns" style="margin:12px 0"><button class="pri" data-a="drelgo"${n?'':' disabled'}>Alle Flüge im Zeitraum freigeben (${n})</button></div>
  <label class="small">Automatisch freigeben <select id="autorel">${[[0,'aus'],[3,'3 Tage im Voraus'],[7,'7 Tage im Voraus'],[14,'14 Tage im Voraus'],[30,'30 Tage im Voraus']].map(([v,l])=>`<option value="${v}"${(O.autoRel||0)===v?' selected':''}>${l}</option>`).join('')}</select></label></div></div>`}
-function mxSheet(){const f0=fItem(MXN.fid)||O.fleet[0];if(!f0)return'';MXN.fid=f0.id;const a=fAc(f0),ks=['A','C'].concat(convKey(a)&&(O.ctype||'pax')!=='pax'?['P2F']:[]);if(!ks.includes(MXN.k))MXN.k='A';if(!MXN.mro||!mroInfo(a,MXN.k,MXN.mro).ok)MXN.mro=mroDef(MXN.k);if(!mroInfo(a,MXN.k,MXN.mro).ok){const ok=[O.hub,...MROS.map(m=>m.i)].find(i=>mroInfo(a,MXN.k,i).ok);if(ok)MXN.mro=ok}if(MXN.start==null)MXN.start=withDraft(()=>mxSlot(f0.id,MXN.k,now()+HR,MXN.mro));
- const g=mxGeom({fid:f0.id,k:MXN.k,start:MXN.start,mro:MXN.mro}),I=mroInfo(a,MXN.k,MXN.mro);
+function mxSheet(){const f0=fItem(MXN.fid)||O.fleet[0];if(!f0)return'';MXN.fid=f0.id;const H=fHub(f0),a=fAc(f0),ks=['A','C'].concat(convKey(a)&&(O.ctype||'pax')!=='pax'?['P2F']:[]);if(!ks.includes(MXN.k))MXN.k='A';if(!MXN.mro||!mroInfo(a,MXN.k,MXN.mro,H).ok)MXN.mro=mroDef(MXN.k,H);if(!mroInfo(a,MXN.k,MXN.mro,H).ok){const ok=[H,...MROS.map(m=>m.i)].find(i=>mroInfo(a,MXN.k,i,H).ok);if(ok)MXN.mro=ok}if(MXN.start==null)MXN.start=withDraft(()=>mxSlot(f0.id,MXN.k,now()+HR,MXN.mro));
+ const g=mxGeom({fid:f0.id,k:MXN.k,start:MXN.start,mro:MXN.mro}),I=mroInfo(a,MXN.k,MXN.mro,H);
  return `<div class="sheet"><div class="sin"><div class="sh"><h3>🔧 Wartung anlegen</h3><button data-a="dsheetx" aria-label="Schließen">×</button></div>
  <div class="sgrid" style="margin-top:8px"><label class="small" for="mxfid">Flugzeug</label><select id="mxfid">${O.fleet.map(q=>`<option value="${q.id}"${q.id===f0.id?' selected':''}>${esc(q.reg)} · ${esc((fAc(q)||{}).icao||'')} · A ${Math.round(A_INT-(q.aBh||0))} h · C ${Math.round(C_INT-(q.cBh||0))} h</option>`).join('')}</select>
  <label class="small" for="mxk">Art</label><select id="mxk">${ks.map(k=>`<option value="${k}"${MXN.k===k?' selected':''}>${k==='A'?'A-Check':k==='C'?'C-Check':'Frachterumbau'}</option>`).join('')}</select>
- <label class="small" for="mxmro">Werft</label><select id="mxmro">${mroOpts(a,MXN.k,MXN.mro)}</select>
+ <label class="small" for="mxmro">Werft</label><select id="mxmro">${mroOpts(a,MXN.k,MXN.mro,H)}</select>
  <label class="small" for="mxst">Beginn</label><input type="datetime-local" id="mxst" value="${dtl(MXN.start)}"></div>
  <p class="small" style="margin:10px 0">${g?`Ende ${fT(g.end)} · Kosten ${eur(I.cost)} · Dauer ${durTxt(I.dur)}${g.legs.length?` · Überführung nach ${esc(MRO[g.loc]||g.loc)} (${I.d} nm, ${dur(I.bm)} je Richtung)`:' · an der Basis'}`:''}</p>
  <div class="btns" style="margin:0"><button data-a="dmxslot">Nächste freie Zeit</button><button class="pri" data-a="dmxadd">In den Entwurf</button></div></div></div>`}
@@ -262,22 +262,22 @@ function dspScroll(){const g=document.querySelector('.gantt');if(!g)return;if(DS
 
 /* ---------- Flugserien: Vorlagen, Anlegen, Wiederholung ---------- */
 const WDN2=['Mo','Di','Mi','Do','Fr','Sa','So'];
-function tplHTML(){if(!O.routes.length)return'';return `<div class="tpls"><b class="small">Vorlagen</b>${O.routes.map(r=>{const a=templAc(r.t,rk(r)),bm=a?bmFT(O.hub,r.t,a.kt):0,bm2=a?bmFT(r.t,O.hub,a.kt):0,ns=serAll().filter(S=>S.rid===r.id).length;
- return `<button class="gtpl" data-tpl="${r.id}" title="${esc(A[O.hub].c+' ⇄ '+A[r.t].c+(apCC(r.t)!=='DE'?' ('+apLand(r.t)+')':''))} · auf ein Flugzeug ziehen oder antippen">${O.hub} ⇄ ${r.t}${rk(r)==='cargo'?' 📦':''} ${rcatB(dist(A[O.hub],A[r.t]))}<small>${dur(bm)} / ${dur(bm2)}${ns?` · ${ns} Uml${ns>1?'äufe':'auf'}`:' · neu'}</small></button>`}).join('')}</div>`}
+function tplHTML(){if(!O.routes.length)return'';return `<div class="tpls"><b class="small">Vorlagen</b>${O.routes.map(r=>{const H=rH(r),a=templAc(r.t,rk(r),H),bm=a?bmFT(H,r.t,a.kt):0,bm2=a?bmFT(r.t,H,a.kt):0,ns=serAll().filter(S=>S.rid===r.id).length;
+ return `<button class="gtpl" data-tpl="${r.id}" title="${esc(A[H].c+' ⇄ '+A[r.t].c+(apCC(r.t)!=='DE'?' ('+apLand(r.t)+')':''))} · auf ein Flugzeug ziehen oder antippen">${H} ⇄ ${r.t}${rk(r)==='cargo'?' 📦':''}${hubLink(r)?' 🏠':''} ${rcatB(dist(A[H],A[r.t]))}<small>${dur(bm)} / ${dur(bm2)}${ns?` · ${ns} Uml${ns>1?'äufe':'auf'}`:' · neu'}</small></button>`}).join('')}</div>`}
 const SER={};
-function serOpen(o){if(o&&o.rid&&!o.fid){const r=O.routes.find(q=>q.id===o.rid),f=r&&O.fleet.find(q=>{const b=fAc(q);return b&&rkOk(r,b)});if(f)o.fid=f.id}Object.assign(SER,{mode:'new',sid:null,rid:null,fn:null,lay:0,chg:null,fid:O.fleet[0]?O.fleet[0].id:'',k:DSP.day||dayKey(now()),dep:'07:00',rep:'wd',wd:null,from:null,to:'',dates:[],cm:0},o);if(!SER.wd)SER.wd=[WDI(SER.k)];if(!SER.from)SER.from=SER.k;if(SER.rep==='dates'&&!SER.dates.length)SER.dates=[SER.k];DSP.sheet='ser';DSP.sel=null;DSP.pend=null}
-function serTmp(){const r=O.routes.find(q=>q.id===SER.rid);if(!r)return null;return{id:SER.sid||'TMP',rid:r.id,t:r.t,fn:SER.fn||null,fid:SER.fid||null,dep:SER.dep,lay:SER.lay||0,wd:SER.rep==='wd'?SER.wd.slice().sort():null,dates:SER.rep==='dates'?SER.dates.slice().sort():null,from:SER.rep==='wd'?SER.from:(SER.dates.slice().sort()[0]||SER.k),to:SER.rep==='wd'?(SER.to||null):(SER.dates.slice().sort().pop()||SER.k),chg:SER.chg||[]}}
+function serOpen(o){if(o&&o.rid&&!o.fid){const r=O.routes.find(q=>q.id===o.rid),f=r&&O.fleet.find(q=>{const b=fAc(q);return b&&rkOk(r,b)});if(f)o.fid=f.id}Object.assign(SER,{mode:'new',sid:null,rid:null,fn:null,lay:0,chg:null,fid:O.fleet[0]?O.fleet[0].id:'',k:DSP.day||dayKey(now()),dep:'07:00',dir:'',rep:'wd',wd:null,from:null,to:'',dates:[],cm:0},o);if(!SER.wd)SER.wd=[WDI(SER.k)];if(!SER.from)SER.from=SER.k;if(SER.rep==='dates'&&!SER.dates.length)SER.dates=[SER.k];DSP.sheet='ser';DSP.sel=null;DSP.pend=null}
+function serTmp(){const r=O.routes.find(q=>q.id===SER.rid);if(!r)return null;return{id:SER.sid||'TMP',rid:r.id,t:r.t,dir:hubLink(r)&&SER.dir?SER.dir:undefined,fn:SER.fn||null,fid:SER.fid||null,dep:SER.dep,lay:SER.lay||0,wd:SER.rep==='wd'?SER.wd.slice().sort():null,dates:SER.rep==='dates'?SER.dates.slice().sort():null,from:SER.rep==='wd'?SER.from:(SER.dates.slice().sort()[0]||SER.k),to:SER.rep==='wd'?(SER.to||null):(SER.dates.slice().sort().pop()||SER.k),chg:SER.chg||[]}}
 function nextFn(rid){const r=O.routes.find(q=>q.id===rid),used=new Set((O.series||[]).concat((O.draft||{}).sadd||[]).filter(S=>S.fn).map(S=>+S.fn));let f=r.fn;while(used.has(f)||used.has(f+1)||used.has(f-1))f+=2;return f}
 function serPreview(){const S=serTmp();if(!S)return{n:0,hard:0};const d=draft(),bak=d.sadd.slice(),bakRt=d.rt[S.id];if(SER.mode==='edit'){d.rt[S.id]=Object.assign({},d.rt[S.id]||{},{wd:S.wd,dates:S.dates,from:S.from,to:S.to})}else d.sadd.push(S);
- try{const t=now(),k0=S.from>dayKey(t)?S.from:dayKey(t),t0=keyMs(k0,0),t1=t0+28*DAY,L=withDraft(()=>dspLegs(t0,t1).legs.filter(x=>x.sid===S.id&&x.f===O.hub&&x.dep>=t0&&x.dep<t1)),C=withDraft(()=>dspConf(t0,t1));return{n:L.length,hard:C.hard.filter(c=>c.key.startsWith(S.id+'|')).length}}
+ try{const t=now(),k0=S.from>dayKey(t)?S.from:dayKey(t),t0=keyMs(k0,0),t1=t0+28*DAY,L=withDraft(()=>dspLegs(t0,t1).legs.filter(x=>x.sid===S.id&&(x.f===rHid(S.rid)||S.dir==='r')&&x.dep>=t0&&x.dep<t1)),C=withDraft(()=>dspConf(t0,t1));return{n:L.length,hard:C.hard.filter(c=>c.key.startsWith(S.id+'|')).length}}
  finally{d.sadd=bak;if(SER.mode==='edit'){if(bakRt===undefined)delete d.rt[S.id];else d.rt[S.id]=bakRt}if(!draftN())O.draft=null}}
 function serCal(){const p=lp(now());let y=p.y,m=p.m+SER.cm;while(m>12){m-=12;y++}const first=`${y}-${pad(m)}-01`,days=new Date(Date.UTC(y,m,0)).getUTCDate(),w0=WDI(first),MN=['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];let c='';for(let i=0;i<w0;i++)c+='<i></i>';
  for(let d=1;d<=days;d++){const k=`${y}-${pad(m)}-${pad(d)}`;c+=`<button type="button" data-a="dserday" data-id="${k}" class="${SER.dates.includes(k)?'on':''}${k<dayKey(now())?' past':''}"${k<dayKey(now())?' disabled':''}>${d}</button>`}
  return `<div class="scal"><div class="mhead"><button type="button" data-a="dsercm" data-id="-1"${SER.cm<=0?' disabled':''}>‹</button><b>${MN[m-1]} ${y}</b><button type="button" data-a="dsercm" data-id="1"${SER.cm>=5?' disabled':''}>›</button></div><div class="scg">${WDN2.map(w=>`<em>${w}</em>`).join('')}${c}</div></div>`}
 function serSheet(){const r=O.routes.find(q=>q.id===SER.rid);if(!r)return'';const pv=serPreview(),ed=SER.mode==='edit';
- return `<div class="sheet"><div class="sin"><div class="sh"><h3>${ed?'Umlauf bearbeiten':'Neuer Umlauf'} · ${O.hub} ⇄ ${r.t} ${rcatB(dist(A[O.hub],A[r.t]))}</h3><button data-a="dsheetx" aria-label="Schließen">×</button></div>
+ return `<div class="sheet"><div class="sin"><div class="sh"><h3>${ed?'Umlauf bearbeiten':'Neuer Umlauf'} · ${rH(r)} ⇄ ${r.t} ${rcatB(dist(A[rH(r)],A[r.t]))}</h3><button data-a="dsheetx" aria-label="Schließen">×</button></div>
  ${ed?'':`<div class="sgrid" style="margin-top:8px"><label class="small" for="serfid">Flugzeug</label><select id="serfid"><option value="">ohne (offene Flüge)</option>${O.fleet.map(q=>`<option value="${q.id}"${q.id===SER.fid?' selected':''}>${esc(q.reg)} · ${esc((fAc(q)||{}).icao||'')}</option>`).join('')}</select>
- <label class="small" for="serdep">Abflug ${O.hub}</label><input type="time" id="serdep" value="${SER.dep}"></div>`}
+ <label class="small" for="serdep">Abflug ${SER.dir==='r'?r.t:rH(r)}</label><input type="time" id="serdep" value="${SER.dep}"></div>${hubLink(r)?`<div class="seg" style="margin:10px 0 0">${[['','Hin und zurück'],['o',`nur ${rH(r)} → ${r.t}`],['r',`nur ${r.t} → ${rH(r)}`]].map(([v,n])=>`<button type="button" data-a="dserdir" data-id="${v}"${(SER.dir||'')===v?' class="on"':''}>${n}</button>`).join('')}</div><p class="small" style="margin:4px 0 0">Hub-Strecke: Mit „nur hin“ bleibt das Flugzeug am anderen Hub und kann dort Umläufe fliegen.</p>`:''}`}
  <div class="seg" style="margin:12px 0 8px"><button data-a="dserrep" data-id="wd"${SER.rep==='wd'?' class="on"':''}>Wochentage</button><button data-a="dserrep" data-id="dates"${SER.rep==='dates'?' class="on"':''}>Einzelne Daten</button></div>
  ${SER.rep==='wd'?`<div class="wdsel">${WDN2.map((w,i)=>`<button type="button" data-a="dserwd" data-id="${i}"${SER.wd.includes(i)?' class="on"':''}>${w}</button>`).join('')}</div>
  <div class="sgrid" style="margin-top:8px"><label class="small" for="serfrom">Ab</label><input type="date" id="serfrom" value="${SER.from}"><label class="small" for="serto">Bis</label><input type="date" id="serto" value="${SER.to||''}" placeholder="offen"></div><p class="small" style="margin:4px 0 0">„Bis“ leer lassen = ohne Ende.</p>`:serCal()}
@@ -294,7 +294,8 @@ function serAct(a,id){switch(a){
  case'dserday':SER.dates=SER.dates.includes(id)?SER.dates.filter(q=>q!==id):SER.dates.concat(id);break;
  case'dsercm':SER.cm=clamp(SER.cm+ +id,0,5);break;
  case'dsersave':serSave();break;
- case'dseredit':{const x=selLeg();if(!x)break;const S=withDraft(()=>serAll()).find(q=>q.id===x.sid);if(!S)break;const R=withDraft(()=>serEff(S,dayKey(x.dep)));serOpen({mode:'edit',sid:S.id,rid:S.rid,fn:S.fn,fid:R.fid,dep:R.dep,lay:R.lay,chg:S.chg,rep:R.dates?'dates':'wd',wd:R.wd?R.wd.slice():[],dates:R.dates?R.dates.slice():[],from:R.from,to:R.to||'',k:dayKey(x.dep)});break}
+ case'dserdir':SER.dir=id;break;
+ case'dseredit':{const x=selLeg();if(!x)break;const S=withDraft(()=>serAll()).find(q=>q.id===x.sid);if(!S)break;const R=withDraft(()=>serEff(S,dayKey(x.dep)));serOpen({mode:'edit',sid:S.id,rid:S.rid,dir:S.dir||'',fn:S.fn,fid:R.fid,dep:R.dep,lay:R.lay,chg:S.chg,rep:R.dates?'dates':'wd',wd:R.wd?R.wd.slice():[],dates:R.dates?R.dates.slice():[],from:R.from,to:R.to||'',k:dayKey(x.dep)});break}
  case'dserdx':{const x=selLeg();if(!x||!x.sid)break;const k=dayKey(x.dep);Object.assign(DEL,{key:x.id,m:'day',from:k,to:''});DSP.sheet='del';DSP.sel=null;break}
  case'dserdm':DEL.m=id;break;
  case'dserdun':if(DEL.undo){O.draft=JSON.parse(DEL.undo);DEL.undo=null;saveAll();toast('Löschen rückgängig gemacht.')}break;
@@ -323,7 +324,7 @@ function delPlan(){const p=String(DEL.key||'').split('|'),sid=p[0],k=p[1],out=p[
  const lock=legs.filter(legLocked),L=legs.filter(x=>!legLocked(x)),rel=L.filter(x=>(O.rel||{})[x.id]&&x.dep>now()),comp=rel.reduce((a,x)=>{const e=econX(x);return a+(e.pax||Math.round((e.kg||0)/1000))*120},0);
  return{S,sid,k,out,days,L,lock,rel,comp,ends,dates,whole}}
 function delSheet(){const P=delPlan();if(!P)return'';const S=P.S,M=[['flight','Nur dieser Flug'],['day','Umlauf an diesem Tag'],['range','Umlauf im Zeitraum'],['all','Umlauf komplett']];
- return `<div class="sheet"><div class="sin"><div class="sh"><h3>Löschen · ${O.hub} ⇄ ${S.t}</h3><button data-a="dsheetx" aria-label="Schließen">×</button></div>
+ return `<div class="sheet"><div class="sin"><div class="sh"><h3>Löschen · ${rHid(S.rid)} ⇄ ${S.t}</h3><button data-a="dsheetx" aria-label="Schließen">×</button></div>
  <p class="small" style="margin:4px 0 10px">${fDay(P.k)} · ${S.fn?O.air.icao+S.fn+'/'+(+S.fn+1):'noch ohne Flugnummer'}</p>
  <div class="seg" style="flex-wrap:wrap;margin:0 0 10px">${M.map(([m,n])=>`<button data-a="dserdm" data-id="${m}"${DEL.m===m?' class="on"':''}>${n}</button>`).join('')}</div>
  ${DEL.m==='range'?`<div class="sgrid"><label class="small" for="delfrom">Von</label><input type="date" id="delfrom" value="${DEL.from||P.k}"><label class="small" for="delto">Bis</label><input type="date" id="delto" value="${DEL.to||''}"></div><p class="small">„Bis“ leer lassen = der Umlauf endet vor „Von“.</p>`:''}
