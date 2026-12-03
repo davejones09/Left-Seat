@@ -21,20 +21,20 @@ function buildPairings(t0,t1){const legs=insts(t0-DAY,t1+2*DAY,'dep').filter(x=>
  const P=[];for(const fid in by){const L=by[fid];let duty=null,pair=null;
   const close=()=>{if(duty){pair.duties.push(duty);duty=null}};
   for(const x of L){const rep=x.dep-60*MIN;
-   if(duty){const last=duty.legs[duty.legs.length-1],gap=x.dep-last.arr,fdp=x.arr+30*MIN-duty.start;if(x.f===last.t&&gap<=3*HR&&fdp<=maxFDP(duty.start,duty.legs.length+1))duty.legs.push(x);else{close();if(last.t===O.hub){P.push(pair);pair=null}}}
-   if(!duty){if(!pair){if(x.f!==O.hub)continue;pair={fid,duties:[]}}duty={start:rep,legs:[x]}}}
+   if(duty){const last=duty.legs[duty.legs.length-1],gap=x.dep-last.arr,fdp=x.arr+30*MIN-duty.start;if(x.f===last.t&&gap<=3*HR&&fdp<=maxFDP(duty.start,duty.legs.length+1))duty.legs.push(x);else{close();if(isHub(last.t)){P.push(pair);pair=null}}}
+   if(!duty){if(!pair){if(!isHub(x.f))continue;pair={fid,duties:[]}}duty={start:rep,legs:[x]}}}
   close();if(pair&&pair.duties.length)P.push(pair)}
  /* Umläufe an der Basis zu längeren Diensten zusammenlegen: Ziel 4 Flüge, höchstens 6; Flugzeugwechsel an der Basis ab 45 min */
- const one=P.filter(p=>p.duties.length===1&&p.duties[0].legs[p.duties[0].legs.length-1].t===O.hub).sort((p,q)=>p.duties[0].legs[0].dep-q.duties[0].legs[0].dep),used=new Set(),M=[];
+ const one=P.filter(p=>p.duties.length===1&&p.duties[0].legs[p.duties[0].legs.length-1].t===p.duties[0].legs[0].f).sort((p,q)=>p.duties[0].legs[0].dep-q.duties[0].legs[0].dep),used=new Set(),M=[];
  const tyOf=L=>new Set(L.map(x=>fItem(x.fid).key));
  for(const a of one){if(used.has(a))continue;used.add(a);const d={start:a.duties[0].start,legs:a.duties[0].legs.slice()};
   for(;;){const last=d.legs[d.legs.length-1],n=d.legs.length,bm=d.legs.reduce((s,x)=>s+x.bm,0),ty=tyOf(d.legs);if(n>=6)break;
-   const C=one.filter(b=>{if(used.has(b))return false;const L=b.duties[0].legs,f=L[0],gap=f.dep-last.arr,mc=(f.fid===last.fid?30:45)*MIN;if(gap<mc||gap>4*HR)return false;if(n>=4&&(gap>90*MIN||bm+L.reduce((s,x)=>s+x.bm,0)>6*60))return false;
+   const C=one.filter(b=>{if(used.has(b))return false;const L=b.duties[0].legs,f=L[0];if(f.f!==last.t)return false;const gap=f.dep-last.arr,mc=(f.fid===last.fid?30:45)*MIN;if(gap<mc||gap>4*HR)return false;if(n>=4&&(gap>90*MIN||bm+L.reduce((s,x)=>s+x.bm,0)>6*60))return false;
     return L[L.length-1].arr+30*MIN-d.start<=maxFDP(d.start,n+L.length)&&n+L.length<=6}).sort((p,q)=>{const sp=[...tyOf(p.duties[0].legs)].every(k=>ty.has(k))?0:1,sq=[...tyOf(q.duties[0].legs)].every(k=>ty.has(k))?0:1;return sp-sq||p.duties[0].legs[0].dep-q.duties[0].legs[0].dep});
    if(!C.length||n>=4&&!C.length)break;const b=C[0];used.add(b);d.legs.push(...b.duties[0].legs);if(d.legs.length>=4&&!(d.legs.length<6))break}
   M.push({fid:d.legs[0].fid,duties:[d]})}
  P.splice(0,P.length,...P.filter(p=>!one.includes(p)),...M);
- for(const p of P){p.duties.forEach(d=>{d.end=d.legs[d.legs.length-1].arr+30*MIN;d.bm=d.legs.reduce((s,x)=>s+x.bm,0);d.at=d.legs[d.legs.length-1].t});p.start=p.duties[0].start;p.end=p.duties[p.duties.length-1].end;p.bm=p.duties.reduce((s,d)=>s+d.bm,0);p.types=[...new Set(p.duties.flatMap(d=>d.legs.map(x=>fItem(x.fid).key)))]}
+ for(const p of P){p.duties.forEach(d=>{d.end=d.legs[d.legs.length-1].arr+30*MIN;d.bm=d.legs.reduce((s,x)=>s+x.bm,0);d.at=d.legs[d.legs.length-1].t});p.hub=p.duties[0].legs[0].f;p.endAt=p.duties[p.duties.length-1].at;p.start=p.duties[0].start;p.end=p.duties[p.duties.length-1].end;p.bm=p.duties.reduce((s,d)=>s+d.bm,0);p.types=[...new Set(p.duties.flatMap(d=>d.legs.map(x=>fItem(x.fid).key)))]}
  return P.filter(p=>p.start>=t0-HR&&p.start<t1).sort((p,q)=>p.start-q.start)}
 /* Passt ein Dienst in die Verfügbarkeit? (deutsche Zeit, Tagesfenster des Starttags) */
 function avOk(c,d){const av=avOf(c),a=lp(d.start),w=WDI(dayKey(d.start)),win=av[w];if(!win)return false;const s=a.h*60+a.mi,len=Math.round((d.end-d.start)/MIN);return s>=win[0]&&s+len<=Math.max(win[1],win[0])+(win[1]>=1440?720:0)}
@@ -42,7 +42,7 @@ function avOk(c,d){const av=avOf(c),a=lp(d.start),w=WDI(dayKey(d.start)),win=av[
 /* „aus Nacht“: Dienst vom Vortag endet nach Mitternacht */
 const aNof=(L,k)=>L.find(d=>d.k<k&&d.end>keyMs(k,0)&&!d.ns);
 const SHN={F:'Früh',T:'Tag',S:'Spät',N:'Nacht'};
-const shiftOf=p=>{if(p.duties.length>1||p.duties.some(d=>d.at!==O.hub))return'N';const a=lp(p.start),m=a.h*60+a.mi;return m<=480?'F':m<=840?'T':m<=1200?'S':'N'};
+const shiftOf=p=>{if(p.duties.length>1||p.duties.some(d=>!isHub(d.at)))return'N';const a=lp(p.start),m=a.h*60+a.mi;return m<=480?'F':m<=840?'T':m<=1200?'S':'N'};
 const wkIdx=k=>Math.floor((Math.floor(keyMs(k,12)/DAY)+3)/7);
 const shB=s=>s?`<span class="shb sh${s}" title="${SHN[s]}dienst">${s}</span>`:'';
 function genRoster(fromK,days){const t0=keyMs(fromK,0),t1=keyMs(addDays(fromK,days),0),P=buildPairings(t0,t1),C=crewList().filter(c=>c.rt.length),st={};
@@ -50,7 +50,7 @@ function genRoster(fromK,days){const t0=keyMs(fromK,0),t1=keyMs(addDays(fromK,da
  P.forEach(p=>{p.sh=shiftOf(p);p.k=dayKey(p.start)});
  const kinds=['F','T','S','N'].filter(q=>P.some(p=>p.sh===q)),free=C.filter(c=>!c.ws).map(c=>c.uid).sort();
  const target=(c,k)=>c.ws||(kinds.length?kinds[(free.indexOf(c.uid)+wkIdx(k))%kinds.length]:null);
- const fits=(c,p)=>{if(!p.duties.every((d,i)=>!i||d.start-p.duties[i-1].end>=10*HR))return false;if(!p.types.every(k=>c.rt.includes(k)))return false;const s=st[c.uid];
+ const fits=(c,p)=>{if(homeOf(c.uid)!==(p.hub||O.hub))return false;if(!p.duties.every((d,i)=>!i||d.start-p.duties[i-1].end>=10*HR))return false;if(!p.types.every(k=>c.rt.includes(k)))return false;const s=st[c.uid];
   if(s.iv.some(([a,b])=>p.start<b+12*HR&&p.end+12*HR>a))return false;if(!p.duties.every(d=>avOk(c,d)))return false;
   const ds=new Set(s.days);p.duties.forEach(d=>{ds.add(dayKey(d.start));ds.add(dayKey(d.end-MIN))});if(ds.size>days*5/7+.01)return false;
   const sorted=[...ds].sort();let run=1;for(let i=1;i<sorted.length;i++){run=sorted[i]===addDays(sorted[i-1],1)?run+1:1;if(run>6)return false}return true};
@@ -62,7 +62,7 @@ function genRoster(fromK,days){const t0=keyMs(fromK,0),t1=keyMs(addDays(fromK,da
   /* 2. Durchgang: Rest an alle, die können – wer die Schichtart bisher am seltensten hatte, zuerst */
   for(const p of L){if(p.done)continue;const ok=C.filter(c=>fits(c,p)).sort((a,b)=>(st[a.uid].cnt[p.sh]-st[b.uid].cnt[p.sh])*600+(st[a.uid].bm-st[b.uid].bm)/60);if(ok.length)take(ok[0],p)}}
  const open=P.filter(p=>!p.done);
- const duties=[];for(const {uid,p} of assigned)p.duties.forEach((d,i)=>duties.push({uid,k:dayKey(d.start),sh:p.sh,start:d.start,end:d.end,bm:d.bm,at:d.at,ns:d.at!==O.hub,legs:d.legs.map(x=>({id:x.id,fn:x.fn,f:x.f,t:x.t,dep:x.dep,arr:x.arr,bm:x.bm,d:x.d,fid:x.fid}))}));
+ const duties=[];for(const {uid,p} of assigned)p.duties.forEach((d,i)=>duties.push({uid,k:dayKey(d.start),sh:p.sh,start:d.start,end:d.end,bm:d.bm,at:d.at,ns:!isHub(d.at),back:i===p.duties.length-1&&d.at!==p.hub&&isHub(d.at)?p.hub:null,legs:d.legs.map(x=>({id:x.id,fn:x.fn,f:x.f,t:x.t,dep:x.dep,arr:x.arr,bm:x.bm,d:x.d,fid:x.fid}))}));
  O.ros={from:fromK,days,gen:now(),by:O.pilot,duties:duties.sort((a,b)=>a.start-b.start),open:open.length};feed(now(),`Schichtplan ${fDay(fromK)}–${fDay(addDays(fromK,days-1))} erstellt: ${duties.length} Dienste${open.length?`, ${open.length} Umläufe bleiben bei Firmen-Crews`:''}.`);return O.ros}
 const shCnt=(R,uid)=>{const c={F:0,T:0,S:0,N:0,aN:0};let prev=null;const L=R.duties.filter(d=>d.uid===uid);for(const d of L){if(d.sh&&!(prev&&prev.ns))c[d.sh]++;prev=d}for(let n=0;n<R.days;n++){const k=addDays(R.from,n);if(!L.some(d=>d.k===k)&&aNof(L,k))c.aN++}return c};
 const rosLeg=id=>{const R=O.ros;if(!R)return null;for(const d of R.duties)for(const x of d.legs)if(x.id===id)return d;return null};
@@ -80,9 +80,10 @@ function rosHTML(){const C=crewList(),R=O.ros,me=myUid();if(!ROS.view)ROS.view=m
   <p class="small" id="rtx-${esc(c.uid)}" style="margin:4px 0 8px">Typenberechtigungen: ${c.rt.length?c.rt.map(k=>esc(rtLab(k))).join(', '):'<span class="warn">noch keine</span>'}</p>
   ${ed?`<details><summary class="small">Berechtigungen bearbeiten</summary><div class="rtl">${rtTypes().map(({k,a})=>`<label class="chk small"><input type="checkbox" data-rt="${c.uid}" value="${k}"${c.rt.includes(k)?' checked':''}> ${esc(acName(a))}</label>`).join('')}</div></details>
   <details><summary class="small">Verfügbarkeit</summary><div class="avl">${WDN2.map((w,i)=>`<div class="avr"><b>${w}</b><label class="chk small"><input type="checkbox" data-avon="${c.uid}|${i}"${av[i]?' checked':''}> verfügbar</label>${av[i]?`<input type="time" data-avf="${c.uid}|${i}" value="${hhmm(av[i][0])}"><span>–</span><input type="time" data-avt="${c.uid}|${i}" value="${av[i][1]>=1440?'23:59':hhmm(av[i][1])}">`:''}</div>`).join('')}</div><p class="small">Ein Dienst muss im Fenster seines Starttags beginnen und enden.</p></details>
+  ${hubsAll().length>1?`<label class="small" style="display:flex;gap:8px;align-items:center;margin-top:8px">Stationiert in <select data-chub="${c.uid}"${myRole()==='owner'||myRole()==='co'?'':' disabled'}>${hubsAll().map(h=>`<option value="${h}"${homeOf(c.uid)===h?' selected':''}>${h} · ${esc(A[h].c)}</option>`).join('')}</select></label>`:''}
   <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:8px">Wunschschicht <select data-ws="${c.uid}">${[['','egal (Wechsel)'],['F','lieber Früh'],['T','lieber Tag'],['S','lieber Spät'],['N','lieber Nacht']].map(([v,n])=>`<option value="${v}"${c.ws===v?' selected':''}>${n}</option>`).join('')}</select></label>`:`<p class="small">Wunschschicht: ${c.ws?SHN[c.ws]:'egal'}</p>`}</section>`}).join('');
  let plan='';if(R){const mine=R.duties.map((d,i)=>Object.assign({i},d)).filter(d=>ROS.view==='*'||d.uid===ROS.view),bm=mine.reduce((s,d)=>s+d.bm,0),dh=mine.reduce((s,d)=>s+(d.end-d.start)/MIN,0);
-  const rows=[];for(let n=0;n<R.days;n++){const k=addDays(R.from,n),ds=mine.filter(d=>d.k===k);rows.push(ds.length?ds.map(d=>`<tr><td><b>${fDay(k)}</b> ${shB(d.sh)}</td><td>${fH(d.start)}</td><td>${d.legs.map((x,i,a)=>`${i&&a[i-1].fid!==x.fid?`<span class="small warn">↪ Wechsel auf ${esc((fItem(x.fid)||{}).reg||'')}</span><br>`:''}<b>${esc(FNO(x))}</b> ${x.f}→${x.t} ${fH(x.dep)}–${fH(x.arr)}<br><span class="small">${esc(legAc(x))}</span>`).join('<br>')}${d.ns?`<br><span class="small warn">Nightstop ${d.at}</span>`:''}</td><td>${fH(d.end)}</td><td class="num">${hm((d.end-d.start)/MIN)}</td><td class="num">${hm(d.bm)}</td>
+  const rows=[];for(let n=0;n<R.days;n++){const k=addDays(R.from,n),ds=mine.filter(d=>d.k===k);rows.push(ds.length?ds.map(d=>`<tr><td><b>${fDay(k)}</b> ${shB(d.sh)}</td><td>${fH(d.start)}</td><td>${d.legs.map((x,i,a)=>`${i&&a[i-1].fid!==x.fid?`<span class="small warn">↪ Wechsel auf ${esc((fItem(x.fid)||{}).reg||'')}</span><br>`:''}<b>${esc(FNO(x))}</b> ${x.f}→${x.t} ${fH(x.dep)}–${fH(x.arr)}<br><span class="small">${esc(legAc(x))}</span>`).join('<br>')}${d.ns?`<br><span class="small warn">Nightstop ${d.at}</span>`:''}${d.back?`<br><span class="small">↩ Rückreise ${d.at} → ${d.back} als Gastflug (wird automatisch gebucht)</span>`:''}</td><td>${fH(d.end)}</td><td class="num">${hm((d.end-d.start)/MIN)}</td><td class="num">${hm(d.bm)}</td>
    <td>${(oc('staff')||d.uid===me)&&crewList().length>1?`<select data-give="${d.i}"><option value="">abgeben an …</option>${crewList().filter(c=>c.uid!==d.uid).map(c=>`<option value="${c.uid}">${esc(c.name)}</option>`).join('')}</select>`:''}</td></tr>`).join(''):(()=>{const an=ROS.view!=='*'&&aNof(mine,k);return an?`<tr class="free"><td><b>${fDay(k)}</b></td><td colspan="6"><b class="shN-t">a.N.</b> <span class="small">aus Nacht, Check-out ${fH(an.end)}</span></td></tr>`:`<tr class="free"><td><b>${fDay(k)}</b></td><td colspan="6"><b>FREI</b></td></tr>`})())}
   plan=`<div class="dsph" style="margin-top:18px"><div class="seg">${crewList().map(c=>`<button data-a="rosv" data-id="${c.uid}"${ROS.view===c.uid?' class="on"':''}>${esc(c.name)}</button>`).join('')}${crewList().length>1?`<button data-a="rosv" data-id="*"${ROS.view==='*'?' class="on"':''}>Alle</button>`:''}</div><span class="dspc"><button class="pri" data-a="rospdf"${ROS.view==='*'?' disabled':''}>Als PDF herunterladen</button><button data-a="rosprint">Druckansicht</button></span></div>
   <p class="small">Zeitraum ${fDay(R.from)}–${fDay(addDays(R.from,R.days-1))} · erstellt ${fT(R.gen)}${R.by?' von '+esc(R.by):''} · ${hm(bm)} Block, ${hm(dh)} Dienst${R.open?` · ${R.open} Umläufe ohne Echtspieler (Firmen-Crews)`:''}</p>
@@ -141,6 +142,7 @@ document.addEventListener('change',e=>{if(SH.mode!=='own'||!O)return;const t=e.t
  if(ds.rt){if(!canEditCrew(ds.rt))return;LASTEDIT=Date.now();const x=crewx(ds.rt);x.rt=t.checked?[...new Set(x.rt.concat(t.value))]:x.rt.filter(k=>k!==t.value);saveAll();const p=document.getElementById('rtx-'+ds.rt);if(p)p.innerHTML='Typenberechtigungen: '+(x.rt.length?x.rt.map(k=>esc(rtLab(k))).join(', '):'<span class="warn">noch keine</span>')}
  else if(ds.avon||ds.avf||ds.avt){const[u,i]=(ds.avon||ds.avf||ds.avt).split('|');if(!canEditCrew(u))return;const x=crewx(u);x.av=x.av||AVDEF();const w=+i;
   LASTEDIT=Date.now();if(ds.avon)x.av[w]=t.checked?[0,1440]:null;else if(x.av[w]){if(ds.avf)x.av[w][0]=mm(t.value);else x.av[w][1]=t.value==='23:59'?1440:mm(t.value)}saveAll();if(ds.avon)render()}
+ else if(ds.chub!==undefined&&t.tagName==='SELECT'){if(!(myRole()==='owner'||myRole()==='co'))return;crewx(ds.chub).hub=t.value;saveAll();render()}
  else if(ds.ws!==undefined&&t.tagName==='SELECT'){if(!canEditCrew(ds.ws))return;LASTEDIT=Date.now();crewx(ds.ws).ws=t.value;saveAll()}
  else if(t.id==='rosk'){ROS.k=t.value||ROS.k}else if(t.id==='rosd'){ROS.days=+t.value}
  else if(ds.give){if(t.value){rosGive(+ds.give,t.value);saveAll();render()}}

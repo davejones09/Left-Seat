@@ -5,7 +5,7 @@ const NM_KM=1.852;
 const RCAT={K:{n:'Kurzstrecke',s:'Kurz'},M:{n:'Mittelstrecke',s:'Mittel'},L:{n:'Langstrecke',s:'Lang'}};
 const rcat=nm=>{const km=nm*NM_KM;return km<=1500?'K':km<=4000?'M':'L'};
 const rcatB=nm=>{const k=rcat(nm);return `<span class="rcb rc${k}" title="${RCAT[k].n} · ${Math.round(nm*NM_KM).toLocaleString('de-DE')} km">${RCAT[k].s}</span>`};
-const rcatOfR=r=>rcat(dist(A[O.hub],A[r.t]));
+const rcatOfR=r=>rcat(dist(A[rH(r)],A[r.t]));
 const APSZ={1:'Regional',2:'National',3:'International',4:'Drehkreuz'};
 const apSz=ap=>APSZ[clamp(ap.sz||1,1,4)];
 
@@ -27,9 +27,9 @@ function wtLim(a,f,t,bm,ferry){if(!a||!A[f]||!A[t]||!a.mtow||!a.oew)return null;
  if(empty)txt=`Piste in ${b.ap||f} zu kurz für ${a.icao}, auch leer`;else if(lvl===2)txt+=' (unter 30 % Zuladung)';
  return{tow,lw,zfw,pay,full,frac,maxPax,maxKg,seats,tight,lvl,txt,bind:b.k,rwyLim:b.k==='tow'&&b.rw||b.k==='lw'&&b.rw}}
 /* Beide Richtungen einer Strecke; schlechtere zählt */
-function rtFeas(a,t,hub){hub=hub||O.hub;if(!a||!A[t])return null;const o=wtLim(a,hub,t,bmFT(hub,t,a.kt)),r=wtLim(a,t,hub,bmFT(t,hub,a.kt));if(!o||!r)return null;
+function rtFeas(a,t,hub){hub=hub||curH();if(!a||!A[t])return null;const o=wtLim(a,hub,t,bmFT(hub,t,a.kt)),r=wtLim(a,t,hub,bmFT(t,hub,a.kt));if(!o||!r)return null;
  const w=o.lvl>r.lvl||o.lvl===r.lvl&&o.frac<=r.frac?o:r;return Object.assign({},w,{o,r,tight:o.tight||r.tight,lvl:Math.max(o.lvl,r.lvl)})}
-const rtOk=(a,t)=>{const d=dist(A[O.hub],A[t]);if(!a||a.range*.9<d)return false;const w=rtFeas(a,t);return!!w&&w.lvl<2};
+const rtOk=(a,t,h)=>{h=h||curH();const d=dist(A[h],A[t]);if(!a||a.range*.9<d)return false;const w=rtFeas(a,t,h);return!!w&&w.lvl<2};
 /* Hinweis für Flugzeug + Strecke (Serie, Tausch) */
 function rwHint(fid,rid){const f=fItem(fid),a=fAc(f),r=O.routes.find(q=>q.id===rid);if(!a||!r)return'';const w=rtFeas(a,r.t);if(!w)return'';
  if(w.lvl===2)return `<p class="small neg rwh">🛬 ${esc(w.o.lvl===2?w.o.txt||'Piste zu kurz':w.r.txt||'Piste zu kurz')} – mit ${esc(a.icao)} nicht machbar.</p>`;
@@ -55,14 +55,14 @@ MROS.forEach(m=>{MRO[m.i]=m.c});
 const MXBASE={A:10*HR,C:3*DAY,P2F:7*DAY};
 const mroOf=i=>MROS.find(m=>m.i===i);
 /* Standardwerft wie bisher: A an der Basis, C in Hamburg (bzw. Shannon), Umbau in Dresden */
-const mroDef=(k)=>k==='A'?O.hub:k==='P2F'?'EDDC':(O.hub==='EDDH'?'EINN':'EDDH');
-function mroInfo(a,k,i){const m=mroOf(i),hub=i===O.hub,base=mxCost(a,k);
- if(hub)return{i,ok:k==='A',why:k==='A'?'':'nur A-Check an der Basis',cost:base,dur:MXBASE[k],d:0,bm:0,name:'Basis '+O.hub};
- const d=Math.round(dist(A[O.hub],A[i])),bm=d?bmFT(O.hub,i,a.kt):0,ok=!!m&&m.ks.includes(k)&&m.ok(a)&&a.range*.9>=d&&A[i].rwy>=a.rwy*.8,
+const mroDef=(k,from)=>{from=from||O.hub;return k==='A'?from:k==='P2F'?'EDDC':(from==='EDDH'?'EINN':'EDDH')};
+function mroInfo(a,k,i,from){from=from||O.hub;const m=mroOf(i),hub=i===from,base=mxCost(a,k);
+ if(hub)return{i,ok:k==='A',why:k==='A'?'':'nur A-Check an der Basis',cost:base,dur:MXBASE[k],d:0,bm:0,name:'Basis '+from};
+ const d=Math.round(dist(A[from],A[i])),bm=d?bmFT(from,i,a.kt):0,ok=!!m&&m.ks.includes(k)&&m.ok(a)&&a.range*.9>=d&&A[i].rwy>=a.rwy*.8,
   why=!m?'':!m.ks.includes(k)?'macht kein '+MXD[k]:!m.ok(a)?'nicht für '+a.icao:a.range*.9<d?'außer Reichweite':A[i].rwy<a.rwy*.8?'Piste zu kurz':'';
  return{i,m,ok,why,cost:Math.round(base*(m?m.pf:1)),dur:Math.round(MXBASE[k]*(m?m.df:1)/(30*MIN))*30*MIN,d,bm,name:m?m.n+' '+i:i}}
 const durTxt=ms=>ms>=DAY?(ms/DAY).toLocaleString('de-DE',{maximumFractionDigits:1})+' Tage':Math.round(ms/HR)+' h';
-function mroOpts(a,k,sel){const L=[O.hub,...MROS.map(m=>m.i).filter(i=>i!==O.hub)].map(i=>mroInfo(a,k,i)).filter(x=>x.ok||x.m||k==='A');
+function mroOpts(a,k,sel,from){from=from||O.hub;const L=[from,...MROS.map(m=>m.i).filter(i=>i!==from)].map(i=>mroInfo(a,k,i,from)).filter(x=>x.ok||x.m||k==='A');
  return L.sort((p,q)=>(q.ok-p.ok)||(p.cost-q.cost)).map(x=>`<option value="${x.i}"${x.i===sel?' selected':''}${x.ok?'':' disabled'}>${esc(x.name)} · ${x.ok?`${eur(x.cost)} · ${durTxt(x.dur)}${x.d?' · '+x.d+' nm':''}${x.m?' · '+x.m.sp:''}`:esc(x.why||'ungeeignet')}</option>`).join('')}
 
 /* ---------- Finanzen nach Kategorie ---------- */
@@ -81,11 +81,11 @@ function fleetTypes(){const m=new Map();for(const f of O.fleet){const a=fAc(f);i
 /* Freie Blockstunden je Flugzeug in den nächsten 7 Tagen (18 h nutzbar pro Tag) */
 function freeH(){const t=now(),L=insts(t,t+7*DAY,'dep'),o={};for(const f of O.fleet){const a=fAc(f);if(!a)continue;const tu=TURNO[grpOf(a)];let used=0;for(const x of L)if(x.fid===f.id)used+=x.bm+tu;
  if(f.mx)used+=Math.max(0,(mxEnd(f.mx)-Math.max(t,f.mx.from))/MIN);if(f.from>t)used+=(f.from-t)/MIN;o[f.id]=Math.max(0,7*18-used/60)}return o}
-function sugCalc(){const hub=A[O.hub],M=rtMode(),types=fleetTypes().filter(q=>(M==='cargo')===isFr(q.a));if(!types.length)return[];const R=Math.max(...types.map(q=>q.a.range*.9)),served=new Set(O.routes.filter(r=>rk(r)===M).map(r=>r.t)),fh=freeH(),out=[];
+function sugCalc(){const H=curH(),hub=A[H],M=rtMode(),types=fleetTypes().filter(q=>(M==='cargo')===isFr(q.a));if(!types.length)return[];const R=Math.max(...types.map(q=>q.a.range*.9)),served=new Set(O.routes.filter(r=>rk(r)===M&&rH(r)===H).map(r=>r.t).concat(O.routes.filter(r=>rk(r)===M&&r.t===H).map(r=>rH(r))).concat([H])),fh=freeH(),out=[];
  const cand=APL.filter(x=>x.i!==hub.i&&!served.has(x.i)).map(x=>({x,d:dist(hub,x)})).filter(o=>o.d>=80&&o.d<=R);
- for(const {x,d} of cand){let best=null;const r={id:'tmp',t:x.i,tier:'mid',k:M,fn:0,created:0};O.routes.push(r);
-  try{for(const {a,f} of types){if(a.range*.9<d)continue;const w=rtFeas(a,x.i);if(!w||w.lvl===2)continue;const bo=bmFT(O.hub,x.i,a.kt),br=bmFT(x.i,O.hub,a.kt),dep=keyMs(addDays(dayKey(now()),3),9);
-    const xo={id:'sug|'+x.i+'|0|o',rid:'tmp',d:Math.round(d),bm:bo,dep,fid:f.id,f:O.hub,t:x.i},xr={id:'sug|'+x.i+'|0|r',rid:'tmp',d:Math.round(d),bm:br,dep:dep+(bo+60)*MIN,fid:f.id,f:x.i,t:O.hub},eo=econX(xo),er=econX(xr);
+ for(const {x,d} of cand){let best=null;const r={id:'tmp',h:H,t:x.i,tier:'mid',k:M,fn:0,created:0};O.routes.push(r);
+  try{for(const {a,f} of types){if(a.range*.9<d)continue;const w=rtFeas(a,x.i,H);if(!w||w.lvl===2)continue;const bo=bmFT(H,x.i,a.kt),br=bmFT(x.i,H,a.kt),dep=keyMs(addDays(dayKey(now()),3),9);
+    const xo={id:'sug|'+x.i+'|0|o',rid:'tmp',d:Math.round(d),bm:bo,dep,fid:f.id,f:H,t:x.i},xr={id:'sug|'+x.i+'|0|r',rid:'tmp',d:Math.round(d),bm:br,dep:dep+(bo+60)*MIN,fid:f.id,f:x.i,t:H},eo=econX(xo),er=econX(xr);
     const rot=(bo+br+2*TURNO[grpOf(a)])/60,free=Math.max(0,...O.fleet.filter(q=>{const b=fAc(q);return b&&acName(b)===acName(a)}).map(q=>fh[q.id]||0)),
      comp=(O.comp||{})[x.i],ao=(O.aoff||[]).find(o=>o.ap===x.i&&o.exp>now()),cfh=CURF[x.i]&&CURF[x.i].w.some(q=>q[2]==='h'),
      pr=(eo.profit+er.profit)/2,lf=((eo.lf||0)+(er.lf||0))/2,capF=free>=rot*4?1:free>=rot?.75:.4,
@@ -104,26 +104,26 @@ function sugHTML(){if(!SUG.open)return'';if(!SUG.list||now()-SUG.at>10*MIN||SUG.
   <div class="btns" style="margin:8px 0 0"><button type="button" class="pri" data-a="opsopen" data-id="${c.x.i}">Eröffnen</button><button type="button" data-a="opsmap" data-id="${c.x.i}">Auf Karte zeigen</button></div></div>`).join(''):(types.length?'<p class="small">Keine passenden Ziele. Filter ändern.</p>':`<p class="small">${rtMode()==='cargo'?'Ihr habt noch keinen Frachter. Schau mal im Gebrauchtmarkt unter Flotte &amp; Markt.':'Ihr habt noch kein Passagierflugzeug.'}</p>`)}
  <p class="small">${rtMode()==='cargo'?'Bewertung: geschätzter Gewinn pro Flug mit dem besten Frachter, Frachtaufkommen je Richtung, Fracht-Drehkreuze, Nachtflugregeln (zählen bei Fracht doppelt), Pistenlänge bei voller Zuladung und freie Flottenzeit.':'Bewertung: geschätzter Gewinn pro Flug mit dem besten Flugzeug (inkl. Gewichtsbeschränkung), Nachfrage, Konkurrenz, Flughafen-Angebote, Sperrzeiten und freie Flottenzeit.'}</p></div>`}
 /* Strecke eröffnen (Formular und Vorschläge) */
-function openRoute(t,tier,kind){if(!needP('net'))return;kind=kind||rtMode();if(!t||O.routes.some(r=>r.t===t&&rk(r)===kind))return toast(`Diese ${RKN[kind]}strecke gibt es schon.`);if(!bestAc(t,kind))return toast(kind==='cargo'?'Keiner deiner Frachter schafft dieses Ziel.':'Keins deiner Flugzeuge schafft dieses Ziel.');
- const r={id:'R'+O.seq++,t,tier:tier||'mid',k:kind,fn:O.fnc,created:now()};O.fnc+=20;O.routes.push(r);feed(now(),`Neue ${kind==='cargo'?'Frachtstrecke':'Strecke'} ${O.hub} ⇄ ${t} eröffnet (${RCAT[rcatOfR(r)].n}).`);const ai=aoApply(r);SUG.list=null;SUG.show=null;
+function openRoute(t,tier,kind,h){if(!needP('net'))return;kind=kind||rtMode();h=h||curH();if(!t||t===h||rtExists(h,t,kind))return toast(`Diese ${RKN[kind]}strecke gibt es schon.`);if(!bestAc(t,kind,h))return toast(kind==='cargo'?'Keiner deiner Frachter schafft dieses Ziel.':'Keins deiner Flugzeuge schafft dieses Ziel.');
+ const r={id:'R'+O.seq++,h,t,tier:tier||'mid',k:kind,fn:O.fnc,created:now()};O.fnc+=20;O.routes.push(r);feed(now(),`Neue ${kind==='cargo'?'Frachtstrecke':'Strecke'} ${h} ⇄ ${t} eröffnet (${RCAT[rcatOfR(r)].n}).`);const ai=aoApply(r);SUG.list=null;SUG.show=null;
  DSP.day=dayKey(now());DSP.sx=null;O.tab='disp';saveAll();render();toast('Strecke eröffnet. Zieh die Vorlage unten in der Disposition auf ein Flugzeug.'+ai)}
 
 /* ---------- Lücken füllen (Disposition) ---------- */
 function gapCalc(){const t=now(),t0=Math.max(t+HR,keyMs(DSP.day||dayKey(t),0)),t1=Math.max(keyMs(addDays(DSP.day||dayKey(t),dspDays()),0),t0+DAY),{legs,blks}=withDraft(()=>dspLegs(t0-DAY,t1+DAY)),out=[];
  for(const f of O.fleet){const a=fAc(f);if(!a)continue;const tu=TURNO[grpOf(a)]*MIN,ev=legs.filter(x=>x.fid===f.id&&!x.un).map(x=>({s:x.dep,e:x.arr,f:x.f,t:x.t})).concat(blks.filter(b=>b.fid===f.id).map(b=>({s:b.from,e:b.end,f:b.loc,t:b.loc}))).sort((p,q)=>p.s-q.s);
-  const gaps=[];let st=Math.max(t0,f.from),loc=O.hub;for(const e of ev){if(e.e<=st){loc=e.t;continue}if(e.s>st&&loc===O.hub&&e.f===O.hub)gaps.push([st,Math.min(e.s,t1)]);st=Math.max(st,e.e);loc=e.t;if(st>=t1)break}
-  if(st<t1&&loc===O.hub)gaps.push([st,t1]);
-  for(const[g0,g1]of gaps){if(g1-g0<2*HR)continue;let best=null;
-   for(const r of O.routes){if(!rtOk(a,r.t))continue;const bo=bmFT(O.hub,r.t,a.kt);if(g1-g0<(bo*2+TURNO[grpOf(a)])*MIN+2*tu)continue;
+  const gaps=[];let st=Math.max(t0,f.from),loc=fHub(f);for(const e of ev){if(e.e<=st){loc=e.t;continue}if(e.s>st&&isHub(loc)&&e.f===loc)gaps.push([st,Math.min(e.s,t1),loc]);st=Math.max(st,e.e);loc=e.t;if(st>=t1)break}
+  if(st<t1&&isHub(loc))gaps.push([st,t1,loc]);
+  for(const[g0,g1,gh]of gaps){if(g1-g0<2*HR)continue;let best=null;
+   for(const r of O.routes){if(rH(r)!==gh||!rkOk(r,a)||!rtOk(a,r.t,gh))continue;const bo=bmFT(gh,r.t,a.kt);if(g1-g0<(bo*2+TURNO[grpOf(a)])*MIN+2*tu)continue;
     for(let s=Math.ceil((g0+tu)/(5*MIN))*5*MIN,i=0;i<72&&s<g1;i++,s+=20*MIN){const k=dayKey(s),p=lp(s),S={id:'GAP',rid:r.id,t:r.t,fn:null,fid:f.id,dep:pad(p.h)+':'+pad(p.mi),lay:0,wd:null,dates:[k],from:k,to:k,chg:[]},L=withDraft(()=>dayInsts(S,k,true));
-     if(L.length<2||L[0].dep!==s)continue;if(L[1].arr+tu>g1)break;if(L.some(x=>cfSec(x)))continue;const pr=L.reduce((q,x)=>q+econX(Object.assign({},x,{id:'gap|'+x.id})).profit,0),w=rtFeas(a,r.t);
+     if(L.length<2||L[0].dep!==s)continue;if(L[1].arr+tu>g1)break;if(L.some(x=>cfSec(x)))continue;const pr=L.reduce((q,x)=>q+econX(Object.assign({},x,{id:'gap|'+x.id})).profit,0),w=rtFeas(a,r.t,gh);
      const c={f,r,S,L,pr,w,g0,g1};if(!best||c.pr>best.pr)best=c;break}}
    if(best)out.push(best)}}
  return out.filter(c=>c.pr>0).sort((p,q)=>q.pr-p.pr).slice(0,10)}
 let GAPS=null;
 function gapSheet(){if(!GAPS)GAPS=gapCalc();return `<div class="sheet"><div class="sin"><div class="sh"><h3>Lücken füllen</h3><button data-a="dsheetx" aria-label="Schließen">×</button></div>
  <p class="small" style="margin:4px 0 10px">Freie Zeiten an der Basis im angezeigten Zeitraum, gefüllt mit einem Umlauf deiner bestehenden Strecken (einmalig an dem Tag, Sperrzeiten und Pisten geprüft).</p>
- ${GAPS.length?GAPS.map((c,i)=>`<div class="sugc"><div class="sugh"><b>${esc(c.f.reg)} · ${O.hub} ⇄ ${c.r.t}</b>${rcatB(c.L[0].d)}</div><p class="small" style="margin:4px 0">frei ${fT(c.g0)}–${fH(c.g1)} → ${fH(c.L[0].dep)}–${fH(c.L[0].arr)}, zurück ${fH(c.L[1].dep)}–${fH(c.L[1].arr)} · <b class="${c.pr<0?'neg':'pos'}">${c.pr>=0?'+':''}${eur(c.pr)}</b> pro Umlauf${c.w&&c.w.lvl?` · <span class="warn">⚖ ${esc(c.w.txt)}</span>`:''}</p>
+ ${GAPS.length?GAPS.map((c,i)=>`<div class="sugc"><div class="sugh"><b>${esc(c.f.reg)} · ${rH(c.r)} ⇄ ${c.r.t}</b>${rcatB(c.L[0].d)}</div><p class="small" style="margin:4px 0">frei ${fT(c.g0)}–${fH(c.g1)} → ${fH(c.L[0].dep)}–${fH(c.L[0].arr)}, zurück ${fH(c.L[1].dep)}–${fH(c.L[1].arr)} · <b class="${c.pr<0?'neg':'pos'}">${c.pr>=0?'+':''}${eur(c.pr)}</b> pro Umlauf${c.w&&c.w.lvl?` · <span class="warn">⚖ ${esc(c.w.txt)}</span>`:''}</p>
  <div class="btns" style="margin:6px 0 0"><button class="pri" data-a="dsgapgo" data-id="${i}">In den Entwurf</button></div></div>`).join(''):'<p class="small">Keine passenden Lücken im angezeigten Zeitraum.</p>'}</div></div>`}
 function gapTake(i){if(!needP('net'))return;const c=(GAPS||[])[+i];if(!c)return;const d=draft(),S=Object.assign({},c.S,{id:nid('S')});d.sadd.push(S);GAPS=null;saveAll();toast(`${c.f.reg}: Umlauf nach ${c.r.t} am ${fDay(S.from)} im Entwurf.`)}
 
@@ -144,6 +144,8 @@ document.addEventListener('change',e=>{const id=e.target.id;
  if(id==='sugc'||id==='sugac'){SUG[id==='sugc'?'c':'ac']=e.target.value;render()}
  else if(id==='rfl2'){RFL.cl=e.target.value;render()}
  else if(id==='sugl'){SUG.l=e.target.value;render()}
+ else if(id==='rhub'){RFL.h=e.target.value;SUG.list=null;CMP.init=null;render()}
+ else if(id==='hubnew'){HUBF.i=e.target.value;render()}
  else if(id==='rfc'||id==='rfs'||id==='rfl'){RFL[id==='rfc'?'dc':id==='rfs'?'ds':'dl']=e.target.value;const s=$('#rt');if(s){s.innerHTML=destOpts();routePreview()}}});
 
 /* ---------- Länder (aus dem ICAO-Präfix) ---------- */
@@ -181,8 +183,8 @@ const apTxt=t=>String(t).replace(/\b([A-Z]{4})\b(?! \()/g,(m,i)=>A[i]?`${i} (${A
 const CMP={ks:[]};
 const TAGL={hub:'Drehkreuz',city:'Stadt',resort:'Urlaub',island:'Insel',mountain:'Berge',cargo:'Fracht'};
 const mroAt=i=>MROS.find(m=>m.i===i);
-function destInfoHTML(t){const ap=A[t],hub=A[O.hub];if(!ap)return'';const d=Math.round(dist(hub,ap)),km=Math.round(d*NM_KM),fl=fleetTypes(),best=bestAc(t,rtMode()),kt=best?best.kt:450,
- bo=bmFT(O.hub,t,kt),br=bmFT(t,O.hub,kt),tzd=Math.round((ap.lon-hub.lon)/15),comp=(O.comp||{})[t],ao=(O.aoff||[]).find(o=>o.ap===t&&o.exp>now()),m=mroAt(t),
+function destInfoHTML(t){const H=curH(),ap=A[t],hub=A[H];if(!ap)return'';const d=Math.round(dist(hub,ap)),km=Math.round(d*NM_KM),fl=fleetTypes(),best=bestAc(t,rtMode(),H),kt=best?best.kt:450,
+ bo=bmFT(H,t,kt),br=bmFT(t,H,kt),tzd=Math.round((ap.lon-hub.lon)/15),comp=(O.comp||{})[t],ao=(O.aoff||[]).find(o=>o.ap===t&&o.exp>now()),m=mroAt(t),
  shortFor=fl.filter(q=>{const w=rtFeas(q.a,t);return w&&(w.lvl||w.tight)}).map(q=>q.a.icao),biz=(ap.tags||[]).some(g=>g==='hub'||g==='city'),fun=(ap.tags||[]).some(g=>g==='resort'||g==='island'),
  row=(k,v)=>`<dt>${k}</dt><dd>${v}</dd>`;
  return `<div class="rinfo"><h4>${apFlag(t)} ${esc(ap.n)} <span class="small">${t} · ${esc(ap.c)}${apLand(t)?' · '+esc(apLand(t)):''}</span></h4>
@@ -190,13 +192,13 @@ function destInfoHTML(t){const ap=A[t],hub=A[O.hub];if(!ap)return'';const d=Math
  ${row('Piste',`${ap.rwy.toLocaleString('de-DE')} m${shortFor.length?` <span class="warn">· knapp für ${[...new Set(shortFor)].join(', ')}</span>`:''}`)}
  ${row('Entfernung',`${d.toLocaleString('de-DE')} nm · ${km.toLocaleString('de-DE')} km · ${rcatB(d)}`)}
  ${row('Blockzeit',`${dur(bo)} hin · ${dur(br)} zurück${best?' ('+esc(best.icao)+')':''}`)}
- ${row('Zeitverschiebung',tzd?`ca. ${tzd>0?'+':''}${tzd} h zu ${O.hub}`:'keine')}
+ ${row('Zeitverschiebung',tzd?`ca. ${tzd>0?'+':''}${tzd} h zu ${H}`:'keine')}
  ${row('Sperrzeiten',CURF[t]?esc(cfText(t)):'keine bekannt')}
  ${rtMode()==='cargo'?cgInfoRows(t,row):`${row('Konkurrenz',comp?`<span class="neg">${esc(comp.n)}</span>`:'keine')}
  ${ao?row('Angebot',`<span class="pos">${esc(AOK[ao.kind]||'Angebot')}</span>`):''}
  ${row('Verkehr',biz&&fun?'gemischt (Geschäft und Urlaub)':biz?'eher Geschäftsreisende':fun?'eher Urlauber':'regional')}`}
  ${m?row('Werft',`${esc(m.n)} · ${esc(m.sp)}`):''}</dl></div>`}
-function cmpRow(a,t,key){const hub=O.hub,d=dist(A[hub],A[t]),w=rtFeas(a,t),fr=isFr(a),bo=bmFT(hub,t,a.kt),br=bmFT(t,hub,a.kt),ok=(c,txt)=>`<span class="${c==='y'?'pos':c==='w'?'warn':'neg'}">${c==='y'?'✓':c==='w'?'⚠':'✗'}</span> ${txt}`,
+function cmpRow(a,t,key){const hub=curH(),d=dist(A[hub],A[t]),w=rtFeas(a,t,hub),fr=isFr(a),bo=bmFT(hub,t,a.kt),br=bmFT(t,hub,a.kt),ok=(c,txt)=>`<span class="${c==='y'?'pos':c==='w'?'warn':'neg'}">${c==='y'?'✓':c==='w'?'⚠':'✗'}</span> ${txt}`,
  rng=a.range*.9>=d,ldr=Math.round(a.rwy*LDF),own=O.fleet.filter(f=>{const b=fAc(f);return b&&acName(b)===acName(a)});
  let e=null;if(rng&&w&&w.lvl<2){const tmp={id:'__cmp',key,reg:'',from:0};const fid=own[0]?own[0].id:'__cmp';if(!own[0])O.fleet.push(tmp);
   const r={id:'tmp',t,tier:'mid',k:fr?'cargo':'pax',fn:0,created:0};O.routes.push(r);try{const dep=keyMs(addDays(dayKey(now()),3),9);e=[econX({id:'cmp|o',rid:'tmp',d:Math.round(d),bm:bo,dep,fid,f:hub,t}),econX({id:'cmp|r',rid:'tmp',d:Math.round(d),bm:br,dep:dep+(bo+60)*MIN,fid,f:t,t:hub})]}finally{O.routes.pop();if(!own[0])O.fleet.pop()}}
@@ -204,7 +206,7 @@ function cmpRow(a,t,key){const hub=O.hub,d=dist(A[hub],A[t]),w=rtFeas(a,t),fr=is
  const fuel=Math.round(a.burn*(bo+br)/60);
  return{a,key,rng,w,e,cf,html:[
   ok(rng?'y':'n',`Reichweite ${Math.round(a.range*.9).toLocaleString('de-DE')} nm (nutzbar) für ${Math.round(d).toLocaleString('de-DE')} nm`),
-  ok(A[hub].rwy>=a.rwy?'y':w&&w.lvl<2?'w':'n',`Start ${O.hub}: braucht ${a.rwy.toLocaleString('de-DE')} m bei MTOW, Piste ${A[hub].rwy.toLocaleString('de-DE')} m`),
+  ok(A[hub].rwy>=a.rwy?'y':w&&w.lvl<2?'w':'n',`Start ${hub}: braucht ${a.rwy.toLocaleString('de-DE')} m bei MTOW, Piste ${A[hub].rwy.toLocaleString('de-DE')} m`),
   ok(A[t].rwy>=a.rwy?'y':w&&w.lvl<2?'w':'n',`Start ${t}: braucht ${a.rwy.toLocaleString('de-DE')} m, Piste ${A[t].rwy.toLocaleString('de-DE')} m`),
   ok(A[t].rwy>=ldr?'y':'w',`Landung ${t}: ca. ${ldr.toLocaleString('de-DE')} m bei MLW`),
   w?ok(w.lvl===2?'n':w.lvl?'w':'y',w.lvl?esc(w.o.lvl?w.o.txt:w.r.txt):fr?`volle Fracht ${(plOf(a)/1000).toFixed(1).replace('.',',')} t`:`alle ${seatsOf(a)} Plätze nutzbar`):ok('n','keine Gewichtsdaten'),
