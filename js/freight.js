@@ -4,7 +4,7 @@
 /* ---------- Streckenart ---------- */
 const rk=r=>(r&&r.k)||'pax';
 const RKN={pax:'Passagier',cargo:'Fracht'};
-const rkOk=(r,a)=>!r||r.mixOk||(rk(r)==='cargo')===isFr(a);
+const rkOk=(r,a)=>!r||r.mixOk||!!(a&&a.qc)||(rk(r)==='cargo')===isFr(a);
 /* einmalig: bestehende Strecken einordnen (nur Frachter → Fracht, gemischt → bleibt Passagier, Frachter erlaubt) */
 function rkFix(){for(const r of O.routes){if(r.k)continue;const fids=new Set(serAll().filter(S=>S.rid===r.id&&S.fid).map(S=>S.fid));if(r.fid)fids.add(r.fid);
   const ac=[...fids].map(id=>fAc(fItem(id))).filter(Boolean),fr=ac.filter(isFr).length;
@@ -51,7 +51,7 @@ function bsaGen(){const wk=bsaWk(),F=bsaFr();if(!F.length)return null;if(O.bsaOf
  const cand=APL.filter(x=>x.i!==H&&dist(hub,x)>=150&&dist(hub,x)<=R&&F.some(a=>rtOk(a,x.i,H))&&(cr.includes(x.i)||isCargoHub(x)||(x.sz||1)>=3));if(!cand.length)return null;
  const L=[];for(let j=0;j<4&&cand.length;j++){const s=hsh(H+wk+j),x=cand.splice(Math.floor(s*cand.length)%cand.length,1)[0],d=dist(hub,x),dir=cgDirF(H,x.i)>=cgDirF(x.i,H)?'out':'in';
   const fl=1+Math.floor(hsh(wk+j+'f')*4),kgW=Math.max(5,Math.round(cap*fl*(.35+hsh(wk+j+'k')*.3)/1000))*1000,g=GOODS[(dir==='out'?cgProf(H):cgProf(x.i)).g[0]],cg=g[1];
-  L.push({id:'B'+wk+H+j,h:H,fw:FWN[Math.floor(hsh(wk+j+'n')*FWN.length)],t:x.i,dir,kgW,good:g[0],cg,rate:Math.round(cgRate(d)*CG[cg].pay*(1.02+hsh(wk+j+'r')*.1)*100)/100,weeks:[8,12,26][Math.floor(hsh(wk+j+'w')*3)]})}
+  L.push({id:'B'+wk+H+j,h:H,need:cg==='PER'||cg==='PIL'?'cool':cg==='DG'?'dg':cg==='AVI'?'avi':null,fw:FWN[Math.floor(hsh(wk+j+'n')*FWN.length)],t:x.i,dir,kgW,good:g[0],cg,rate:Math.round(cgRate(d)*CG[cg].pay*(1.02+hsh(wk+j+'r')*.1)*100)/100,weeks:[8,12,26][Math.floor(hsh(wk+j+'w')*3)]})}
  return O.bsaOff={wk,h:H,list:L}}
 /* aktiver Vertrag für diesen Flug: Tonnen pro Flug in Vertragsrichtung */
 function bsaFor(r,x){if(!r||!O.bsa||!O.bsa.length)return null;const h=rH(r),out=(x.f||h)===h;for(const c of O.bsa){if(c.t!==r.t||(c.h||O.hub)!==h||c.end<x.dep||c.start>x.dep||(c.dir==='out')!==out)continue;return{c,per:Math.round(c.kgW/Math.max(1,rFreq(r.id)))}}return null}
@@ -64,7 +64,7 @@ function bsaTick(){const L=O.bsa;if(!L||!L.length)return false;const t=now(),wk=
  return ch}
 function bsaAct(a,id){switch(a){
  case'bsaok':{if(!needP('net'))return true;const o=((O.bsaOff||{}).list||[]).find(q=>q.id===id);if(!o)return true;
-  const oh=o.h||O.hub;if(!O.routes.some(r=>r.t===o.t&&rH(r)===oh&&rk(r)==='cargo')){if(!bsaFr().some(a=>rtOk(a,o.t,oh)))return toast('Keiner eurer Frachter schafft dieses Ziel.'),true;O.routes.push({id:'R'+O.seq++,h:oh,t:o.t,tier:'mid',k:'cargo',fn:O.fnc,created:now()});O.fnc+=20;feed(now(),`Neue Frachtstrecke ${oh} ⇄ ${o.t} für den Spediteur-Vertrag eröffnet.`)}
+  if(o.need&&!frHasAny(o.need))return toast(`Dafür braucht ein Frachter die Ausstattung „${FRX[o.need].n}“ (Flotte → Ausstattung).`),true;const oh=o.h||O.hub;if(!O.routes.some(r=>r.t===o.t&&rH(r)===oh&&rk(r)==='cargo')){if(!bsaFr().some(a=>rtOk(a,o.t,oh)))return toast('Keiner eurer Frachter schafft dieses Ziel.'),true;O.routes.push({id:'R'+O.seq++,h:oh,t:o.t,tier:'mid',k:'cargo',fn:O.fnc,created:now()});O.fnc+=20;feed(now(),`Neue Frachtstrecke ${oh} ⇄ ${o.t} für den Spediteur-Vertrag eröffnet.`)}
   const t=now();bsaL().push(Object.assign({},o,{start:t,end:t+o.weeks*7*DAY,wk0:bsaWk(t),del:{},done:{}}));O.bsaOff.list=O.bsaOff.list.filter(q=>q.id!==id);
   feed(t,`Spediteur-Vertrag mit ${o.fw}: ${(o.kgW/1000)} t ${o.good} pro Woche ${o.dir==='out'?oh+' → '+o.t:o.t+' → '+oh}, ${o.weeks} Wochen.`);saveAll();render();toast('Vertrag unterschrieben. Plane genug Frachtflüge in der Disposition.');return true}
  case'bsaend':{const c=bsaL().find(q=>q.id===id);if(!c||!armB('Vertrag vorzeitig beenden? Das kostet zwei Wochen Strafe.'))return true;const pen=Math.round(c.kgW*c.rate);O.money-=pen;const Lg=led(monthKey(now()));Lg.cost.comp=(Lg.cost.comp||0)+pen;O.bsa=bsaL().filter(q=>q!==c);feed(now(),`Vertrag mit ${c.fw} vorzeitig beendet, Strafe ${eur(pen)}.`);saveAll();render();return true}}
@@ -73,7 +73,7 @@ function bsaHTML(){const off=bsaGen(),L=bsaL(),wk=bsaWk();if(!off&&!L.length)ret
  return `<section class="card" style="margin-top:16px"><h3>Spediteur-Verträge</h3><p class="small" style="margin-top:-4px">Feste Tonnen pro Woche zum Festpreis – der Spediteur zahlt den gebuchten Platz. Fliegt ihr zu wenig, wird die halbe Fracht als Strafe fällig.</p>
  ${L.length?`<div class="scroll"><table class="stack"><thead><tr><th>Spediteur</th><th>Richtung</th><th class="num">Diese Woche</th><th class="num">Preis</th><th>Läuft bis</th><th></th></tr></thead><tbody>${L.map(c=>{const got=(c.del||{})[wk]||0;return `<tr><td><b>${esc(c.fw)}</b><br><span class="small">${esc(c.good)}</span></td><td>${c.dir==='out'?(c.h||O.hub)+' → '+c.t:c.t+' → '+(c.h||O.hub)}</td><td class="num">${(got/1000).toFixed(1).replace('.',',')} / ${c.kgW/1000} t<div class="meter"><i style="width:${Math.min(100,Math.round(got/c.kgW*100))}%"></i></div></td><td class="num">${c.rate.toFixed(2).replace('.',',')} €/kg</td><td>${fDay(dayKey(c.end))}</td><td><button data-a="bsaend" data-id="${c.id}">Beenden</button></td></tr>`}).join('')}</tbody></table></div>`:''}
  ${off&&off.list.length?`<h4 style="margin:14px 0 6px">Angebote diese Woche</h4>${off.list.map(o=>`<div class="sugc"><div class="sugh"><b>${esc(o.fw)}</b><span class="small">${esc(o.good)} · ${CG[o.cg].n}</span><b style="margin-left:auto">${o.kgW/1000} t / Woche</b></div>
-  <p class="small" style="margin:4px 0">${o.dir==='out'?`${o.h||O.hub} → ${apFlag(o.t)} ${esc(A[o.t].c)} (${o.t})`:`${apFlag(o.t)} ${esc(A[o.t].c)} (${o.t}) → ${o.h||O.hub}`} · ${o.rate.toFixed(2).replace('.',',')} €/kg · ${o.weeks} Wochen · ca. <b class="pos">${eur(o.kgW*o.rate)}</b> pro Woche${O.routes.some(r=>r.t===o.t&&rH(r)===(o.h||O.hub)&&rk(r)==='cargo')?'':' · Frachtstrecke wird eröffnet'}</p>
+  <p class="small" style="margin:4px 0">${o.dir==='out'?`${o.h||O.hub} → ${apFlag(o.t)} ${esc(A[o.t].c)} (${o.t})`:`${apFlag(o.t)} ${esc(A[o.t].c)} (${o.t}) → ${o.h||O.hub}`} · ${o.rate.toFixed(2).replace('.',',')} €/kg · ${o.weeks} Wochen · ca. <b class="pos">${eur(o.kgW*o.rate)}</b> pro Woche${o.need?` · <span class="${frHasAny(o.need)?'small':'warn'}">braucht ${FRX[o.need].n}</span>`:''}${O.routes.some(r=>r.t===o.t&&rH(r)===(o.h||O.hub)&&rk(r)==='cargo')?'':' · Frachtstrecke wird eröffnet'}</p>
   <div class="btns" style="margin:6px 0 0"><button class="pri" data-a="bsaok" data-id="${o.id}"${oc('net')?'':' disabled'}>Unterschreiben</button></div></div>`).join('')}`:'<p class="small">Neue Angebote kommen jeden Montag.</p>'}</section>`}
 
 /* ---------- Fracht-Zielinfo ---------- */

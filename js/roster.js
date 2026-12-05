@@ -117,7 +117,9 @@ const airLogo=()=>O.logo||null;
 function rosPdf(uid){const R=O.ros;if(!R)return;const c=crewList().find(q=>q.uid===uid)||{name:O.pilot,rt:[]},mine=R.duties.filter(d=>d.uid===uid),P=pdfMake(),red='#c8302b',ink='#13252a',mute='#5a6a6f',lg=jpegInfo(airLogo());if(lg)P.img=lg;
  const kw=(()=>{const d=new Date(keyMs(R.from,12)),t=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()));t.setUTCDate(t.getUTCDate()+4-(t.getUTCDay()||7));const y0=new Date(Date.UTC(t.getUTCFullYear(),0,1));return Math.ceil(((t-y0)/864e5+1)/7)})();
  let y=0;const head=()=>{P.page();P.rect(0,0,P.W,6,red);if(lg){const h=62,w=h*lg.w/lg.h;P.image(40,22,w,h)}P.text(lg?150:40,44,O.air.n,{s:18,b:1});P.text(lg?150:40,62,`Dienstplan KW ${kw} · ${fDay(R.from)}–${fDay(addDays(R.from,R.days-1))}`,{s:11,c:mute});
-  P.text(lg?150:40,80,`${c.name} · Typenberechtigungen: ${c.rt.map(k=>rtLab(k)).join(', ')||'–'}`,{s:10,c:mute});P.line(40,98,P.W-40,98,'#dde2df',1);y=118};const thead=()=>{
+  const x0=lg?150:40,mx=Math.floor((P.W-40-x0)/(9.5*.5)),parts=[`${c.name} · Typenberechtigungen:`,...(c.rt.length?c.rt.map((k,i,L)=>rtLab(k)+(i<L.length-1?',':'')):['–'])],lines=[];let ln='';
+  for(const w of parts){if(ln&&(ln+' '+w).length>mx){lines.push(ln);ln=w}else ln=ln?ln+' '+w:w}if(ln)lines.push(ln);
+  lines.forEach((t,i)=>P.text(x0,80+i*12,t,{s:9.5,c:mute}));const ex=Math.max(0,lines.length-1)*12;P.line(40,98+ex,P.W-40,98+ex,'#dde2df',1);y=118+ex};const thead=()=>{
   const hd=[['Tag',40],['Check-in',108],['Flüge',158],['UTC',318],['Flugzeug',384],['Check-out',434],['Dienst',484],['Block',526]];P.rect(40,y-12,P.W-80,18,'#f4f2ed');hd.forEach(([t,x])=>P.text(x+3,y,t,{s:8.5,b:1,c:mute}));y+=16};
  head();y=pdfWeek(P,R,mine,y);if(y>640){P.page();y=50}thead();let bm=0,dh=0;
  for(let n=0;n<R.days;n++){const k=addDays(R.from,n),ds=mine.filter(d=>d.k===k);if(!ds.length){if(y>780){head();thead()}P.text(43,y+4,fDay(k),{s:9.5,b:1});{const an=aNof(mine,k);if(an)P.text(161,y+4,`a.N.  (aus Nacht, Check-out ${fH(an.end)})`,{s:9.5,b:1,c:'#7a4bb0'});else P.text(161,y+4,'FREI',{s:9.5,b:1,c:'#1b7a4d'})}P.line(40,y+12,P.W-40,y+12,'#eeeeea');y+=22;continue}
