@@ -49,7 +49,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  case'odisp':if(!needP('fleet'))break;if(!arm('Wirklich?'))break;oDispose(id);break;
  case'ocrew':{if(!needP('staff'))break;const[g,v]=id.split('|');oCrew(g,v==='='?need()[g]:O.crews[g]+(+v));break}
  case'rdisp':DSP.day=dayKey(now());DSP.sx=null;O.tab='disp';render();break;
- case'odelr':if(!needP('net'))break;if(!arm('Wirklich einstellen? Läuft der Streckenvertrag noch, kostet das 4 Wochen Vertragsstrafe.'))break;aoBreak(O.routes.find(x=>x.id===id),'Strecke eingestellt');{const r0=O.routes.find(x=>x.id===id),p0=ccCancel(r0);if(p0)feed(now(),`Streckenvertrag ${r0.t} vorzeitig beendet – Vertragsstrafe ${eur(p0)}.`)}routeDrop(id);O.routes=O.routes.filter(x=>x.id!==id);feed(now(),'Strecke eingestellt.');saveAll();render();break;
+ case'odelr':if(!needP('net'))break;{const r1=O.routes.find(x=>x.id===id),cp=r1&&r1.cc&&now()<r1.cc.until?ccPen(r1,r1.cc.tg*2):0;if(!arm(`Wirklich einstellen?${cp?` Der Streckenvertrag läuft noch – das kostet ca. ${eur(cp)} Vertragsstrafe.`:''}`))break}aoBreak(O.routes.find(x=>x.id===id),'Strecke eingestellt');{const r0=O.routes.find(x=>x.id===id),p0=ccCancel(r0);if(p0)feed(now(),`Streckenvertrag ${r0.t} vorzeitig beendet – Vertragsstrafe ${eur(p0)}.`)}routeDrop(id);O.routes=O.routes.filter(x=>x.id!==id);feed(now(),'Strecke eingestellt.');saveAll();render();break;
  case'oloan':if(!needP('fin'))break;oLoan(+id);break;
  case'ofo':oJoinFO(id);break;
  case'odeal':{if(!needP('net'))break;const[d,y]=id.split('|');oDeal(d,y==='1');break}
