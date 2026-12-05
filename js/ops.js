@@ -105,8 +105,8 @@ function sugHTML(){if(!SUG.open)return'';if(!SUG.list||now()-SUG.at>10*MIN||SUG.
  <p class="small">${rtMode()==='cargo'?'Bewertung: geschätzter Gewinn pro Flug mit dem besten Frachter, Frachtaufkommen je Richtung, Fracht-Drehkreuze, Nachtflugregeln (zählen bei Fracht doppelt), Pistenlänge bei voller Zuladung und freie Flottenzeit.':'Bewertung: geschätzter Gewinn pro Flug mit dem besten Flugzeug (inkl. Gewichtsbeschränkung), Nachfrage, Konkurrenz, Flughafen-Angebote, Sperrzeiten und freie Flottenzeit.'}</p></div>`}
 /* Strecke eröffnen (Formular und Vorschläge) */
 function openRoute(t,tier,kind,h){if(!needP('net'))return;kind=kind||rtMode();h=h||curH();if(!t||t===h||rtExists(h,t,kind))return toast(`Diese ${RKN[kind]}strecke gibt es schon.`);if(!bestAc(t,kind,h))return toast(kind==='cargo'?'Keiner deiner Frachter schafft dieses Ziel.':'Keins deiner Flugzeuge schafft dieses Ziel.');
- const r={id:'R'+O.seq++,h,t,tier:tier||'mid',k:kind,fn:O.fnc,created:now()};O.fnc+=20;O.routes.push(r);feed(now(),`Neue ${kind==='cargo'?'Frachtstrecke':'Strecke'} ${h} ⇄ ${t} eröffnet (${RCAT[rcatOfR(r)].n}).`);const ai=aoApply(r);SUG.list=null;SUG.show=null;
- DSP.day=dayKey(now());DSP.sx=null;O.tab='disp';saveAll();render();toast('Strecke eröffnet. Zieh die Vorlage unten in der Disposition auf ein Flugzeug.'+ai)}
+ const r={id:'R'+O.seq++,h,t,tier:tier||'mid',k:kind,fn:O.fnc,created:now()};O.fnc+=20;O.routes.push(r);ccNew(r,false);feed(now(),`Neue ${kind==='cargo'?'Frachtstrecke':'Strecke'} ${h} ⇄ ${t} eröffnet (${RCAT[rcatOfR(r)].n}). ${ccTxt(r)}.`);const ai=aoApply(r);SUG.list=null;SUG.show=null;
+ DSP.day=dayKey(now());DSP.sx=null;O.tab='disp';saveAll();render();toast(`Strecke eröffnet – Vertrag: mind. ${ccUnit(r,r.cc.tg)} pro Woche. Zieh die Vorlage unten in der Disposition auf ein Flugzeug.`+ai)}
 
 /* ---------- Lücken füllen (Disposition) ---------- */
 function gapCalc(){const t=now(),t0=Math.max(t+HR,keyMs(DSP.day||dayKey(t),0)),t1=Math.max(keyMs(addDays(DSP.day||dayKey(t),dspDays()),0),t0+DAY),{legs,blks}=withDraft(()=>dspLegs(t0-DAY,t1+DAY)),out=[];

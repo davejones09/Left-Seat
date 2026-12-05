@@ -49,7 +49,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  case'odisp':if(!needP('fleet'))break;if(!arm('Wirklich?'))break;oDispose(id);break;
  case'ocrew':{if(!needP('staff'))break;const[g,v]=id.split('|');oCrew(g,v==='='?need()[g]:O.crews[g]+(+v));break}
  case'rdisp':DSP.day=dayKey(now());DSP.sx=null;O.tab='disp';render();break;
- case'odelr':if(!needP('net'))break;if(!arm('Wirklich einstellen?'))break;aoBreak(O.routes.find(x=>x.id===id),'Strecke eingestellt');routeDrop(id);O.routes=O.routes.filter(x=>x.id!==id);feed(now(),'Strecke eingestellt.');saveAll();render();break;
+ case'odelr':if(!needP('net'))break;if(!arm('Wirklich einstellen? Läuft der Streckenvertrag noch, kostet das 4 Wochen Vertragsstrafe.'))break;aoBreak(O.routes.find(x=>x.id===id),'Strecke eingestellt');{const r0=O.routes.find(x=>x.id===id),p0=ccCancel(r0);if(p0)feed(now(),`Streckenvertrag ${r0.t} vorzeitig beendet – Vertragsstrafe ${eur(p0)}.`)}routeDrop(id);O.routes=O.routes.filter(x=>x.id!==id);feed(now(),'Strecke eingestellt.');saveAll();render();break;
  case'oloan':if(!needP('fin'))break;oLoan(+id);break;
  case'ofo':oJoinFO(id);break;
  case'odeal':{if(!needP('net'))break;const[d,y]=id.split('|');oDeal(d,y==='1');break}
@@ -91,7 +91,7 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,fd=ne
   AL.fleet=keys.map(k=>{const a=getAc(k);return{key:k,reg:genReg(a.mtow),sbid:''}});AL.prefs={time:fd.get('pt'),short:fd.has('psh'),avoidLong:fd.has('pal')};AL.sal.m=monthKey(now());
   SH.mode='air';genRoster();genPool();saveAll();render();toast('Willkommen an Bord! Dein Dienstplan steht.')}
  else if(k==='ferry')jFerry(fd.get('to'));
- else if(k==='deb'){const bl=parseBlock(fd.get('block')),fpm=+fd.get('fpm');if(!(bl>0&&bl<1500))return toast('Blockzeit bitte als h:mm eingeben, z. B. 1:25.');if(!(fpm>=0))return toast('Bitte die Landerate eintragen.');
+ else if(k==='deb'){const bl=parseBlock(fd.get('block')),fpmS=String(fd.get('fpm')||'').trim(),fpm=fpmS===''?null:+fpmS;if(!(bl>0&&bl<1500))return toast('Blockzeit bitte als h:mm eingeben, z. B. 1:25.');if(fpm!==null&&!(fpm>=0))return toast('Die Landerate bitte als Zahl eintragen – oder leer lassen.');
   const inp={block:Math.round(bl),fpm,fuel:+fd.get('fuel')||0,punct:+fd.get('punct')||0,pa:fd.has('pa'),ga:fd.has('ga'),turb:fd.has('turb'),lim:fd.has('lim'),div:fd.has('div')};SH.mode==='jet'?jComplete(inp):SH.mode==='own'?oComplete(inp):aComplete(inp)}
  else if(k==='ostart'){O=oFresh();O.pilot=String(fd.get('pilot')).trim();O.air={n:String(fd.get('an')).trim(),icao:up3(fd.get('ai'))||'XXX',cs:String(fd.get('ac2')).trim().toUpperCase()};O.hub=O.loc=fd.get('hub');O.model=fd.get('model')||'lc';O.ctype=fd.get('ctype')||'pax';O.diff=fd.get('diff')||'easy';O.money=DIFF[O.diff].cap;O.lastSim=now();O.lastDay=dayKey(now());genMarket();SH.mode='own';O.tab='fleet';saveAll();render();toast('Airline gegründet! Jetzt brauchst du ein Flugzeug.')}
  else if(k==='login')mpLogin('in');

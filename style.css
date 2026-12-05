@@ -329,3 +329,5 @@ button.on[data-a=opsug]{background:var(--pet);color:#fff}
 .ordb{display:inline-block;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;padding:1px 5px;border-radius:6px;margin-right:5px;background:#1b7a4d;color:#fff;vertical-align:1px}
 .ordb.bad{background:#c8302b}
 .ordbox{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:8px 0}
+.ccbox{border:1px solid var(--line);border-left:4px solid var(--pet,#1e5b63);border-radius:10px;padding:8px 10px;margin:0 0 8px;font-size:13px}
+.stars{color:#c9971c;letter-spacing:1px;font-size:15px}
