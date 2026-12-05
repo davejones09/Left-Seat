@@ -34,6 +34,10 @@ function ccParts(r,fresh){const cg=ccCargo(r),fl=ccFleet(cg),dem=ccDem(r),st=cg?
 const ccTarget=r=>ccParts(r).tg;
 /* Vertragsbeginn: wählbare Montage von nächster Woche bis zum Horizont; Vorschlag = erste Woche, in der die passende Flotte genug freie Zeit hat */
 function ccStarts(){const k=dayKey(now()),m0=addDays(k,7-WDI(k)),L=[];for(let m=m0;m<hzEndK();m=addDays(m,7))L.push(m);return L.length?L:[m0]}
+/* erste Woche, in der die Flotte fl noch need Minuten frei hat */
+function stAuto(fl,need){const S=ccStarts();if(!fl.length)return S[0];const legs=withDraft(()=>dspLegs(keyMs(S[0],0),hzEnd()).legs);
+ for(const m of S){const t0=keyMs(m,0),t1=t0+7*DAY,used=legs.filter(x=>x.fid&&x.dep>=t0&&x.dep<t1&&fl.some(f=>f.id===x.fid)).reduce((s,x)=>s+x.bm+TURNO[grpOf(fAc(fItem(x.fid))||fAc(fl[0]))],0);
+  if(fl.length*7*16*60-used>=need)return m}return S[S.length-1]}
 function ccAuto(r){const S=ccStarts(),tg=ccTarget(r),cg=ccCargo(r),H=rH(r),fl=O.fleet.filter(f=>{const a=fAc(f);return a&&(cg?(isFr(a)||a.qc):!isFr(a))});if(!fl.length)return S[0];
  const a0=fAc(fl[0]),per=Math.max(1,cg?plOf(a0):seatsOf(a0)),rot=Math.max(60,bmFT(H,r.t,a0.kt)*2+2*TURNO[grpOf(a0)]),need=Math.ceil(tg/per)*rot,legs=withDraft(()=>dspLegs(keyMs(S[0],0),hzEnd()).legs);
  for(const m of S){const t0=keyMs(m,0),t1=t0+7*DAY,used=legs.filter(x=>x.fid&&x.dep>=t0&&x.dep<t1&&fl.some(f=>f.id===x.fid)).reduce((s,x)=>s+x.bm+TURNO[grpOf(fAc(fItem(x.fid))||a0)],0);
