@@ -7,17 +7,30 @@ function freqF(r,x,cargo){if(!r||!r.id||!x||!x.dep)return 1;const n=rDayN(r.id,d
 const freqTxt=n=>n>=4?'+30 %':n===3?'+25 %':n===2?'+15 %':'–';
 
 /* ---------- Streckenvertrag: angebotene Kapazität pro Woche (Hinflüge) ---------- */
-const CC_PEN=4,CC_PEN_T=40,CC_DUR=182*DAY,CC_GRACE=28*DAY;
+const CC_DUR=182*DAY,CC_GRACE=28*DAY;
+/* Strafe je fehlendem Sitz bzw. kg: halber Ticketpreis bzw. halbe Frachtrate dieser Strecke */
+function ccRate(r){const d=dist(A[rH(r)],A[r.t]),t=TIER[r.tier||'mid'].p;return ccCargo(r)?cgRate(d)*t*.5:(45+d*.14)*M_().price*t*.5}
+const ccPen=(r,miss)=>Math.round(Math.max(0,miss)*ccRate(r));
 const wkMon=t=>{const k=dayKey(t);return addDays(k,-WDI(k))};
 const ccCargo=r=>rk(r)==='cargo';
 const ccUnit=(r,v,dat)=>ccCargo(r)?`${Math.round(v/1000).toLocaleString('de-DE')} t`:`${Math.round(v).toLocaleString('de-DE')} ${dat?'Sitzen':'Sitze'}`;
 /* Ziel = das kleinere aus Nachfrage-Ziel (ein Drittel der Wochennachfrage) und Netz-Anteil (60 % der Flottenkapazität, verteilt auf alle Strecken) */
 const FPW={R:28,N:18,W:7};
-function ccParts(r){const H=rH(r),A1=A[H],A2=A[r.t];if(!A1||!A2)return{dem:0,share:0,tg:0};const cg=ccCargo(r),d=dist(A1,A2),distF=d<300?.8:d<1500?1:d<4000?.9:.8,repF=.8+(O.rep||0)/250,st=cg?1000:10;
- const dem=cg?cgDemW(r.t,r.tier,cgDistF(d),repF,H)/3:140*A1.sz*A2.sz*distF*M_().dem*TIER[r.tier||'mid'].d*D_().dem*repF/3;
- const cap=O.fleet.reduce((s,f)=>{const a=fAc(f);if(!a)return s;const ok=cg?(isFr(a)||a.qc):!isFr(a);return ok?s+(cg?(isFr(a)?plOf(a):plOf(qcAs(f,a,r))):seatsOf(a))*FPW[grpOf(a)]:s},0),
-  n=O.routes.filter(q=>rk(q)===rk(r)).length+(O.routes.includes(r)?0:1),share=cap*.6/Math.max(1,n),mn=cg?5000:50,rd=v=>Math.max(mn,Math.round(v/st)*st);
- return{dem:rd(dem),share:rd(share),tg:rd(Math.min(dem,share||dem))}}
+/* Ziel in ganzen Ladungen: rund zwei Drittel der Flottenzeit (16 h/Tag je Flieger) werden auf alle Strecken der Art verteilt,
+   jede Strecke bekommt mindestens 1 Ladung, der Rest nach Nachfrage – nie mehr als die halbe Wochennachfrage */
+function ccDem(r){const H=rH(r),A1=A[H],A2=A[r.t];if(!A1||!A2)return 0;const cg=ccCargo(r),d=dist(A1,A2),distF=d<300?.8:d<1500?1:d<4000?.9:.8,repF=.8+(O.rep||0)/250;
+ return cg?cgDemW(r.t,r.tier,cgDistF(d),repF,H)*.5:140*A1.sz*A2.sz*distF*M_().dem*TIER[r.tier||'mid'].d*D_().dem*repF*.5}
+function ccFleet(cg){return O.fleet.map(f=>({f,a:fAc(f)})).filter(o=>o.a&&(cg?(isFr(o.a)||o.a.qc):!isFr(o.a)))}
+const ccCapOf=(o,r,cg)=>cg?plOf(isFr(o.a)?o.a:qcAs(o.f,o.a,r)):seatsOf(o.a);
+function ccUnitAc(r,fl){const cg=ccCargo(r),H=rH(r);let best=null;if(!A[H]||!A[r.t])return null;for(const o of fl){if(!rtOk(o.a,r.t,H))continue;const c=ccCapOf(o,r,cg);if(!best||c>best.cap)best={a:o.a,cap:c,rot:bmFT(H,r.t,o.a.kt)+bmFT(r.t,H,o.a.kt)+2*TURNO[grpOf(o.a)]}}return best}
+/* fresh = alle Strecken neu verteilen (einmalige Umstellung); sonst sind bestehende Verträge fest und nur die neue Strecke bekommt, was übrig ist */
+function ccParts(r,fresh){const cg=ccCargo(r),fl=ccFleet(cg),dem=ccDem(r),st=cg?1000:10,mn=cg?5000:50;
+ const R=O.routes.filter(q=>rk(q)===rk(r)&&q!==r).concat([r]).map(q=>{const u=ccUnitAc(q,fl);if(!u)return null;const dm=q===r?dem:ccDem(q),fix=!fresh&&q!==r&&q.cc;
+  const n=fix?Math.max(1,Math.round(q.cc.tg/u.cap)):1;return{q,u,max:fix?n:Math.max(1,Math.floor(dm/u.cap)),n}}).filter(Boolean);
+ const me=R.find(x=>x.q===r);if(!me)return{dem:Math.round(dem/st)*st,tg:Math.max(mn,Math.round(dem/st)*st),loads:0,cap:0,ac:null};
+ let budget=fl.length*7*16*60*2/3-R.reduce((s,x)=>s+x.u.rot*x.n,0);
+ for(let g=0;g<500&&budget>0;g++){let pick=null;for(const x of R)if(x.n<x.max&&x.u.rot<=budget&&(!pick||(x.max-x.n)/x.max>(pick.max-pick.n)/pick.max))pick=x;if(!pick)break;pick.n++;budget-=pick.u.rot}
+ return{dem:Math.round(dem/st)*st,tg:me.n*me.u.cap,loads:me.n,cap:me.u.cap,ac:me.u.a,rot:me.u.rot}}
 const ccTarget=r=>ccParts(r).tg;
 /* Vertragsbeginn: wählbare Montage von nächster Woche bis zum Horizont; Vorschlag = erste Woche, in der die passende Flotte genug freie Zeit hat */
 function ccStarts(){const k=dayKey(now()),m0=addDays(k,7-WDI(k)),L=[];for(let m=m0;m<hzEndK();m=addDays(m,7))L.push(m);return L.length?L:[m0]}
@@ -29,8 +42,9 @@ function ccNew(r,grace,startK){const k=dayKey(now());r.cc={tg:ccTarget(r),from:g
 /* bestehende Strecken: Ziel knapp unter der jetzigen Planung, 4 Wochen Schonfrist */
 /* einmalig: Ziele nach der neuen Formel senken (nie erhöhen) */
 function ccFix2(){if(O.ccFix2)return false;for(const r of O.routes)if(r.cc){const nt=ccTarget(r);if(nt<r.cc.tg)r.cc.tg=nt}O.ccFix2=1;return true}
+function ccFix3(){if(O.ccFix3)return false;for(const r of O.routes)if(r.cc){const nt=ccParts(r,true).tg;if(nt>0&&nt<r.cc.tg)r.cc.tg=nt}O.ccFix3=1;return true}
 function ccGr2(){if(O.ccGr2)return false;for(const r of O.routes)if(r.cc)r.cc.grace=Math.max(r.cc.grace||0,now()+CC_GRACE);O.ccGr2=1;return true}
-function ccFix(){let ch=ccFix2();if(ccGr2())ch=true;for(const r of O.routes){if(r.cc)continue;const H=rH(r),t=now(),L=insts(t,t+7*DAY,'dep').filter(x=>x.rid===r.id&&x.f===H&&x.fid);
+function ccFix(){let ch=ccFix2();if(ccGr2())ch=true;if(ccFix3())ch=true;for(const r of O.routes){if(r.cc)continue;const H=rH(r),t=now(),L=insts(t,t+7*DAY,'dep').filter(x=>x.rid===r.id&&x.f===H&&x.fid);
  const cap=L.reduce((s,x)=>{const a=fAc(fItem(x.fid));return s+(a?(ccCargo(r)?plOf(qcAs(fItem(x.fid),a,r)):seatsOf(a)):0)},0);ccNew(r,true);
  if(cap>0)r.cc.tg=Math.max(ccCargo(r)?1000:10,Math.min(r.cc.tg,Math.floor(cap*.9/(ccCargo(r)?1000:10))*(ccCargo(r)?1000:10)));ch=true}return ch}
 /* geflogene Kapazität mitschreiben (aus settle) */
@@ -41,20 +55,22 @@ const bits=n=>{let c=0;while(n){c+=n&1;n>>=1}return c};
 function ccTick(){const k=wkMon(now());if(O.ccWk===k)return false;const prev=O.ccWk;O.ccWk=k;if(!prev)return true;let pen=0,ok=0,bad=0;const lines=[];
  for(const r of O.routes){const c=r.cc;if(!c)continue;if(now()>c.until){c.until+=CC_DUR;const nt=ccTarget(r);if(nt!==c.tg){lines.push(`${rH(r)}–${r.t} verlängert, neues Ziel ${ccUnit(r,nt)}`);c.tg=nt}}const w=c.w[prev]||{c:0,n:0,d:0},ms=keyMs(prev,0);if(c.from>ms+7*DAY)continue;
   const tgt=c.from>ms?Math.round(c.tg*(ms+7*DAY-c.from)/(7*DAY)):c.tg;if(c.grace&&c.grace>ms){continue}
-  if(w.c>=tgt){ok++;const flex=w.d&&w.n/bits(w.d)>=2;O.rep=clamp((O.rep||0)+(flex?.4:.2),0,100);if(flex)lines.push(`${rH(r)}–${r.t} mit ${(w.n/bits(w.d)).toFixed(1).replace('.',',')} Verbindungen pro Tag (Flexibilitätsbonus)`)}
-  else{bad++;const miss=tgt-w.c,p=Math.round(ccCargo(r)?miss/1000*CC_PEN_T:miss*CC_PEN);pen+=p;O.rep=clamp((O.rep||0)-.3,0,100);lines.push(`${rH(r)}–${r.t}: ${ccCargo(r)?Math.round(w.c/1000):w.c} von ${ccUnit(r,tgt,1)} → Vertragsstrafe ${eur(p)}`)}
+  const tol=w.c>=tgt*.9,streak=c.miss===addDays(prev,-7);
+  if(w.c>=tgt){ok++;c.miss=null;const flex=w.d&&w.n/bits(w.d)>=2;O.rep=clamp((O.rep||0)+(flex?.4:.2),0,100);if(flex)lines.push(`${rH(r)}–${r.t} mit ${(w.n/bits(w.d)).toFixed(1).replace('.',',')} Verbindungen pro Tag (Flexibilitätsbonus)`)}
+  else{bad++;const miss=tgt-w.c,p=ccPen(r,miss),rp=!tol||streak;pen+=p;if(rp)O.rep=clamp((O.rep||0)-.3,0,100);c.miss=prev;lines.push(`${rH(r)}–${r.t}: ${ccCargo(r)?Math.round(w.c/1000):w.c} von ${ccUnit(r,tgt,1)} → Vertragsstrafe ${eur(p)}${rp?' und Rufabzug':' (knapp, kein Rufabzug)'}`)}
   for(const q in c.w)if(q<addDays(prev,-28))delete c.w[q]}
  if(pen){O.money-=pen;const L=led(monthKey(now()));L.cost.comp=(L.cost.comp||0)+pen}
  if(ok+bad)feed(now(),`Streckenverträge KW ${isoWk(prev)}: ${ok} erfüllt${bad?`, ${bad} verfehlt (Strafe ${eur(pen)})`:''}.${lines.length?' '+lines.slice(0,6).join(' · '):''}`);return true}
 /* vorzeitige Kündigung beim Einstellen der Strecke */
-function ccCancel(r){const c=r&&r.cc;if(!c||now()>=c.until)return 0;const p=Math.round(ccCargo(r)?c.tg/1000*CC_PEN_T*4:c.tg*CC_PEN*4);O.money-=p;const L=led(monthKey(now()));L.cost.comp=(L.cost.comp||0)+p;return p}
+function ccCancel(r){const c=r&&r.cc;if(!c||now()>=c.until)return 0;const p=ccPen(r,c.tg*2);O.money-=p;const L=led(monthKey(now()));L.cost.comp=(L.cost.comp||0)+p;return p}
+const ccEx=r=>{const q=ccParts(r),c=r.cc,tg=c?c.tg:q.tg,cap=q.cap||tg,ac=q.ac;return{one:ccPen(r,cap),week:ccPen(r,tg),stop:ccPen(r,tg*2),ac,cap,loads:cap?Math.round(tg/cap):0}};
 const ccTxt=r=>{const c=r.cc;return c?`Streckenvertrag ${A[r.t]?A[r.t].c:r.t}: mind. ${ccUnit(r,c.tg)} pro Woche (Hinflüge) ab ${fDay(dayKey(c.from))}, bis ${fDay(dayKey(c.until))}, verlängert sich automatisch`:''};
 /* Disposition: geplante Kapazität je Woche im Horizont */
 function ordCap(r){const c=r.cc;if(!c)return null;const H=rH(r),L=ordLegs();
  const W=ordWeeks(Math.max(c.from,keyMs(wkMon(now()),0)),Math.min(c.until+CC_DUR,hzEnd()+7*DAY),(ws,we,fr)=>{const need=Math.round(c.tg*fr),G=L.filter(x=>x.rid===r.id&&x.f===H&&x.dep>=ws&&x.dep<we);
   const have=G.reduce((s,x)=>{const f=fItem(x.fid),a=f&&fAc(f);return s+(a?(ccCargo(r)?plOf(qcAs(f,a,r)):seatsOf(a)):0)},0),days=new Set(G.map(x=>dayKey(x.dep))).size,gr=c.grace&&c.grace>ws;
-  return{need,have,ok:gr||have>=need,gr,fl:days?G.length/days:0}});
- return{kind:'cap',lab:'',name:`Streckenvertrag ${A[r.t].c}${c.from>now()?` (Beginn ${fDay(dayKey(c.from))}, KW ${isoWk(dayKey(c.from))})`:''}`,W,num:n=>ccCargo(r)?String(Math.round(n/1000)):Math.round(n).toLocaleString('de-DE'),unit:n=>ccUnit(r,n,1)}}
+  return{need,have,ok:gr||have>=need,gr,fl:days?G.length/days:0,pen:gr||have>=need?0:ccPen(r,need-have),tol:have>=need*.9}});
+ return{kind:'cap',lab:'',name:`Streckenvertrag ${A[r.t].c}${c.from>now()?` (Beginn ${fDay(dayKey(c.from))}, KW ${isoWk(dayKey(c.from))})`:''}`,W,num:n=>ccCargo(r)?String(Math.round(n/1000)):Math.round(n).toLocaleString('de-DE'),unit:n=>ccUnit(r,n,1),pen:w=>w.pen||0}}
 
 /* ---------- Gehalt der Spieler ---------- */
 const payRate=()=>(O.payCfg&&O.payCfg.rate)||120;
@@ -89,3 +105,16 @@ function rendFin(){if(!O.fleet.length)return'';const m=monthKey(now()),L=O.fleet
 function flightGrade(x,e){const f=fItem(x.fid);if(!f||!e||e.ferry)return null;const cost=acMonCost(f),exp=cost/300*(x.bm/60),v=exp?e.profit/exp:0,st=v>=3?3:v>=1.5?2:v>=.5?1:0,n=e.cargo?(e.cap||1)/1000:(e.seats||1);
  return{st,per:e.profit/n,unit:e.cargo?'pro Tonne Kapazität':'pro Sitz',mg:(e.tix+(e.anc||0)+(e.crg||0))?e.profit/(e.tix+(e.anc||0)+(e.crg||0)):0,cov:cost?e.profit/cost:0,reg:f.reg}}
 function gradeHTML(g){if(!g)return'';return `<p class="small" style="margin:6px 0 0"><span class="stars" title="Bewertung für diesen Flugzeugtyp: Ergebnis im Verhältnis zu seinen Kosten pro Flugstunde">${'★'.repeat(g.st)}${'☆'.repeat(3-g.st)}</span> · ${eur(g.per)} ${g.unit} · Marge ${Math.round(g.mg*100)} % · deckt ${(g.cov*100).toFixed(1).replace('.',',')} % der Monatskosten von ${esc(g.reg)}</p>`}
+
+/* Infoseite im Strecken-Tab */
+function ccInfoHTML(){return `<details class="card ccinfo" style="margin:0 0 16px"><summary><b>Verträge und Strafen</b> <span class="small">– was kostet was?</span></summary>
+ <h4>Streckenvertrag (jede Strecke)</h4><ul class="small">
+ <li>Ziel: angebotene Kapazität pro Woche in Hinflügen – Sitze bzw. Tonnen. Es richtet sich nach eurer Flotte (rund zwei Drittel der Flugzeit, verteilt auf alle Strecken, in ganzen Ladungen) und nie nach mehr als der halben Nachfrage.</li>
+ <li>Fehlt Kapazität: <b>halber Ticketpreis pro fehlendem Sitz</b> bzw. <b>halbe Frachtrate pro fehlendem kg</b> dieser Strecke – ein fehlender Flug kostet also ungefähr, was er eingebracht hätte.</li>
+ <li>Ruf: bis 10 % unter dem Ziel einmalig ohne Rufabzug. Mehr als 10 % darunter oder zwei Wochen in Folge verfehlt: −0,3 Ruf.</li>
+ <li>Ziel erfüllt: +0,2 Ruf, mit mindestens 2 Verbindungen pro Flugtag +0,4.</li>
+ <li>Strecke vor Vertragsende einstellen: 2 Wochen Strafe auf das volle Ziel. Laufzeit 6 Monate, verlängert sich automatisch, das Ziel wird dann neu berechnet.</li>
+ <li>Gezählt wird, was geflogen ist – ausgefallene Flüge fehlen. Vor Vertragsbeginn und in der Schonfrist zählt nichts.</li></ul>
+ <h4>Spediteur-Vertrag</h4><ul class="small"><li>Feste Tonnen pro Woche in ganzen Ladungen eurer Frachter. Mehr als 10 % zu wenig: halber Vertragspreis pro fehlendem kg.</li><li>Vorzeitig beenden: ein voller Wochenumsatz des Vertrags.</li></ul>
+ <h4>Förderung vom Flughafen</h4><ul class="small"><li>Mindestens X Flüge pro Woche. Wird das nicht eingehalten, endet die Förderung und ein Startbonus wird anteilig zurückgezahlt.</li></ul>
+ <h4>Sonstiges</h4><ul class="small"><li>Freigegebene Flüge streichen: Entschädigung der gebuchten Passagiere.</li><li>Leasing vorzeitig zurückgeben: 4 Monatsraten.</li></ul></details>`}

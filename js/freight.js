@@ -50,7 +50,7 @@ function bsaGen(){const wk=bsaWk(),F=bsaFr();if(!F.length)return null;if(O.bsaOf
  const H=curH(),R=Math.max(...F.map(a=>a.range*.9)),cap=Math.max(...F.map(plOf)),hub=A[H],cr=O.routes.filter(r=>rk(r)==='cargo'&&rH(r)===H).map(r=>r.t);
  const cand=APL.filter(x=>x.i!==H&&dist(hub,x)>=150&&dist(hub,x)<=R&&F.some(a=>rtOk(a,x.i,H))&&(cr.includes(x.i)||isCargoHub(x)||(x.sz||1)>=3));if(!cand.length)return null;
  const L=[];for(let j=0;j<4&&cand.length;j++){const s=hsh(H+wk+j),x=cand.splice(Math.floor(s*cand.length)%cand.length,1)[0],d=dist(hub,x),dir=cgDirF(H,x.i)>=cgDirF(x.i,H)?'out':'in';
-  const fl=1+Math.floor(hsh(wk+j+'f')*4),kgW=Math.max(5,Math.round(cap*fl*(.35+hsh(wk+j+'k')*.3)/1000))*1000,g=GOODS[(dir==='out'?cgProf(H):cgProf(x.i)).g[0]],cg=g[1];
+  const fl=1+Math.floor(hsh(wk+j+'f')*3),kgW=Math.max(5,Math.floor(cap/1000))*1000*fl,g=GOODS[(dir==='out'?cgProf(H):cgProf(x.i)).g[0]],cg=g[1];
   L.push({id:'B'+wk+H+j,h:H,need:cg==='PER'||cg==='PIL'?'cool':cg==='DG'?'dg':cg==='AVI'?'avi':null,fw:FWN[Math.floor(hsh(wk+j+'n')*FWN.length)],t:x.i,dir,kgW,good:g[0],cg,rate:Math.round(cgRate(d)*CG[cg].pay*(1.02+hsh(wk+j+'r')*.1)*100)/100,weeks:[8,12,26][Math.floor(hsh(wk+j+'w')*3)]})}
  return O.bsaOff={wk,h:H,list:L}}
 /* aktiver Vertrag für diesen Flug: Tonnen pro Flug in Vertragsrichtung */
