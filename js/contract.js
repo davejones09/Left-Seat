@@ -19,11 +19,18 @@ function ccParts(r){const H=rH(r),A1=A[H],A2=A[r.t];if(!A1||!A2)return{dem:0,sha
   n=O.routes.filter(q=>rk(q)===rk(r)).length+(O.routes.includes(r)?0:1),share=cap*.6/Math.max(1,n),mn=cg?5000:50,rd=v=>Math.max(mn,Math.round(v/st)*st);
  return{dem:rd(dem),share:rd(share),tg:rd(Math.min(dem,share||dem))}}
 const ccTarget=r=>ccParts(r).tg;
-function ccNew(r,grace){const k=dayKey(now());r.cc={tg:ccTarget(r),from:grace?now():keyMs(addDays(k,7-WDI(k)),0),until:now()+CC_DUR,grace:grace?now()+CC_GRACE:0,w:{}};return r.cc}
+/* Vertragsbeginn: wählbare Montage von nächster Woche bis zum Horizont; Vorschlag = erste Woche, in der die passende Flotte genug freie Zeit hat */
+function ccStarts(){const k=dayKey(now()),m0=addDays(k,7-WDI(k)),L=[];for(let m=m0;m<hzEndK();m=addDays(m,7))L.push(m);return L.length?L:[m0]}
+function ccAuto(r){const S=ccStarts(),tg=ccTarget(r),cg=ccCargo(r),H=rH(r),fl=O.fleet.filter(f=>{const a=fAc(f);return a&&(cg?(isFr(a)||a.qc):!isFr(a))});if(!fl.length)return S[0];
+ const a0=fAc(fl[0]),per=Math.max(1,cg?plOf(a0):seatsOf(a0)),rot=Math.max(60,bmFT(H,r.t,a0.kt)*2+2*TURNO[grpOf(a0)]),need=Math.ceil(tg/per)*rot,legs=withDraft(()=>dspLegs(keyMs(S[0],0),hzEnd()).legs);
+ for(const m of S){const t0=keyMs(m,0),t1=t0+7*DAY,used=legs.filter(x=>x.fid&&x.dep>=t0&&x.dep<t1&&fl.some(f=>f.id===x.fid)).reduce((s,x)=>s+x.bm+TURNO[grpOf(fAc(fItem(x.fid))||a0)],0);
+  if(fl.length*7*16*60-used>=need)return m}return S[S.length-1]}
+function ccNew(r,grace,startK){const k=dayKey(now());r.cc={tg:ccTarget(r),from:grace?now():keyMs(startK&&startK>=ccStarts()[0]?startK:addDays(k,7-WDI(k)),0),until:now()+CC_DUR,grace:grace?now()+CC_GRACE:0,w:{}};return r.cc}
 /* bestehende Strecken: Ziel knapp unter der jetzigen Planung, 4 Wochen Schonfrist */
 /* einmalig: Ziele nach der neuen Formel senken (nie erhöhen) */
 function ccFix2(){if(O.ccFix2)return false;for(const r of O.routes)if(r.cc){const nt=ccTarget(r);if(nt<r.cc.tg)r.cc.tg=nt}O.ccFix2=1;return true}
-function ccFix(){let ch=ccFix2();for(const r of O.routes){if(r.cc)continue;const H=rH(r),t=now(),L=insts(t,t+7*DAY,'dep').filter(x=>x.rid===r.id&&x.f===H&&x.fid);
+function ccGr2(){if(O.ccGr2)return false;for(const r of O.routes)if(r.cc)r.cc.grace=Math.max(r.cc.grace||0,now()+CC_GRACE);O.ccGr2=1;return true}
+function ccFix(){let ch=ccFix2();if(ccGr2())ch=true;for(const r of O.routes){if(r.cc)continue;const H=rH(r),t=now(),L=insts(t,t+7*DAY,'dep').filter(x=>x.rid===r.id&&x.f===H&&x.fid);
  const cap=L.reduce((s,x)=>{const a=fAc(fItem(x.fid));return s+(a?(ccCargo(r)?plOf(qcAs(fItem(x.fid),a,r)):seatsOf(a)):0)},0);ccNew(r,true);
  if(cap>0)r.cc.tg=Math.max(ccCargo(r)?1000:10,Math.min(r.cc.tg,Math.floor(cap*.9/(ccCargo(r)?1000:10))*(ccCargo(r)?1000:10)));ch=true}return ch}
 /* geflogene Kapazität mitschreiben (aus settle) */
@@ -47,7 +54,7 @@ function ordCap(r){const c=r.cc;if(!c)return null;const H=rH(r),L=ordLegs();
  const W=ordWeeks(Math.max(c.from,keyMs(wkMon(now()),0)),Math.min(c.until+CC_DUR,hzEnd()+7*DAY),(ws,we,fr)=>{const need=Math.round(c.tg*fr),G=L.filter(x=>x.rid===r.id&&x.f===H&&x.dep>=ws&&x.dep<we);
   const have=G.reduce((s,x)=>{const f=fItem(x.fid),a=f&&fAc(f);return s+(a?(ccCargo(r)?plOf(qcAs(f,a,r)):seatsOf(a)):0)},0),days=new Set(G.map(x=>dayKey(x.dep))).size,gr=c.grace&&c.grace>ws;
   return{need,have,ok:gr||have>=need,gr,fl:days?G.length/days:0}});
- return{kind:'cap',lab:'',name:`Streckenvertrag ${A[r.t].c}`,W,num:n=>ccCargo(r)?String(Math.round(n/1000)):Math.round(n).toLocaleString('de-DE'),unit:n=>ccUnit(r,n,1)}}
+ return{kind:'cap',lab:'',name:`Streckenvertrag ${A[r.t].c}${c.from>now()?` (Beginn ${fDay(dayKey(c.from))}, KW ${isoWk(dayKey(c.from))})`:''}`,W,num:n=>ccCargo(r)?String(Math.round(n/1000)):Math.round(n).toLocaleString('de-DE'),unit:n=>ccUnit(r,n,1)}}
 
 /* ---------- Gehalt der Spieler ---------- */
 const payRate=()=>(O.payCfg&&O.payCfg.rate)||120;
