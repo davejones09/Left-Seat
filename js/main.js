@@ -97,7 +97,7 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,fd=ne
  else if(k==='login')mpLogin('in');
  else if(k==='mpjoin')mpJoin(fd.get('code'),String(fd.get('pilot')).trim());
  else if(k==='oorder'){if(!needP('fleet'))return;cfgOpen({key:fd.get('k'),mode:'new',m:fd.get('m'),lt:fd.get('lt')})}
- else if(k==='oroute'){openRoute(fd.get('t'),fd.get('tier'))}
+ else if(k==='oroute'){openRoute(fd.get('t'),fd.get('tier'),null,null,fd.get('ccs')||'auto')}
  else if(k==='oair'){if(!needP('company'))return;const ct=fd.get('ctype');if(ct&&ct!==O.ctype){O.ctype=ct;genMarket()}O.air={n:String(fd.get('an')).trim()||O.air.n,icao:up3(fd.get('ai'))||O.air.icao,cs:String(fd.get('ac2')).trim().toUpperCase()||O.air.cs};saveAll();render();toast('Gespeichert.')}
  else if(k==='jac'){if(J.active)return;const key=fd.get('ac'),a=getAc(key);if(!a)return;a.reg=String(fd.get('reg')).trim().toUpperCase()||genReg(a.mtow);a.sbid=String(fd.get('sbid')).trim();
   J.regs[key]={reg:a.reg,sbid:a.sbid};const chg=key!==J.ac.key;J.ac=a;J.op=String(fd.get('op')).trim()||J.op;J.icao=up3(fd.get('icao'))||J.icao;
