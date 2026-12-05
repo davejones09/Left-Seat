@@ -64,7 +64,7 @@ const NSC={R:1200,N:1800,W:3500};
 function nightstops(k){const L=led(k.slice(0,7));let c=0;for(const r of serAll()){const xs=dayInsts(r,k);for(let i=0;i<xs.length;i+=2){const o=xs[i],b=xs[i+1];if(!b||!isRel(o)||cxReason(o))continue;if(b.dep-o.arr>=6*HR||dayKey(b.dep)!==dayKey(o.arr)){const a=fAc(fItem(o.fid));if(a)c+=NSC[grpOf(a)]}}}if(c){L.cost.hotel=(L.cost.hotel||0)+c;O.money-=c}}
 
 /* ---------- Wartung planen ---------- */
-const MXD={A:'A-Check',C:'C-Check',P2F:'Frachterumbau'};
+const MXD={A:'A-Check',C:'C-Check',P2F:'Frachterumbau',F2P:'Rückbau zum Passagierflieger',CAB:'Kabinenumbau'};
 const mxCost=(a,k)=>k==='A'?ACHK[grpOf(a)]:k==='C'?CCHK[grpOf(a)]:(P2FC[grpOf(a)]||P2FC.N);
 function mxGeom(p){const f=fItem(p.fid),a=fAc(f);if(!a)return null;const H=fHub(f),mro=p.mro||mroDef(p.k,H),I=mroInfo(a,p.k,mro,H);if(mro===H)return{from:p.start,end:p.start+I.dur,blk:[p.start,p.start+I.dur],loc:H,legs:[],I};
  const d=I.d,bm=I.bm,od=p.start,oa=od+bm*MIN,rd=oa+I.dur,ra=rd+bm*MIN;
@@ -105,7 +105,7 @@ function dspConf(t0,t1){const {legs,blks}=dspLegs(t0,t1),hard=[],soft=[],bad=new
   if(f.from>x.dep)add(x,`${f.reg} ist erst ab ${fT(f.from)} da`,1);if(x.rid&&!x.ferry){const r=O.routes.find(q=>q.id===x.rid);if(r&&!rkOk(r,a))add(x,rk(r)==='cargo'?`Frachtstrecke – ${a.icao} ist kein Frachter`:`Passagierstrecke – ${a.icao} ist ein Frachter (dafür eine Frachtstrecke eröffnen)`,1)}if(x.d>a.range*.9)add(x,`Reichweite von ${a.icao} reicht nicht`,1);{const w=wtLim(a,x.f,x.t,x.bm,x.ferry);if(w){if(w.lvl===2)add(x,w.txt||`Piste zu kurz für ${a.icao}`,1);}}
   const c=cfSec(x);if(c)add(x,`${c.what} ${fH(c.at)} in ${c.ap} während der Sperrzeit`,1);else{const s=cfSoft(x);if(s)add(x,`${s.what} in ${s.ap} in der Nachtbeschränkung`,0)}}
  const by={};for(const x of legs)if(x.fid)(by[x.fid]=by[x.fid]||[]).push({s:x.dep,e:x.arr,f:x.f,t:x.t,x});for(const b of blks)(by[b.fid]=by[b.fid]||[]).push({s:b.from,e:b.end,f:b.loc,t:b.loc,b});
- for(const fid in by){const f=fItem(fid),a=fAc(f),tu=a?TURNO[grpOf(a)]*MIN:0,L=by[fid].sort((p,q)=>p.s-q.s);if(f&&L[0]&&L[0].x&&!L[0].x.mxp&&L[0].f!==fHub(f)&&L[0].x.dep>t0-DAY)add(L[0].x,`${f.reg} ist in ${fHub(f)} stationiert – erst über eine Hub-Strecke oder Überführung nach ${L[0].f} bringen`,0);for(let i=1;i<L.length;i++){const p=L[i-1],q=L[i],x=q.x||p.x;if(!x)continue;
+ for(const fid in by){const f=fItem(fid),a=fAc(f),tu=a?TURNO[grpOf(a)]*MIN:0,L=by[fid].sort((p,q)=>p.s-q.s);if(f&&L[0]&&L[0].x&&!L[0].x.mxp&&L[0].f!==fHub(f)&&L[0].x.dep>t0-DAY)add(L[0].x,`${f.reg} ist in ${fHub(f)} stationiert – erst über eine Hub-Strecke oder Überführung nach ${L[0].f} bringen`,0);for(let i=1;i<L.length;i++){const p=L[i-1],q=L[i],x=q.x||p.x;if(!x)continue;if(a&&a.qc&&p.x&&q.x&&p.x.rid&&q.x.rid){const rp=O.routes.find(r=>r.id===p.x.rid),rq=O.routes.find(r=>r.id===q.x.rid);if(rp&&rq&&rk(rp)!==rk(rq)&&q.s-p.e<3*HR)add(q.x,`${f.reg}: Quick-Change braucht 3 h am Boden zwischen Passagier- und Frachtflug`,1)}
   if(q.s<p.e+(p.x&&q.x?tu:0)){add(x,q.b||p.b?`${f.reg} ist zu der Zeit in der Wartung`:`überschneidet sich auf ${f.reg} mit ${p.x.ferry?'Überführung':FNO(p.x)}`,1);continue}
   if(q.x&&p.t!==q.f)add(q.x,`${f.reg} steht in ${p.t}, nicht in ${q.f} (kein Anschluss)`,1);else if(q.b&&p.x&&p.t!==q.f)add(p.x,`${f.reg} ist zur Wartung nicht in ${q.f}`,1)}}
  {const seen={};for(const x of legs){if(!x.fn||!x.sid)continue;const q=dayKey(x.dep)+'|'+x.fn;if(seen[q]&&seen[q]!==x.sid)add(x,`Flugnummer ${FNO(x)} am selben Tag doppelt`,1);else seen[q]=x.sid}}

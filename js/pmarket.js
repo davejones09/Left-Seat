@@ -9,7 +9,7 @@ async function pmLoad(force){if(!pmOn()||PM.busy)return;if(!force&&PM.offers&&no
   if(o.error)throw o.error;if(b.error)throw b.error;PM.offers=o.data;PM.bids=b.data;PM.at=now();PM.err=null;await pmSettle()}catch(e){PM.err=(e&&e.message)||'Verbindung fehlgeschlagen'}
  PM.busy=false;if(O.tab==='fleet')render()}
 const pmRpc=async(fn,args,ok)=>{try{const r=await withTO(SBX.c.rpc(fn,args),8000);if(r.error)throw r.error;if(ok)toast(ok);await pmLoad(true);return true}catch(e){toast('Das hat nicht geklappt: '+((e&&e.message)||e));return false}};
-const pmSnap=f=>({key:f.key,reg:f.reg,age:+(f.age||0).toFixed(2),bh:Math.round(f.bh||0),aBh:Math.round(f.aBh||0),cBh:Math.round(f.cBh||0),cab:f.cab||1,cond:f.cond||'m',feat:f.feat||[],hist:Object.assign({},f.hist||{},{from:O.air.n})});
+const pmSnap=f=>({key:f.key,reg:f.reg,age:+(f.age||0).toFixed(2),bh:Math.round(f.bh||0),aBh:Math.round(f.aBh||0),cBh:Math.round(f.cBh||0),cab:f.cab||1,cfg:f.cfg||null,frx:f.frx||0,key0:f.key0||null,cond:f.cond||'m',feat:f.feat||[],hist:Object.assign({},f.hist||{},{from:O.air.n})});
 
 /* Abwicklung beider Seiten, läuft nach jedem Laden */
 async function pmSettle(){const me=dirId(),t=now();let ch=false;O.pmOut=O.pmOut||[];O.pmDone=O.pmDone||{};

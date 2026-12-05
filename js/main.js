@@ -29,7 +29,7 @@ function tick(){if(!SH.mode)return;let ch=false;
 function parseBlock(v){v=String(v).trim();return v.includes(':')?(+v.split(':')[0])*60+(+v.split(':')[1]||0):+v}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id;const S=cur();
  const arm=txt=>{if(!b.dataset.armed){b.dataset.armed=1;b.textContent=txt;return false}return true};
- window.armB=arm;if(/^(dsp|dsc|dwh|dni|drel|dmx|dsheet|dser|plv|mapk|mnav|mgo|onew)/.test(a)&&dspAct(a,id))return;if(/^(ros|logo)/.test(a)&&rosAct(a,id))return;if(/^prot/.test(a)&&protAct(a,id))return;if(/^ops/.test(a)&&opsAct(a,id))return;if(/^trv/.test(a)&&trvAct(a,id))return;if(/^ki/.test(a)&&kiAct(a,id))return;if(/^(hub|hh|crewh)/.test(a)&&hubAct(a,id))return;if(/^bsa/.test(a)&&bsaAct(a,id))return;if(/^soc/.test(a)&&socAct(a,id))return;if(/^(mk|lc|sell)/.test(a)&&mkAct(a,id))return;if(/^pm/.test(a)&&pmAct(a,id))return;
+ window.armB=arm;if(/^(dsp|dsc|dwh|dni|drel|dmx|dsheet|dser|plv|mapk|mnav|mgo|onew)/.test(a)&&dspAct(a,id))return;if(/^(ros|logo)/.test(a)&&rosAct(a,id))return;if(/^prot/.test(a)&&protAct(a,id))return;if(/^ops/.test(a)&&opsAct(a,id))return;if(/^trv/.test(a)&&trvAct(a,id))return;if(/^ki/.test(a)&&kiAct(a,id))return;if(/^cfg/.test(a)&&cfgAct(a,id))return;if(/^(hub|hh|crewh)/.test(a)&&hubAct(a,id))return;if(/^bsa/.test(a)&&bsaAct(a,id))return;if(/^soc/.test(a)&&socAct(a,id))return;if(/^(mk|lc|sell)/.test(a)&&mkAct(a,id))return;if(/^pm/.test(a)&&pmAct(a,id))return;
  switch(a){
  case'pickmode':SH.mode=id;tick();saveAll();render();break;
  case'mode':SH.mode=null;saveAll();render();scrollTo(0,0);break;
@@ -96,7 +96,7 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,fd=ne
  else if(k==='ostart'){O=oFresh();O.pilot=String(fd.get('pilot')).trim();O.air={n:String(fd.get('an')).trim(),icao:up3(fd.get('ai'))||'XXX',cs:String(fd.get('ac2')).trim().toUpperCase()};O.hub=O.loc=fd.get('hub');O.model=fd.get('model')||'lc';O.ctype=fd.get('ctype')||'pax';O.diff=fd.get('diff')||'easy';O.money=DIFF[O.diff].cap;O.lastSim=now();O.lastDay=dayKey(now());genMarket();SH.mode='own';O.tab='fleet';saveAll();render();toast('Airline gegründet! Jetzt brauchst du ein Flugzeug.')}
  else if(k==='login')mpLogin('in');
  else if(k==='mpjoin')mpJoin(fd.get('code'),String(fd.get('pilot')).trim());
- else if(k==='oorder'){if(!needP('fleet'))return;oOrderNew(fd.get('k'),fd.get('m'),fd.get('lt'))}
+ else if(k==='oorder'){if(!needP('fleet'))return;cfgOpen({key:fd.get('k'),mode:'new',m:fd.get('m'),lt:fd.get('lt')})}
  else if(k==='oroute'){openRoute(fd.get('t'),fd.get('tier'))}
  else if(k==='oair'){if(!needP('company'))return;const ct=fd.get('ctype');if(ct&&ct!==O.ctype){O.ctype=ct;genMarket()}O.air={n:String(fd.get('an')).trim()||O.air.n,icao:up3(fd.get('ai'))||O.air.icao,cs:String(fd.get('ac2')).trim().toUpperCase()||O.air.cs};saveAll();render();toast('Gespeichert.')}
  else if(k==='jac'){if(J.active)return;const key=fd.get('ac'),a=getAc(key);if(!a)return;a.reg=String(fd.get('reg')).trim().toUpperCase()||genReg(a.mtow);a.sbid=String(fd.get('sbid')).trim();
