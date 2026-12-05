@@ -322,3 +322,5 @@ button.on[data-a=opsug]{background:var(--pet);color:#fff}
 .cfgeh{display:flex;gap:6px;align-items:center;margin-bottom:2px}
 .cfge>span{display:block}
 .cfgl{display:flex!important;gap:8px;align-items:flex-start;flex:1 1 100%}
+.ghz{position:absolute;top:0;bottom:0;z-index:3;background:repeating-linear-gradient(135deg,rgba(120,130,135,.18) 0 8px,rgba(120,130,135,.06) 8px 16px);border-left:2px solid #8a9a9c;display:flex;align-items:center;overflow:hidden;pointer-events:auto}
+.ghz span{font-size:12px;font-weight:600;color:var(--mute,#5a6a6f);padding:0 10px;white-space:nowrap}

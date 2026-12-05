@@ -44,7 +44,7 @@ function serAll(){const L=O.series||[];if(!DCTX)return L;const d=O.draft||{};ret
 function serEff(S,k){const R=Object.assign({},S),P=DCTX&&DCTX.rt[S.id];if(P)['wd','dates','from','to'].forEach(q=>{if(q in P)R[q]=P[q]});
  const ch=(S.chg||[]).filter(c=>c.at<=k&&!(P&&P.chg&&c.at>=P.chg.at)).sort((p,q)=>p.at<q.at?-1:1);if(P&&P.chg&&P.chg.at<=k)ch.push(P.chg);for(const c of ch)for(const q of['fid','dep','lay'])if(q in c)R[q]=c[q];return R}
 function templAc(t,k,h){const d=dist(A[h||O.hub],A[t]);const L=O.fleet.map(fAc).filter(a=>a&&a.range*.9>=d&&(!k||(k==='cargo')===isFr(a)));return L[0]||O.fleet.map(fAc).filter(Boolean)[0]||ACS.find(a=>a.seg==='air'&&a.n==='A320')}
-function dayInsts(S,k,wu){const R=serEff(S,k);if(!serOn(R,k))return[];const OV=DCTX?DCTX.ovr:(O.ovr||{}),H=rHid(S.rid),a0=fAc(fItem(R.fid))||templAc(S.t,null,H);if(!a0)return[];
+function dayInsts(S,k,wu){if(!hzOk(k))return[];const R=serEff(S,k);if(!serOn(R,k))return[];const OV=DCTX?DCTX.ovr:(O.ovr||{}),H=rHid(S.rid),a0=fAc(fItem(R.fid))||templAc(S.t,null,H);if(!a0)return[];
  const[h,m]=R.dep.split(':').map(Number),d=Math.round(dist(A[H],A[S.t])),lay=(R.lay||0)*MIN,t=keyMs(k,h,m),out=[];let DL;
  {const ov=OV[`${S.id}|${k}|0`]||{},base=R.fid&&fItem(R.fid)?R.fid:null,fid=ov.fid&&fItem(ov.fid)?ov.fid:base,fidR=ov.fidR&&fItem(ov.fidR)?ov.fidR:fid,a=fAc(fItem(fid))||a0,aR=fAc(fItem(fidR))||a,bm=bmFT(H,S.t,a.kt),bm2=bmFT(S.t,H,aR.kt),tu=TURNO[grpOf(a)]*MIN,s=t+(ov.sh||0)*MIN,un=ov.off||!fid?1:0;
   const rd=Math.max(t+bm*MIN+tu+lay+(ov.rsh||0)*MIN,s+bm*MIN+tu),fn=S.fn?+S.fn:0;DL=ov.del;
@@ -114,7 +114,7 @@ function oSim(){const t=now();let ch=false;if(!O.serInit){serInit();ch=true}if(O
   if((c.st==='done'||c.st==='rel')&&t-c.x.arr>3*DAY)delete O.claims[id]}
  for(const f of O.fleet){const a=fAc(f);if(!a)continue;if(f.mx&&t>=mxEnd(f.mx)){const m=f.mx;if(m.k==='P2F'||m.k==='F2P'||m.k==='CAB')cabDone(f,m,t);else feed(t,`${f.reg}: ${mxName(m)} abgeschlossen, wieder im Dienst.`);f.aBh=0;if(m.k!=='A')f.cBh=0;f.mx=null;ch=true}
   if(!f.mx&&f.from<=t&&!(O.mxp||[]).some(p=>p.fid===f.id)){if((f.cBh||0)>=C_INT){mxAuto(f,'C');ch=true}else if((f.aBh||0)>=A_INT){mxAuto(f,'A');ch=true}}}
- if(mkTick())ch=true;if(kiTick())ch=true;if(!O.crewsH){crewsH(O.hub);ch=true}if(posSync())ch=true;if(backTick())ch=true;if(!O.rkFix){rkFix();ch=true}if(bsaTick())ch=true;return ch}
+ if(mkTick())ch=true;if(kiTick())ch=true;if(hzTick())ch=true;if(!O.crewsH){crewsH(O.hub);ch=true}if(posSync())ch=true;if(backTick())ch=true;if(!O.rkFix){rkFix();ch=true}if(bsaTick())ch=true;return ch}
 function startMx(f,k,to,t0,mro){const a=fAc(f),g=grpOf(a),t=t0||now(),n=f.mxn=(f.mxn||0)+1,H=fHub(f);mro=mro||mroDef(k,H);const I=mroInfo(a,k,mro,H),cost=I.cost;
  if(mro===H){f.mx={k,n,from:t,until:t+I.dur}}
  else{const d=I.d,bm=I.bm,od=t0?t0:r5(t+4*HR),oa=od+bm*MIN,rd=oa+I.dur;f.mx={k,n,mro,from0:H,from:od,d,bm,od,oa,rd,ra:rd+bm*MIN,to:to||null}}
