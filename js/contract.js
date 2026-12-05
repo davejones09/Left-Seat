@@ -44,7 +44,8 @@ function ccNew(r,grace,startK){const k=dayKey(now());r.cc={tg:ccTarget(r),from:g
 function ccFix2(){if(O.ccFix2)return false;for(const r of O.routes)if(r.cc){const nt=ccTarget(r);if(nt<r.cc.tg)r.cc.tg=nt}O.ccFix2=1;return true}
 function ccFix3(){if(O.ccFix3)return false;for(const r of O.routes)if(r.cc){const nt=ccParts(r,true).tg;if(nt>0&&nt<r.cc.tg)r.cc.tg=nt}O.ccFix3=1;return true}
 function ccGr2(){if(O.ccGr2)return false;for(const r of O.routes)if(r.cc)r.cc.grace=Math.max(r.cc.grace||0,now()+CC_GRACE);O.ccGr2=1;return true}
-function ccFix(){let ch=ccFix2();if(ccGr2())ch=true;if(ccFix3())ch=true;for(const r of O.routes){if(r.cc)continue;const H=rH(r),t=now(),L=insts(t,t+7*DAY,'dep').filter(x=>x.rid===r.id&&x.f===H&&x.fid);
+function bsaFix1(){if(O.bsaFix1)return false;for(const c of O.bsa||[]){const H=c.h||O.hub,caps=O.fleet.map(f=>({f,a:fAc(f)})).filter(o=>o.a&&(isFr(o.a)||o.a.qc)&&A[c.t]&&rtOk(o.a,c.t,H)).map(o=>isFr(o.a)?plOf(o.a):Math.round(plOf(baseAc(o.f))*.8));if(!caps.length)continue;const cap=Math.floor(Math.max(...caps)/1000)*1000;if(cap>0){const n=Math.max(1,Math.floor(c.kgW/cap));if(n*cap<c.kgW)c.kgW=n*cap}}O.bsaFix1=1;return true}
+function ccFix(){let ch=ccFix2();if(bsaFix1())ch=true;if(ccGr2())ch=true;if(ccFix3())ch=true;for(const r of O.routes){if(r.cc)continue;const H=rH(r),t=now(),L=insts(t,t+7*DAY,'dep').filter(x=>x.rid===r.id&&x.f===H&&x.fid);
  const cap=L.reduce((s,x)=>{const a=fAc(fItem(x.fid));return s+(a?(ccCargo(r)?plOf(qcAs(fItem(x.fid),a,r)):seatsOf(a)):0)},0);ccNew(r,true);
  if(cap>0)r.cc.tg=Math.max(ccCargo(r)?1000:10,Math.min(r.cc.tg,Math.floor(cap*.9/(ccCargo(r)?1000:10))*(ccCargo(r)?1000:10)));ch=true}return ch}
 /* geflogene Kapazität mitschreiben (aus settle) */

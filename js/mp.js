@@ -1,7 +1,7 @@
 /* Left Seat – Multiplayer für die Inhaber-Airline und Cloud-Spielstand.
    Claude-Version: Datenbank von Claude. Web-Version: Supabase mit Konto (sb.js). */
 const ROLES={owner:{n:'Inhaber',p:'*'},co:{n:'Mitinhaber',p:['fleet','net','staff','fin','company']},fleet:{n:'Flottenchef',p:['fleet','staff']},net:{n:'Netzplaner',p:['net']},pilot:{n:'Pilot',p:[]}};
-const SHARED=['events','deals','comp','extra','ctype','air','hub','diff','model','money','loan','fleet','crews','routes','led','rs','feed','claims','rep','market','lastSim','lastDay','seq','fnc','members','ovr','planRev','rel','relInit','graceUntil','mxp','autoRel','series','serInit','openCut','fnFix','compFix','jsb','logoId','priv','wkF','allyGoal','mk','pmOut','pmDone','crewx','ros','logo','kiAg','bsa','bsaOff','rkFix','hubs','crewsH','mpos','hzK','payCfg','hrs','wal','ccWk','ccFix2','ccGr2','ccFix3'];
+const SHARED=['events','deals','comp','extra','ctype','air','hub','diff','model','money','loan','fleet','crews','routes','led','rs','feed','claims','rep','market','lastSim','lastDay','seq','fnc','members','ovr','planRev','rel','relInit','graceUntil','mxp','autoRel','series','serInit','openCut','fnFix','compFix','jsb','logoId','priv','wkF','allyGoal','mk','pmOut','pmDone','crewx','ros','logo','kiAg','bsa','bsaOff','rkFix','hubs','crewsH','mpos','hzK','payCfg','hrs','wal','ccWk','ccFix2','ccGr2','ccFix3','bsaFix1'];
 const MPX={tried:false,db:null,user:null,uid:null,ok:false,aid:null,rev:0,writing:false,dirty:false,last:'',members:{},unsub:[],lock:false,ptr:null,meAt:0,meLast:'',ro:false,loaded:false,web:false};
 const nid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const isMP=()=>!!(O&&O.mpAid);
