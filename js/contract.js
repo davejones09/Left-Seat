@@ -11,13 +11,19 @@ const CC_PEN=4,CC_PEN_T=40,CC_DUR=182*DAY,CC_GRACE=28*DAY;
 const wkMon=t=>{const k=dayKey(t);return addDays(k,-WDI(k))};
 const ccCargo=r=>rk(r)==='cargo';
 const ccUnit=(r,v,dat)=>ccCargo(r)?`${Math.round(v/1000).toLocaleString('de-DE')} t`:`${Math.round(v).toLocaleString('de-DE')} ${dat?'Sitzen':'Sitze'}`;
-/* Ziel: rund die Hälfte der wöchentlichen Nachfrage (Passagiere bzw. Fracht) */
-function ccTarget(r){const H=rH(r),A1=A[H],A2=A[r.t];if(!A1||!A2)return 0;const d=dist(A1,A2),distF=d<300?.8:d<1500?1:d<4000?.9:.8,repF=.8+(O.rep||0)/250;
- if(ccCargo(r))return Math.max(5000,Math.round(cgDemW(r.t,r.tier,cgDistF(d),repF,H)*.5/1000)*1000);
- return Math.max(50,Math.round(140*A1.sz*A2.sz*distF*M_().dem*TIER[r.tier||'mid'].d*D_().dem*repF*.5/10)*10)}
+/* Ziel = das kleinere aus Nachfrage-Ziel (ein Drittel der Wochennachfrage) und Netz-Anteil (60 % der Flottenkapazität, verteilt auf alle Strecken) */
+const FPW={R:28,N:18,W:7};
+function ccParts(r){const H=rH(r),A1=A[H],A2=A[r.t];if(!A1||!A2)return{dem:0,share:0,tg:0};const cg=ccCargo(r),d=dist(A1,A2),distF=d<300?.8:d<1500?1:d<4000?.9:.8,repF=.8+(O.rep||0)/250,st=cg?1000:10;
+ const dem=cg?cgDemW(r.t,r.tier,cgDistF(d),repF,H)/3:140*A1.sz*A2.sz*distF*M_().dem*TIER[r.tier||'mid'].d*D_().dem*repF/3;
+ const cap=O.fleet.reduce((s,f)=>{const a=fAc(f);if(!a)return s;const ok=cg?(isFr(a)||a.qc):!isFr(a);return ok?s+(cg?(isFr(a)?plOf(a):plOf(qcAs(f,a,r))):seatsOf(a))*FPW[grpOf(a)]:s},0),
+  n=O.routes.filter(q=>rk(q)===rk(r)).length+(O.routes.includes(r)?0:1),share=cap*.6/Math.max(1,n),mn=cg?5000:50,rd=v=>Math.max(mn,Math.round(v/st)*st);
+ return{dem:rd(dem),share:rd(share),tg:rd(Math.min(dem,share||dem))}}
+const ccTarget=r=>ccParts(r).tg;
 function ccNew(r,grace){const k=dayKey(now());r.cc={tg:ccTarget(r),from:grace?now():keyMs(addDays(k,7-WDI(k)),0),until:now()+CC_DUR,grace:grace?now()+CC_GRACE:0,w:{}};return r.cc}
 /* bestehende Strecken: Ziel knapp unter der jetzigen Planung, 4 Wochen Schonfrist */
-function ccFix(){let ch=false;for(const r of O.routes){if(r.cc)continue;const H=rH(r),t=now(),L=insts(t,t+7*DAY,'dep').filter(x=>x.rid===r.id&&x.f===H&&x.fid);
+/* einmalig: Ziele nach der neuen Formel senken (nie erhöhen) */
+function ccFix2(){if(O.ccFix2)return false;for(const r of O.routes)if(r.cc){const nt=ccTarget(r);if(nt<r.cc.tg)r.cc.tg=nt}O.ccFix2=1;return true}
+function ccFix(){let ch=ccFix2();for(const r of O.routes){if(r.cc)continue;const H=rH(r),t=now(),L=insts(t,t+7*DAY,'dep').filter(x=>x.rid===r.id&&x.f===H&&x.fid);
  const cap=L.reduce((s,x)=>{const a=fAc(fItem(x.fid));return s+(a?(ccCargo(r)?plOf(qcAs(fItem(x.fid),a,r)):seatsOf(a)):0)},0);ccNew(r,true);
  if(cap>0)r.cc.tg=Math.max(ccCargo(r)?1000:10,Math.min(r.cc.tg,Math.floor(cap*.9/(ccCargo(r)?1000:10))*(ccCargo(r)?1000:10)));ch=true}return ch}
 /* geflogene Kapazität mitschreiben (aus settle) */
@@ -26,7 +32,7 @@ function ccBook(x,e){const r=O.routes.find(q=>q.id===x.rid);if(!r||!r.cc||x.f!==
 const bits=n=>{let c=0;while(n){c+=n&1;n>>=1}return c};
 /* Montags: Wochenbilanz je Strecke */
 function ccTick(){const k=wkMon(now());if(O.ccWk===k)return false;const prev=O.ccWk;O.ccWk=k;if(!prev)return true;let pen=0,ok=0,bad=0;const lines=[];
- for(const r of O.routes){const c=r.cc;if(!c)continue;if(now()>c.until)c.until+=CC_DUR;const w=c.w[prev]||{c:0,n:0,d:0},ms=keyMs(prev,0);if(c.from>ms+7*DAY)continue;
+ for(const r of O.routes){const c=r.cc;if(!c)continue;if(now()>c.until){c.until+=CC_DUR;const nt=ccTarget(r);if(nt!==c.tg){lines.push(`${rH(r)}–${r.t} verlängert, neues Ziel ${ccUnit(r,nt)}`);c.tg=nt}}const w=c.w[prev]||{c:0,n:0,d:0},ms=keyMs(prev,0);if(c.from>ms+7*DAY)continue;
   const tgt=c.from>ms?Math.round(c.tg*(ms+7*DAY-c.from)/(7*DAY)):c.tg;if(c.grace&&c.grace>ms){continue}
   if(w.c>=tgt){ok++;const flex=w.d&&w.n/bits(w.d)>=2;O.rep=clamp((O.rep||0)+(flex?.4:.2),0,100);if(flex)lines.push(`${rH(r)}–${r.t} mit ${(w.n/bits(w.d)).toFixed(1).replace('.',',')} Verbindungen pro Tag (Flexibilitätsbonus)`)}
   else{bad++;const miss=tgt-w.c,p=Math.round(ccCargo(r)?miss/1000*CC_PEN_T:miss*CC_PEN);pen+=p;O.rep=clamp((O.rep||0)-.3,0,100);lines.push(`${rH(r)}–${r.t}: ${ccCargo(r)?Math.round(w.c/1000):w.c} von ${ccUnit(r,tgt,1)} → Vertragsstrafe ${eur(p)}`)}
