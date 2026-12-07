@@ -53,8 +53,52 @@ function relLegs(t0,t1){const t=now(),bad=dspConf(t0,t1).bad;return insts(t0,t1,
 function relRange(t0,t1,auto){if(!auto&&!needP('net'))return 0;O.rel=O.rel||{};const L=relLegs(t0,t1),t=now();L.forEach(x=>O.rel[x.id]=t);fnRel();if(L.length)feed(t,`${L.length} ${L.length>1?'Flüge':'Flug'} zum Verkauf freigegeben${auto?' (automatisch)':''}.`);return L.length}
 function autoRelTick(t){if(!O.autoRel||t-(O.autoRelT||0)<HR)return false;O.autoRelT=t;return relRange(t,t+O.autoRel*DAY,true)>0}
 /* Entschädigung nur für echt freigegebene Flüge (nicht die Freigaben aus der Umstellung) und nur für bis jetzt gebuchte Passagiere */
-function compPay(x,per,rep,why){const r=(O.rel||{})[x.id],t=now();if(!r||r<(O.graceUntil||0)-20*DAY||x.dep<=t)return 0;const bf=clamp((t-r)/Math.max(HR,x.dep-r),0,1);
- const e=econX(x),n=Math.round((e.pax||Math.round((e.kg||0)/100))*bf),c=Math.round(n*per);if(!c)return 0;const L=led(monthKey(t));L.cost.comp=(L.cost.comp||0)+c;O.money-=c;O.rep=clamp(O.rep-rep*bf,0,100);feed(t,`${FNO(x)}: ${why}, ${n} ${e.pax?'gebuchte Passagiere':'Sendungen'} entschädigt: ${eur(c)}.`);return c}
+/* ---------- Gebuchte Gäste: Streichen, Verschieben, Flugzeugtausch ---------- */
+/* gebuchter Anteil eines freigegebenen Flugs */
+function bkN(x,t){const r=(O.rel||{})[x.id];if(!r||r<(O.graceUntil||0)-20*DAY||x.dep<=t)return{bf:0,n:0,e:null};const bf=clamp((t-r)/Math.max(HR,x.dep-r),0,1),e=econX(x);return{bf,e,n:Math.round((e.cargo?(e.kg||0)/100:e.pax||0)*bf)}}
+/* Staffel nach Vorlaufzeit */
+function cxTier(x,t){const L=(x.dep-t)/DAY;return L>14?{f:0,rep:0,lab:'mehr als 14 Tage vorher, kostenlos'}:L>=7?{f:.25,rep:.1,lab:'7–14 Tage vorher'}:{f:.5,rep:.4,lab:'weniger als 7 Tage vorher'}}
+const cxFree=x=>fDay(dayKey(x.dep-14*DAY-HR));
+const cxTill=(x,t,pre)=>x.dep-14*DAY>(t||now())?` (${pre||'kostenlos'} bis ${cxFree(x)})`:'';
+/* Preis je Gast (bzw. je Sendung à 100 kg) */
+const unitFare=e=>!e?0:e.cargo?(e.kg?e.crg/e.kg*100:0):(e.pax?(e.tix+e.anc)/e.pax:0);
+function cxCost(x,n,t,e,bf){const T=cxTier(x,t);if(!n||!T.f)return{cost:0,rep:0,T};const u=unitFare(e);return{cost:Math.round(n*(T.f>=.5?Math.max(60,u*T.f):u*T.f)),rep:T.rep*Math.max(bf||0,.25),T}}
+const unitW=e=>e&&e.cargo?'Sendungen':'Gäste';
+/* auf eigene Flüge derselben Strecke am selben oder nächsten Tag umbuchen */
+function rebook(x,n,after,used,t){const out={n:0,to:[]};if(!n||!after)return out;const d0=dayKey(x.dep),d1=addDays(d0,1);let left=n;
+ const C=after.filter(z=>z.id!==x.id&&z.fid&&z.rid===x.rid&&z.f===x.f&&z.t===x.t&&z.dep>t&&(dayKey(z.dep)===d0||dayKey(z.dep)===d1)).sort((p,q)=>Math.abs(p.dep-x.dep)-Math.abs(q.dep-x.dep));
+ for(const z of C){if(left<=0)break;const e=econX(z),cap=e.cargo?Math.floor(e.cap/100)-Math.round(e.kg/100):e.seats-e.pax,free=cap-(used[z.id]||0);if(free<=0)continue;const k=Math.min(free,left);used[z.id]=(used[z.id]||0)+k;left-=k;out.to.push({z,k})}
+ out.n=n-left;return out}
+const rbTxt=(rb,x)=>rb.n?`${rb.n} umgebucht auf ${rb.to.map(q=>FNO(q.z)+(dayKey(q.z.dep)===dayKey(x.dep)?' ':' '+fDay(dayKey(q.z.dep)).slice(0,2)+' ')+fH(q.z.dep)).join(', ')}`:'';
+/* alle Folgen eines Entwurfs für freigegebene Flüge */
+function chgEval(before,A2,after,t){const out=[],used={};
+ for(const x of before){if(!(O.rel||{})[x.id]||x.dep<=t)continue;const y=A2.get(x.id),B=bkN(x,t);if(!B.n)continue;const hd=`${FNO(x)} ${x.f}–${x.t} ${fDay(dayKey(x.dep))}`,U=unitW(B.e);
+  if(!y||!y.fid){const rb=rebook(x,B.n,after,used,t),left=B.n-rb.n,c=cxCost(x,left,t,B.e,B.bf);
+   out.push({x,kind:'cx',n:B.n,rb,left,e:B.e,cost:c.cost,rep:c.rep,txt:`${hd} gestrichen: ${B.n} ${U} gebucht${rb.n?', '+rbTxt(rb,x):''}${left?`, ${left} entschädigt: ${c.cost?'ca. '+eur(c.cost)+cxTill(x,t):'kostenlos (mehr als 14 Tage vorher)'}`:''}`});continue}
+  if(Math.abs(y.dep-x.dep)>=60*MIN){const T=cxTier(x,t),cost=T.f?Math.round(B.n*40):0;out.push({x,kind:'sh',n:B.n,e:B.e,cost,rep:T.f?.1*B.bf:0,txt:`${hd} um ${Math.round((y.dep-x.dep)/MIN)} min verschoben: ${B.n} ${U} gebucht, ${cost?'Entschädigung ca. '+eur(cost)+cxTill(x,t):'kostenlos (mehr als 14 Tage vorher)'}`})}
+  if(y.fid!==x.fid){const e1=econX(y),cap1=e1.cargo?Math.floor(e1.cap/100):e1.seats,keep=Math.min(B.n,cap1),over=B.n-keep,f1=fItem(y.fid);
+   if(over>0){const rb=rebook(x,over,after,used,t),left=over-rb.n,c=cxCost(x,left,t,B.e,B.bf);
+    out.push({x,kind:'cap',n:over,rb,left,e:B.e,cost:c.cost,rep:c.rep,txt:`${hd} auf ${f1?f1.reg:'anderes Flugzeug'}: ${over} von ${B.n} gebuchten ${U==='Gäste'?'Gästen':U} passen nicht mehr rein${rb.n?', '+rbTxt(rb,x):''}${left?`, ${left} entschädigt: ${c.cost?'ca. '+eur(c.cost)+cxTill(x,t):'kostenlos (mehr als 14 Tage vorher)'}`:''}`})}
+   if(!e1.cargo&&!B.e.cargo&&keep){const a=unitFare(B.e),b=unitFare(e1);
+    if(b>a*1.03)out.push({x,kind:'up',n:keep,cost:0,rep:-Math.min(.3,.004*keep),bk:{bf:B.bf,fare:(O.bkx&&O.bkx[x.id]&&O.bkx[x.id].fare)||a},txt:`${hd} auf ${f1?f1.reg:'anderes Flugzeug'} mit besserer Kabine: ${keep} Gäste hochgestuft, Ruf +`});
+    else if(b<a*.97){const T=cxTier(x,t),cost=Math.round((a-b)*keep*T.f);out.push({x,kind:'down',n:keep,cost,rep:T.rep*.5*B.bf,txt:`${hd} auf ${f1?f1.reg:'anderes Flugzeug'} mit einfacherer Kabine: ${keep} Gäste heruntergestuft, Differenz wird erstattet${cost?`, dazu Entschädigung ca. ${eur(cost)} ${cxTill(x,t,'nur Erstattung')}`:' (mehr als 14 Tage vorher, keine Entschädigung)'}`})}}}}
+ return out}
+/* Folgen umsetzen */
+function chgApply(L,t){let sum=0;for(const c of L){const fare=unitFare(c.e);
+  if(c.rb&&c.rb.n)for(const q of c.rb.to){const R=O.rbk||(O.rbk={}),o=R[q.z.id]||(R[q.z.id]={n:0,fare:0});o.fare=(o.fare*o.n+fare*q.k)/(o.n+q.k);o.n+=q.k}
+  if(c.bk){const B=O.bkx||(O.bkx={});B[c.x.id]={bf:Math.max(c.bk.bf,(B[c.x.id]||{}).bf||0),fare:c.bk.fare}}
+  if(c.cost){const Lg=led(monthKey(t));Lg.cost.comp=(Lg.cost.comp||0)+c.cost;O.money-=c.cost;sum+=c.cost}
+  if(c.rep)O.rep=clamp(O.rep-c.rep,0,100);
+  feed(t,c.txt.replace(/ \(kostenlos bis [^)]*\)| \(nur Erstattung bis [^)]*\)/,'')+'.')}
+ return sum}
+/* Einnahmen anpassen: schon gebuchte Gäste zahlen den alten Preis, umgebuchte Gäste kommen dazu */
+function bkAdj(x,e){if(!e||e.ferry||x.deal)return e;const B=O.bkx&&O.bkx[x.id],R=O.rbk&&O.rbk[x.id];if(!B&&!R)return e;e=Object.assign({},e);
+ if(B&&!e.cargo&&e.pax){const lim=Math.round(e.pax*B.bf*B.fare+(e.tix+e.anc)*(1-B.bf)),cur=e.tix+e.anc;if(lim<cur){const d=cur-lim;e.tix-=d;e.profit-=d}}
+ if(R&&R.n){if(e.cargo){const k=Math.min(R.n*100,Math.max(0,e.cap-e.kg)),v=Math.round(k/100*R.fare);e.kg+=k;e.crg+=v;e.profit+=v;e.lf=e.kg/e.cap}else{const k=Math.min(R.n,Math.max(0,e.seats-e.pax)),v=Math.round(k*R.fare);e.pax+=k;e.tix+=v;e.profit+=v;e.lf=e.seats?e.pax/e.seats:e.lf}}
+ return e}
+/* einzelner Flug fällt weg (Freigabe zurückgezogen, Strecke eingestellt) */
+function cxOne(x,why,t){t=t||now();const B=bkN(x,t);if(!B.n)return{n:0,cost:0,rep:0};const c=cxCost(x,B.n,t,B.e,B.bf);return{n:B.n,cost:c.cost,rep:c.rep,e:B.e,txt:`${FNO(x)} ${x.f}–${x.t} ${fDay(dayKey(x.dep))}: ${why}, ${B.n} ${unitW(B.e)} gebucht, ${c.cost?'Entschädigung '+eur(c.cost):'kostenlos (mehr als 14 Tage vorher)'}`}}
+function compPay(x,why){const t=now(),c=cxOne(x,why,t);if(!c.n)return 0;if(c.cost){const L=led(monthKey(t));L.cost.comp=(L.cost.comp||0)+c.cost;O.money-=c.cost}if(c.rep)O.rep=clamp(O.rep-c.rep,0,100);feed(t,c.txt+'.');return c.cost}
 /* Einmalig: alle bisherigen Entschädigungen erstatten */
 function compFix(){if(O.compFix)return;let sum=0,rep=0;for(const k in O.led||{}){const c=O.led[k].cost;if(c&&c.comp){sum+=c.comp;c.comp=0}}
  for(const f of O.feed||[])if(/Entschädigung/.test(f.txt||'')&&!/erstattet/.test(f.txt))rep+=/gestrichen|zurückgezogen|eingestellt/.test(f.txt)?.4:.1;
@@ -128,7 +172,7 @@ function remTxt(f,legs,blks,t1){const t=now(),pl=blks.filter(b=>b.fid===f.id&&b.
  const L=legs.filter(x=>x.fid===f.id&&x.dep>t&&x.dep<t1).sort((p,q)=>p.dep-q.dep);let a=A_INT-(f.aBh||0),c=C_INT-(f.cBh||0),due=null;for(const x of L){a-=x.bm/60;c-=x.bm/60;if(!due&&(a<0||c<0))due=x.dep}
  const cl=(v,I)=>v<0?'neg':v<I*.2?'warn':'pos';return due?`<b class="neg">${a<0?'A':'C'}-Check überfällig ab ${fT(due)}</b>`:`<span class="${cl(a,A_INT)}">A ${Math.round(a)} h</span> · <span class="${cl(c,C_INT)}">C ${Math.round(c).toLocaleString('de-DE')} h</span>`}
 function oDisp(){if(!DSP.day)DSP.day=dayKey(now());const t=now(),t0=keyMs(DSP.day,0),t1=keyMs(addDays(DSP.day,dspDays()),0),px=dspPx(),W=Math.round((t1-t0)/MIN*px),X=ms=>Math.round((clamp(ms,t0-DAY,t1+DAY)-t0)/MIN*px);
- const {legs,blks}=withDraft(()=>dspLegs(t0,t1)),C=(()=>{const c=withDraft(()=>dspConf(Math.max(Math.min(t0,t),t0-21*DAY),Math.max(Math.min(t1,hzEnd()),t+14*DAY)));c.soft=c.soft.concat(ordSoft());return c})(),d=O.draft||{ovr:{},rt:{},mxp:[]},n=draftN(),can=oc('net'),vis=x=>x.arr>t0&&x.dep<t1;
+ const {legs,blks}=withDraft(()=>dspLegs(t0,t1)),C=(()=>{const c=withDraft(()=>dspConf(Math.max(Math.min(t0,t),t0-21*DAY),Math.max(Math.min(t1,hzEnd()),t+14*DAY)));c.soft=c.soft.concat(ordSoft(),draftN()?chgSoft(t):[]);return c})(),d=O.draft||{ovr:{},rt:{},mxp:[]},n=draftN(),can=oc('net'),vis=x=>x.arr>t0&&x.dep<t1;
  const legBar=(x,lane)=>{const L=X(x.dep),w=Math.max(8,X(x.arr)-L),lv=x.dep<=t&&x.arr>t,rel=isRel(x),cls=['gbar',x.ferry?'fer':rel?'rel':'pln',x.arr<=t?'done':'',lv?'livebar':'',dChanged(x)?'chg':'',C.bad.has(x.id)?'bad':'',legLocked(x)||!can||x.ferry?'lock':'',DSP.sel===x.id?'sel':''].join(' ');
   const pr=lv?Math.round((t-x.dep)/(x.arr-x.dep)*100):0,lab=x.ferry?(w<60?'Ü':`Überf. ${x.t}`):!x.fn?x.t:(w<62?x.fn:`${x.fn} ${x.t}`);
   return `<div class="${cls}" data-leg="${esc(x.id)}" style="left:${L}px;width:${w}px${lane?`;top:${11+lane*38}px`:''}" title="${esc((x.ferry?'Überführung':FNO(x))+' · '+apFull(x.f)+' → '+apFull(x.t)+' · '+fH(x.dep)+'–'+fH(x.arr))}">${lv?`<i class="gprog" style="width:${pr}%"></i>`:''}${C.bad.has(x.id)?'<b class="gwarn">⚠</b>':''}${(()=>{const r=typeof rosLeg==='function'&&rosLeg(x.id);if(!r)return'';const c=crewList().find(q=>q.uid===r.uid);return c?`<em class="gini">${initials(c.name)}</em>`:''})()}<span>${esc(lab)}${w>92?` <small>${fH(x.dep)}–${fH(x.arr)}</small>`:''}</span></div>`};
@@ -153,7 +197,7 @@ function oDisp(){if(!DSP.day)DSP.day=dayKey(now());const t=now(),t0=keyMs(DSP.da
  <div class="wleg glegend"><span><i class="sw pln"></i>geplant</span><span><i class="sw rel"></i>freigegeben</span><span><i class="sw fer"></i>Überführung</span><span><i class="sw mxy"></i>Wartung</span><span><i class="sw chg"></i>geändert</span><span><i class="sw bad"></i>Konflikt</span><span><i class="sw cf"></i>Sperrzeit ${esc(O.hub)}</span></div>
  <div class="gantt"><div class="gin"><div class="grow ghead"><div class="glab"><span class="small">Flugzeugumlauf</span></div><div class="gtrk" style="width:${W}px">${ticks}${nowL}</div><div class="gend"><span class="small">bis Check</span></div></div>${rows}</div></div>
  ${tplHTML()}<p class="small">${can?'Vorlage auf ein Flugzeug ziehen = neuer Umlauf. Balken ziehen: auf ein anderes Flugzeug = Tausch, waagerecht = Zeit (5-Minuten-Raster). Antippen öffnet Details und Freigabe.':'Nur ansehen: Planen dürfen Inhaber, Mitinhaber und Netzplaner.'}</p>
- ${C.hard.length||C.soft.length?`<details class="dcf"${C.hard.length?' open':''}><summary><b>Prüfung</b> · ${C.hard.length} Konflikt${C.hard.length===1?'':'e'}, ${C.soft.length} Hinweis${C.soft.length===1?'':'e'}</summary><ul class="dconf">${C.hard.map(c=>`<li><button class="lnk neg" data-a="dspgo" data-id="${esc(c.key)}">${esc(apTxt(c.txt))}</button></li>`).join('')}${C.soft.map(c=>`<li><button class="lnk" data-a="dspgo" data-id="${esc(c.key)}">${esc(apTxt(c.txt))}</button></li>`).join('')}</ul></details>`:''}
+ ${C.hard.length||C.soft.length?`<details class="dcf"${C.hard.length?' open':''}><summary><b>Prüfung</b> · ${C.hard.length} Konflikt${C.hard.length===1?'':'e'}, ${C.soft.length} Hinweis${C.soft.length===1?'':'e'}</summary><ul class="dconf">${C.hard.map(c=>`<li><button class="lnk neg" data-a="dspgo" data-id="${esc(c.key)}">${esc(apTxt(c.txt))}</button></li>`).join('')}${C.soft.map(c=>`<li><button class="lnk${c.info?' pos':''}" data-a="dspgo" data-id="${esc(c.key)}">${esc(apTxt(c.txt))}</button></li>`).join('')}</ul></details>`:''}
  ${DSP.pend?dspPendSheet():DSP.sheet==='ser'?serSheet():DSP.sheet==='rel'?relSheet():DSP.sheet==='mxnew'?mxSheet():DSP.sheet==='gap'?gapSheet():DSP.sheet==='del'?delSheet():DSP.sheet&&DSP.sheet.startsWith('mxp:')?mxpSheet(DSP.sheet.slice(4)):DSP.sel?legSheet():''}`}
 const selLeg=()=>{if(!DSP.sel)return null;const k=DSP.sel.split('|')[1];return withDraft(()=>dspLegs(keyMs(k,0),keyMs(addDays(k,1),0)).legs.find(x=>x.id===DSP.sel))};
 function legSheet(){const x=selLeg();if(!x)return'';const lock=legLocked(x)||!oc('net')||x.ferry,f=x.fid&&fItem(x.fid),rel=isRel(x),out=x.id.endsWith('|o');
@@ -206,19 +250,24 @@ function shiftSer(c,R,sh,out,whole){const[h,m]=R.dep.split(':').map(Number),mv=v
  if(whole)c.dep=mv(h*60+m+sh);else if(out){c.dep=mv(h*60+m+sh);c.lay=Math.max(0,lay-sh)}else c.lay=Math.max(0,lay+sh)}
 /* Rückflug auf den nächsten Morgen: erste Zeit ab 05:00, die an beiden Enden außerhalb der Sperrzeiten liegt */
 function nightShift(x){let s=keyMs(addDays(dayKey(x.dep),1),5,0);for(let i=0;i<200;i++,s+=5*MIN){const y=Object.assign({},x,{dep:s,arr:s+(x.arr-x.dep)});if(!cfSec(y))return Math.round((s-x.dep)/MIN)}return Math.round((keyMs(addDays(dayKey(x.dep),1),7,0)-x.dep)/MIN)}
-function dspPublish(){if(!needP('net'))return;const d=O.draft;if(!d||!draftN())return;const t=now(),C=withDraft(()=>dspConf(t,Math.max(hzEnd(),t+14*DAY)));C.soft=C.soft.concat(ordSoft());
- if(C.hard.length)return toast(`Erst die Konflikte lösen: ${C.hard[0].txt}`);if(C.soft.length&&!armB(`${C.soft.length} Hinweis${C.soft.length>1?'e':''}${(()=>{const p=C.soft.reduce((s,c)=>s+(c.pen||0),0);return p?` (drohende Vertragsstrafen ca. ${eur(p)})`:''})()}, trotzdem veröffentlichen?`))return;
- const before=dspLegs(t-DAY,t+30*DAY).legs.filter(x=>x.sid),after=withDraft(()=>dspLegs(t-DAY,t+30*DAY).legs.filter(x=>x.sid)),A2=new Map(after.map(x=>[x.id,x]));
+/* Vorher-Nachher für die nächsten 30 Tage */
+function chgLegs(t){const before=dspLegs(t-DAY,t+30*DAY).legs.filter(x=>x.sid),after=withDraft(()=>dspLegs(t-DAY,t+30*DAY).legs.filter(x=>x.sid));return{before,after,A2:new Map(after.map(x=>[x.id,x]))}}
+let CHGC=null;
+function chgSoft(t){const d=O.draft;if(!d)return[];const sig=JSON.stringify([d,Math.floor(t/MIN)]);if(CHGC&&CHGC.sig===sig)return CHGC.out;const{before,after,A2}=chgLegs(t);
+ const out=chgEval(before,A2,after,t).map(c=>({key:c.x.id,pen:c.cost||0,info:!c.cost&&!(c.rep>0),txt:c.txt}));CHGC={sig,out};return out}
+function dspPublish(){if(!needP('net'))return;const d=O.draft;if(!d||!draftN())return;const t=now(),C=withDraft(()=>dspConf(t,Math.max(hzEnd(),t+14*DAY)));C.soft=C.soft.concat(ordSoft(),chgSoft(t));
+ if(C.hard.length)return toast(`Erst die Konflikte lösen: ${C.hard[0].txt}`);const SW=C.soft.filter(c=>!c.info);if(SW.length&&!armB(`${SW.length} Hinweis${SW.length>1?'e':''}${(()=>{const p=SW.reduce((s,c)=>s+(c.pen||0),0);return p?` (drohende Strafen und Entschädigungen ca. ${eur(p)})`:''})()}, trotzdem veröffentlichen?`))return;
+ const{before,after,A2}=chgLegs(t),CH=chgEval(before,A2,after,t);
  O.ovr=O.ovr||{};let n=0;for(const k in d.ovr){if(before.some(x=>rkOf(x.id)===k&&legLocked(x)&&x.id.endsWith('|o'))&&before.some(x=>rkOf(x.id)===k&&legLocked(x)&&x.id.endsWith('|r')))continue;if(d.ovr[k]===null)delete O.ovr[k];else O.ovr[k]=d.ovr[k];n++}
  O.series=(O.series||[]).filter(S=>!d.sdel.includes(S.id));n+=d.sdel.length;
  for(const sid in d.rt){const S=O.series.find(q=>q.id===sid),P=d.rt[sid];if(!S)continue;['wd','dates','from','to'].forEach(q=>{if(q in P)S[q]=P[q]});if(P.chg){S.chg=(S.chg||[]).filter(c=>c.at<P.chg.at).concat([P.chg])}n++}
  O.series=O.series.concat(d.sadd);n+=d.sadd.length;
  O.mxp=(O.mxp||[]).filter(p=>!d.mxdel.includes(p.id)).concat(d.mxp);n+=d.mxp.length+d.mxdel.length;
  /* Entschädigung für freigegebene Flüge: verschoben ab 60 min oder gestrichen */
- for(const x of before){if(!(O.rel||{})[x.id]||x.dep<=t)continue;const y=A2.get(x.id);if(!y||!y.fid){compPay(x,120,.4,'Flug gestrichen');delete O.rel[x.id]}else if(Math.abs(y.dep-x.dep)>=60*MIN)compPay(x,40,.1,`um ${Math.round((y.dep-x.dep)/MIN)} min verschoben`)}
+ chgApply(CH,t);for(const x of before){if(!(O.rel||{})[x.id]||x.dep<=t)continue;const y=A2.get(x.id);if(!y||!y.fid)delete O.rel[x.id]}
  const other=(O.planRev||0)>(d.base||0);O.planRev=(O.planRev||0)+1;O.draft=null;DEL.undo=null;feed(now(),`Flugplan veröffentlicht (${n} Änderung${n===1?'':'en'})${isMP()?' von '+O.pilot:''}.`);saveAll();render();
  toast(other?'Veröffentlicht. Hinweis: Jemand anderes hatte zwischendurch auch veröffentlicht, dein Entwurf liegt jetzt darüber.':'Flugplan veröffentlicht.')}
-function dspPrune(){const lim=addDays(dayKey(now()),-3);for(const k in O.ovr||{})if(k.split('|')[1]<lim)delete O.ovr[k]}
+function dspPrune(){const lim=addDays(dayKey(now()),-3);for(const k in O.ovr||{})if(k.split('|')[1]<lim)delete O.ovr[k];for(const M of [O.bkx,O.rbk])if(M)for(const k in M)if((k.split('|')[1]||'')<lim)delete M[k]}
 function relHint(){const n=insts(now(),now()+3*DAY,'dep').filter(x=>x.rid&&!isRel(x)).length;return n?`<p class="dhint">${n} ${n>1?'Flüge':'Flug'} in den nächsten 3 Tagen noch nicht freigegeben. <button class="lnk" data-a="tab" data-id="disp">Zur Disposition</button></p>`:''}
 
 /* Ziehen (Pointer Events) */
@@ -250,7 +299,7 @@ function dspAct(a,id){if(/^dser/.test(a))return serAct(a,id);switch(a){
  case'dspoff':{const x=selLeg();if(x)dspChange(DSP.sel,x.fid?{fid:''}:{on:1},'day',true);saveAll();break}
  case'dsprst':dspChange(DSP.sel,{reset:1},'day');saveAll();break;
  case'drel1':{if(!needP('net'))return true;const x=selLeg();if(!x)break;if(dChanged(x))return toast('Erst den Entwurf veröffentlichen.'),true;if(withDraft(()=>dspConf(x.dep-DAY,x.arr+DAY)).bad.has(x.id))return toast('Erst den Konflikt lösen.'),true;O.rel=O.rel||{};O.rel[x.id]=now();fnRel();feed(now(),`${FNO(selLeg()||x)} ${x.f}→${x.t} freigegeben.`);saveAll();break}
- case'drelno':{if(!needP('net'))return true;const x=selLeg();if(!x)break;if(!armB('Passagiere umbuchen, wirklich?'))return true;compPay(x,120,.4,'Freigabe zurückgezogen');delete O.rel[x.id];saveAll();break}
+ case'drelno':{if(!needP('net'))return true;const x=selLeg();if(!x)break;{const c=cxOne(x,'Freigabe zurückgezogen');if(!armB(c.n?`${c.n} ${unitW(c.e)} sind gebucht – ${c.cost?'Entschädigung ca. '+eur(c.cost)+cxTill(x,t):'kostenlos, mehr als 14 Tage vorher'}. Wirklich zurückziehen?`:'Freigabe wirklich zurückziehen?'))return true}compPay(x,'Freigabe zurückgezogen');delete O.rel[x.id];saveAll();break}
  case'drelsh':DSP.sheet='rel';DSP.sel=null;REL.from=null;break;
  case'drelgo':{const n=relRange(REL.from,REL.to);saveAll();toast(n?`${n} ${n>1?'Flüge':'Flug'} freigegeben.`:'Keine Flüge zum Freigeben.');DSP.sheet=null;break}
  case'dmxnew':DSP.sheet='mxnew';DSP.sel=null;MXN.start=null;MXN.mro=null;break;
@@ -324,7 +373,9 @@ function serSave(){if(!needP('net'))return;const S=serTmp();if(!S)return;if(!hzO
  if(SER.mode==='edit'){const inAdd=d.sadd.find(q=>q.id===S.id);if(inAdd)Object.assign(inAdd,{wd:S.wd,dates:S.dates,from:S.from,to:S.to});else d.rt[S.id]=Object.assign({},d.rt[S.id]||{},{wd:S.wd,dates:S.dates,from:S.from,to:S.to})}
  else{S.id=nid('S');d.sadd.push(S)}DSP.sheet=null;saveAll();toast('Umlauf im Entwurf. Mit „Flugplan veröffentlichen“ wird sie wirksam, danach freigeben.')}
 /* Strecke einstellen: Serien sofort entfernen, freigegebene Flüge entschädigen */
-function routeDrop(rid){const t=now();for(const x of insts(t,t+60*DAY,'dep'))if(x.rid===rid&&(O.rel||{})[x.id]){compPay(x,120,.4,'Strecke eingestellt');delete O.rel[x.id]}O.series=(O.series||[]).filter(S=>S.rid!==rid);if(O.draft){O.draft.sadd=(O.draft.sadd||[]).filter(S=>S.rid!==rid)}}
+/* geschätzte Entschädigung beim Einstellen einer Strecke */
+function routeDropCost(rid){const t=now();let n=0,c=0;for(const x of insts(t,t+60*DAY,'dep'))if(x.rid===rid&&(O.rel||{})[x.id]){const q=cxOne(x,'',t);n+=q.n;c+=q.cost}return{n,c}}
+function routeDrop(rid){const t=now();for(const x of insts(t,t+60*DAY,'dep'))if(x.rid===rid&&(O.rel||{})[x.id]){compPay(x,'Strecke eingestellt');delete O.rel[x.id]}O.series=(O.series||[]).filter(S=>S.rid!==rid);if(O.draft){O.draft.sadd=(O.draft.sadd||[]).filter(S=>S.rid!==rid)}}
 function serAct(a,id){switch(a){
  case'dserrep':SER.rep=id;if(id==='dates'&&!SER.dates.length)SER.dates=[SER.k];break;
  case'dserwd':{const i=+id;SER.wd=SER.wd.includes(i)?SER.wd.filter(q=>q!==i):SER.wd.concat(i);break}

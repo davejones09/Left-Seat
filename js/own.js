@@ -80,7 +80,8 @@ const mxName=m=>(MXD[m.k]||'Werft')+(m.mro?' in '+(MRO[m.mro]||m.mro):'');
 function insts(t0,t1,by){const res=mxInsts().concat(O.extra||[]).filter(x=>x[by]>t0&&x[by]<=t1);let k=addDays(dayKey(t0),-2);const end=dayKey(t1);for(let i=0;i<75&&k<=end;i++,k=addDays(k,1))for(const r of serAll())for(const x of dayInsts(r,k))if(x[by]>t0&&x[by]<=t1)res.push(x);return res.sort((a,b)=>a[by]-b[by])}
 function cxReason(x){const f=fItem(x.fid);if(!f||!fAc(f))return'Flugzeug nicht mehr in der Flotte';if(x.ferry)return null;if(f.from>x.dep)return'Flugzeug noch nicht verfügbar';if(f.mx&&x.dep<mxEnd(f.mx)&&x.arr>f.mx.from)return'In der Wartung ('+mxName(f.mx)+')';const evr=evCx(x);if(evr)return evr;
  const a=fAc(f),g=grpOf(a),H=fHub(f),nd=needH(H)[g],fr=nd?Math.min(1,(crewsH(H)[g]||0)/nd):1;if(hsh(x.id+'c')>fr)return'Keine Crew verfügbar';return null}
-function econX(x){const f=fItem(x.fid),r=O.routes.find(q=>q.id===x.rid)||{tier:'mid'},a=qcAs(f,fAc(f),r),seats=seatsOf(a),A1=A[rH(r)],A2=A[r.t||x.t];
+function econX(x){return bkAdj(x,econX0(x))}
+function econX0(x){const f=fItem(x.fid),r=O.routes.find(q=>q.id===x.rid)||{tier:'mid'},a=qcAs(f,fAc(f),r),seats=seatsOf(a),A1=A[rH(r)],A2=A[r.t||x.t];
  const distF=x.d<300?.8:x.d<1500?1:x.d<4000?.9:.8,repF=.8+O.rep/250,fuelC=Math.round(a.burn*x.bm/60*fuelP(dayKey(x.dep))),mxC=Math.round(MXH[grpOf(a)]*x.bm/60*(1+(f.age||0)*.02));
  if(x.ferry){const fees=Math.round(a.mtow/1000*2.5+x.d*1.1);return{a,ferry:1,seats:0,pax:0,lf:0,tix:0,anc:0,fuel:fuelC,fees,mx:0,profit:-(fuelC+fees)}}
  const WL=wtLim(a,x.f||O.hub,x.t,x.bm,x.ferry),wl=WL&&WL.lvl&&WL.frac<1?WL:null;
