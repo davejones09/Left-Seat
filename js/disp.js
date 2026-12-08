@@ -72,7 +72,7 @@ function rebook(x,n,after,used,t){const out={n:0,to:[]};if(!n||!after)return out
 const rbTxt=(rb,x)=>rb.n?`${rb.n} umgebucht auf ${rb.to.map(q=>FNO(q.z)+(dayKey(q.z.dep)===dayKey(x.dep)?' ':' '+fDay(dayKey(q.z.dep)).slice(0,2)+' ')+fH(q.z.dep)).join(', ')}`:'';
 /* alle Folgen eines Entwurfs für freigegebene Flüge */
 function chgEval(before,A2,after,t){const out=[],used={};
- for(const x of before){if(!(O.rel||{})[x.id]||x.dep<=t)continue;const y=A2.get(x.id),B=bkN(x,t);if(!B.n)continue;const hd=`${FNO(x)} ${x.f}–${x.t} ${fDay(dayKey(x.dep))}`,U=unitW(B.e);
+ for(const x of before){if(!(O.rel||{})[x.id]||x.dep<=t)continue;const y=A2.get(x.id);if(y&&y.fid&&y.fid===x.fid&&Math.abs(y.dep-x.dep)<60*MIN)continue;const B=bkN(x,t);if(!B.n)continue;const hd=`${FNO(x)} ${x.f}–${x.t} ${fDay(dayKey(x.dep))}`,U=unitW(B.e);
   if(!y||!y.fid){const rb=rebook(x,B.n,after,used,t),left=B.n-rb.n,c=cxCost(x,left,t,B.e,B.bf);
    out.push({x,kind:'cx',n:B.n,rb,left,e:B.e,cost:c.cost,rep:c.rep,txt:`${hd} gestrichen: ${B.n} ${U} gebucht${rb.n?', '+rbTxt(rb,x):''}${left?`, ${left} entschädigt: ${c.cost?'ca. '+eur(c.cost)+cxTill(x,t):'kostenlos (mehr als 14 Tage vorher)'}`:''}`});continue}
   if(Math.abs(y.dep-x.dep)>=60*MIN){const T=cxTier(x,t),cost=T.f?Math.round(B.n*40):0;out.push({x,kind:'sh',n:B.n,e:B.e,cost,rep:T.f?.1*B.bf:0,txt:`${hd} um ${Math.round((y.dep-x.dep)/MIN)} min verschoben: ${B.n} ${U} gebucht, ${cost?'Entschädigung ca. '+eur(cost)+cxTill(x,t):'kostenlos (mehr als 14 Tage vorher)'}`})}

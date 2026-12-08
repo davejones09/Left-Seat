@@ -44,7 +44,11 @@ function serAll(){const L=O.series||[];if(!DCTX)return L;const d=O.draft||{};ret
 function serEff(S,k){const R=Object.assign({},S),P=DCTX&&DCTX.rt[S.id];if(P)['wd','dates','from','to'].forEach(q=>{if(q in P)R[q]=P[q]});
  const ch=(S.chg||[]).filter(c=>c.at<=k&&!(P&&P.chg&&c.at>=P.chg.at)).sort((p,q)=>p.at<q.at?-1:1);if(P&&P.chg&&P.chg.at<=k)ch.push(P.chg);for(const c of ch)for(const q of['fid','dep','lay'])if(q in c)R[q]=c[q];return R}
 function templAc(t,k,h){const d=dist(A[h||O.hub],A[t]);const L=O.fleet.map(fAc).filter(a=>a&&a.range*.9>=d&&(!k||(k==='cargo')===isFr(a)));return L[0]||O.fleet.map(fAc).filter(Boolean)[0]||ACS.find(a=>a.seg==='air'&&a.n==='A320')}
-function dayInsts(S,k,wu){if(!hzOk(k))return[];const R=serEff(S,k);if(!serOn(R,k))return[];const OV=DCTX?DCTX.ovr:(O.ovr||{}),H=rHid(S.rid),a0=fAc(fItem(R.fid))||templAc(S.t,null,H);if(!a0)return[];
+/* Zwischenspeicher für dayInsts: gilt nur innerhalb eines Durchlaufs (wird danach automatisch geleert) */
+let DIM=null;
+function dayInsts(S,k,wu){if(!hzOk(k))return[];const R=serEff(S,k);if(!serOn(R,k))return[];const OV=DCTX?DCTX.ovr:(O.ovr||{}),ov=OV[`${S.id}|${k}|0`];
+ if(!DIM){DIM=new Map();Promise.resolve().then(()=>{DIM=null})}const key=`${S.id}|${k}|${wu?1:0}|${S.rid}|${S.t}|${S.fn||''}|${S.dir||''}|${R.fid||''}|${R.dep}|${R.lay||0}|${ov?JSON.stringify(ov):''}`;let c=DIM.get(key);if(!c){c=dayInsts0(S,k,wu,R,OV);DIM.set(key,c)}return c.map(x=>Object.assign({},x))}
+function dayInsts0(S,k,wu,R,OV){const H=rHid(S.rid),a0=fAc(fItem(R.fid))||templAc(S.t,null,H);if(!a0)return[];
  const[h,m]=R.dep.split(':').map(Number),d=Math.round(dist(A[H],A[S.t])),lay=(R.lay||0)*MIN,t=keyMs(k,h,m),out=[];let DL;
  {const ov=OV[`${S.id}|${k}|0`]||{},base=R.fid&&fItem(R.fid)?R.fid:null,fid=ov.fid&&fItem(ov.fid)?ov.fid:base,fidR=ov.fidR&&fItem(ov.fidR)?ov.fidR:fid,a=fAc(fItem(fid))||a0,aR=fAc(fItem(fidR))||a,bm=bmFT(H,S.t,a.kt),bm2=bmFT(S.t,H,aR.kt),tu=TURNO[grpOf(a)]*MIN,s=t+(ov.sh||0)*MIN,un=ov.off||!fid?1:0;
   const rd=Math.max(t+bm*MIN+tu+lay+(ov.rsh||0)*MIN,s+bm*MIN+tu),fn=S.fn?+S.fn:0;DL=ov.del;
