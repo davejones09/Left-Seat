@@ -110,12 +110,19 @@ function nightstops(k){const L=led(k.slice(0,7));let c=0;for(const r of serAll()
 /* ---------- Wartung planen ---------- */
 const MXD={A:'A-Check',C:'C-Check',P2F:'Frachterumbau',F2P:'Rückbau zum Passagierflieger',CAB:'Kabinenumbau'};
 const mxCost=(a,k)=>k==='A'?ACHK[grpOf(a)]:k==='C'?CCHK[grpOf(a)]:(P2FC[grpOf(a)]||P2FC.N);
-function mxGeom(p){const f=fItem(p.fid),a=fAc(f);if(!a)return null;const H=fHub(f),mro=p.mro||mroDef(p.k,H),I=mroInfo(a,p.k,mro,H);if(mro===H)return{from:p.start,end:p.start+I.dur,blk:[p.start,p.start+I.dur],loc:H,legs:[],I};
+function mxGeom(p){const f=fItem(p.fid),a=fAc(f);if(!a)return null;if(p.cab){const e=p.start+p.dur;return{from:p.start,end:e,blk:[p.start,e],loc:fHub(f),legs:[],I:{name:'Werft '+fHub(f),cost:p.cab.cost+p.cab.cc,dur:p.dur}}}const H=fHub(f),mro=p.mro||mroDef(p.k,H),I=mroInfo(a,p.k,mro,H);if(mro===H)return{from:p.start,end:p.start+I.dur,blk:[p.start,p.start+I.dur],loc:H,legs:[],I};
  const d=I.d,bm=I.bm,od=p.start,oa=od+bm*MIN,rd=oa+I.dur,ra=rd+bm*MIN;
  const L=d?[{id:`MXP|${p.id}|o`,f:H,t:mro,dep:od,arr:oa,bm,d,fid:p.fid,ferry:1,mxp:1,fn:'9MX'},{id:`MXP|${p.id}|r`,f:mro,t:H,dep:rd,arr:ra,bm,d,fid:p.fid,ferry:1,mxp:1,fn:'9MX'}]:[];
  return{from:od,end:ra,blk:[oa,rd],loc:mro,legs:L,I}}
 const mxpAll=()=>{if(!DCTX)return O.mxp||[];const d=O.draft||{};return(O.mxp||[]).filter(p=>!(d.mxdel||[]).includes(p.id)).concat(d.mxp||[])};
-function mxpTick(t){if(!O.mxp||!O.mxp.length)return false;let ch=false;for(const p of O.mxp.slice()){if(t<p.start)continue;const f=fItem(p.fid);if(f&&!f.mx){startMx(f,p.k,p.to,p.start,p.mro);ch=true}O.mxp=O.mxp.filter(q=>q!==p)}return ch}
+/* vorgemerkten Umbau beginnen: bezahlen und in die Werft (sonst einen Tag verschieben) */
+function cabpGo(p,t){const f=fItem(p.fid);if(!f){O.mxp=O.mxp.filter(q=>q!==p);return}const c=p.cab,need=c.cost+c.cc;
+ if(f.mx||O.money<need&&O.diff!=='easy'){p.start+=DAY;feed(t,`${f.reg}: ${MXD[p.k]} um einen Tag verschoben – ${f.mx?'Flieger ist noch in der Werft':'es fehlen '+eur(need-O.money)}.`);return}
+ O.money-=need;const L=led(monthKey(t));L.capex=(L.capex||0)+c.cost;if(c.cc)L.cost.mx+=c.cc;f.mxn=(f.mxn||0)+1;f.mx={k:p.k,n:f.mxn,from:p.start,until:p.start+p.dur,chk:c.chk||'',cfg:c.cfg||null,to:c.to||null};
+ feed(t,`${f.reg}: ${MXD[p.k]}${c.chk?' + '+c.chk+'-Check':''} beginnt (${Math.round(p.dur/DAY)} Tage, ${eur(need)}).`);O.mxp=O.mxp.filter(q=>q!==p)}
+function mxpTick(t){if(!O.mxp||!O.mxp.length)return false;let ch=false;for(const p of O.mxp.slice()){if(t<p.start)continue;const f=fItem(p.fid);
+  if(p.cab){cabpGo(p,t);ch=true;continue}
+  if(f&&!f.mx){startMx(f,p.k,p.to,p.start,p.mro);ch=true}O.mxp=O.mxp.filter(q=>q!==p)}return ch}
 /* Nächste passende Zeit: Flugzeug an der Basis, keine Flüge im Weg, Überführung nicht in Sperrzeiten */
 function mxSlot(fid,k,from,mro){const f=fItem(fid),a=fAc(f);if(!a)return from;const tu=TURNO[grpOf(a)]*MIN;let s=Math.ceil(Math.max(from,f.from)/(30*MIN))*30*MIN;
  const legs=dspLegs(s-2*DAY,s+10*DAY).legs.filter(x=>x.fid===fid&&!x.un).sort((p,q)=>p.dep-q.dep);
@@ -145,13 +152,14 @@ const hzOk=k=>k<hzEndK();
 /* Montags-Freigabe: neue Woche prüfen und melden */
 function hzTick(){const k=hzEndK();if(O.hzK===k)return false;const old=O.hzK;O.hzK=k;if(!old||old>=k||!O.routes.length)return true;
  const t0=keyMs(old,0),t1=keyMs(k,0),n=insts(t0,t1,'dep').filter(x=>x.rid).length,C=dspConf(t0,t1),kw=isoWk(old);
- feed(now(),`Disposition: KW ${kw} ist freigegeben (${fDay(old)}–${fDay(addDays(k,-1))}) – ${n} Flüge${C.hard.length?`, ${C.hard.length} Konflikt${C.hard.length>1?'e':''} – bitte in der Disposition prüfen`:', keine Konflikte'}.`);return true}
+ feed(now(),`Disposition: KW ${kw} ist freigegeben (${fDay(old)}–${fDay(addDays(k,-1))}) – ${n} Flüge${C.hard.length?`, ${C.hard.length} Konflikt${C.hard.length>1?'e':''} – bitte in der Disposition prüfen`:', keine Konflikte'}.`);
+ for(const p of O.mxp||[]){const g=mxGeom(p),f=fItem(p.fid);if(!g||!f||g.end<=t0||g.from>=t1)continue;const m=movCount(f.id,g.from,g.end);if(m)feed(now(),`${f.reg}: ${MXD[p.k]} ab ${fT(g.from)} vorgemerkt – ${m} Flüg${m===1?'':'e'} liegen in der Werftzeit. In der Disposition über „Umläufe verlegen“ umplanen.`)}return true}
 const isoWk=k=>{const d=new Date(keyMs(k,12)),t=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()));t.setUTCDate(t.getUTCDate()+4-(t.getUTCDay()||7));const y0=new Date(Date.UTC(t.getUTCFullYear(),0,1));return Math.ceil(((t-y0)/864e5+1)/7)};
 function dspLegs(t0,t1){const legs=[],blks=[];let k=addDays(dayKey(t0),-2);const end=dayKey(t1);
  for(let i=0;i<75&&k<=end;i++,k=addDays(k,1))for(const r of serAll())for(const x of dayInsts(r,k,true))if(x.arr>t0-DAY&&x.dep<t1+DAY)legs.push(Object.assign({},x,{fid:x.un?null:x.fid}));
  for(const x of mxInsts().concat(O.extra||[]))if(x.arr>t0-DAY&&x.dep<t1+DAY)legs.push(x);
  for(const f of O.fleet)if(f.mx){const m=f.mx,b=m.ra?[m.oa,m.rd]:[m.from,m.until];blks.push({fid:f.id,k:m.k,from:b[0],end:b[1],loc:m.mro||fHub(f),act:1,txt:mxName(m)})}
- for(const p of mxpAll()){const g=mxGeom(p);if(!g)continue;blks.push({fid:p.fid,k:p.k,from:g.blk[0],end:g.blk[1],loc:g.loc,p,txt:MXD[p.k]+(!isHub(g.loc)?' · '+(MRO[g.loc]||g.loc):'')});g.legs.forEach(x=>legs.push(x))}
+ for(const p of mxpAll()){const g=mxGeom(p);if(!g)continue;blks.push({fid:p.fid,k:p.k,from:g.blk[0],end:g.blk[1],loc:g.loc,p,txt:MXD[p.k]+(p.cab&&p.cab.chk?' + '+p.cab.chk+'-Check':'')+(p.cab?' (vorgemerkt)':'')+(!isHub(g.loc)?' · '+(MRO[g.loc]||g.loc):'')});g.legs.forEach(x=>legs.push(x))}
  return{legs,blks}}
 /* Plausibilisierung pro Einzelflug */
 function dspConf(t0,t1){const {legs,blks}=dspLegs(t0,t1),hard=[],soft=[],bad=new Set(),t=now(),WT={};
@@ -229,11 +237,17 @@ function mxSheet(){const f0=fItem(MXN.fid)||O.fleet[0];if(!f0)return'';MXN.fid=f
  <div class="sgrid" style="margin-top:8px"><label class="small" for="mxfid">Flugzeug</label><select id="mxfid">${O.fleet.map(q=>`<option value="${q.id}"${q.id===f0.id?' selected':''}>${esc(q.reg)} · ${esc((fAc(q)||{}).icao||'')} · A ${Math.round(A_INT-(q.aBh||0))} h · C ${Math.round(C_INT-(q.cBh||0))} h</option>`).join('')}</select>
  <label class="small" for="mxk">Art</label><select id="mxk">${ks.map(k=>`<option value="${k}"${MXN.k===k?' selected':''}>${k==='A'?'A-Check':k==='C'?'C-Check':'Frachterumbau'}</option>`).join('')}</select>
  <label class="small" for="mxmro">Werft</label><select id="mxmro">${mroOpts(a,MXN.k,MXN.mro,H)}</select>
- <label class="small" for="mxst">Beginn</label><input type="datetime-local" id="mxst" value="${dtl(MXN.start)}"></div>
+ <label class="small" for="mxst">Beginn</label><input type="datetime-local" id="mxst" value="${dtl(MXN.start)}" min="${dtl(now())}" max="${dtl(now()+90*DAY)}"></div>
  <p class="small" style="margin:10px 0">${g?`Ende ${fT(g.end)} · Kosten ${eur(I.cost)} · Dauer ${durTxt(I.dur)}${g.legs.length?` · Überführung nach ${esc(MRO[g.loc]||g.loc)} (${I.d} nm, ${dur(I.bm)} je Richtung)`:' · an der Basis'}`:''}</p>
  <div class="btns" style="margin:0"><button data-a="dmxslot">Nächste freie Zeit</button><button class="pri" data-a="dmxadd">In den Entwurf</button></div></div></div>`}
-function mxpSheet(id){const p=withDraft(()=>mxpAll()).find(q=>q.id===id);if(!p)return'';const f=fItem(p.fid),g=mxGeom(p);return `<div class="sheet"><div class="sin"><div class="sh"><h3>🔧 ${MXD[p.k]} · ${esc(f?f.reg:'')}</h3><button data-a="dsheetx" aria-label="Schließen">×</button></div>
+function mxpSheet(id){const p=withDraft(()=>mxpAll()).find(q=>q.id===id);if(!p)return'';if(p.cab)return cabpSheet(p);const f=fItem(p.fid),g=mxGeom(p);return `<div class="sheet"><div class="sin"><div class="sh"><h3>🔧 ${MXD[p.k]} · ${esc(f?f.reg:'')}</h3><button data-a="dsheetx" aria-label="Schließen">×</button></div>
  <p class="small" style="margin:4px 0 10px">${fT(g.from)} – ${fT(g.end)} · ${esc(g.I?g.I.name:'')}${g.I?' · '+eur(g.I.cost):''}${p.auto?' · automatisch eingeplant':''}</p>${oc('net')?`<div class="btns" style="margin:0"><button data-a="dmxsh" data-id="-60">−1 h</button><button data-a="dmxsh" data-id="60">+1 h</button><button data-a="dmxdel">Wartung entfernen</button></div>`:''}</div></div>`}
+/* vorgemerkter Umbau: verschieben oder stornieren */
+function cabpFee(p){return p.start-now()>14*DAY?0:Math.round((p.cab.cost)*.1/1e3)*1e3}
+function cabpSheet(p){const f=fItem(p.fid),fee=cabpFee(p),k=dayKey(p.start);return `<div class="sheet"><div class="sin"><div class="sh"><h3>🔧 ${MXD[p.k]}${p.cab.chk?' + '+p.cab.chk+'-Check':''} · ${esc(f?f.reg:'')}</h3><button data-a="dsheetx" aria-label="Schließen">×</button></div>
+ <p class="small" style="margin:4px 0 10px">Vorgemerkt: ${fT(p.start)} – ${fT(p.start+p.dur)} · Werft ${esc(f?fHub(f):'')} · ${eur(p.cab.cost+p.cab.cc)}, bezahlt wird am Starttag</p>
+ ${oc('fleet')?`<div class="dsph" style="gap:8px;flex-wrap:wrap"><label class="small">Neuer Beginn <input type="date" id="cabpd" value="${k}" min="${dayKey(now())}" max="${addDays(dayKey(now()),90)}"></label><button data-a="dcabmv" data-id="${p.id}">Verschieben</button><button data-a="dcabx" data-id="${p.id}">Stornieren${fee?' ('+eur(fee)+')':' (kostenlos)'}</button></div><p class="small">Stornieren ist bis 14 Tage vor Beginn kostenlos, danach 10 % vom Umbaupreis.</p>`:''}</div></div>`}
+function cabpOverlap(fid,s,e,ex){const f=fItem(fid);if(f&&f.mx&&s<mxEnd(f.mx)&&e>f.mx.from)return 'Der Flieger ist da noch in der Werft.';for(const q of O.mxp||[]){if(q.fid!==fid||q.id===ex)continue;const g=mxGeom(q);if(g&&s<g.end&&e>g.from)return `Überschneidet sich mit ${MXD[q.k]} ab ${fT(g.from)}.`}return ''}
 /* Änderung in den Entwurf. ch: {fid?, sh?, on?, reset?}; whole: ganzer Umlauf */
 function dspChange(legId,ch,scope,whole){if(!needP('net'))return;const p=legId.split('|'),sid=p[0],k=p[1],out=p[3]==='o',rk=p.slice(0,3).join('|'),d=draft(),S=withDraft(()=>serAll()).find(q=>q.id===sid);if(!S)return;const R=withDraft(()=>serEff(S,k));
  if(scope==='always'){if(ch.fid==='')return toast('Für alle Tage abziehen: „Löschen …“ oder das Flugzeug wechseln.');const xs=withDraft(()=>dayInsts(S,k,true)),at=xs.some(legLocked)?addDays(k,1):k;
@@ -285,7 +299,7 @@ document.addEventListener('change',e=>{const id=e.target.id;if(SH.mode!=='own')r
  else if(id==='autorel'){if(!needP('net'))return;O.autoRel=+e.target.value;O.autoRelT=0;oSim();saveAll();render()}
  else if(id==='mxfid'||id==='mxk'){MXN[id==='mxfid'?'fid':'k']=e.target.value;MXN.start=null;MXN.mro=null;render()}
  else if(id==='mxmro'){MXN.mro=e.target.value;MXN.start=null;render()}
- else if(id==='mxst'){MXN.start=fromDtl(e.target.value);render()}});
+ else if(id==='mxst'){MXN.start=clamp(fromDtl(e.target.value)||now(),now(),now()+90*DAY);render()}});
 
 /* Aktionen aus main.js */
 function dspAct(a,id){if(/^dser/.test(a))return serAct(a,id);switch(a){
@@ -302,6 +316,9 @@ function dspAct(a,id){if(/^dser/.test(a))return serAct(a,id);switch(a){
  case'drelno':{if(!needP('net'))return true;const x=selLeg();if(!x)break;{const c=cxOne(x,'Freigabe zurückgezogen');if(!armB(c.n?`${c.n} ${unitW(c.e)} sind gebucht – ${c.cost?'Entschädigung ca. '+eur(c.cost)+cxTill(x,t):'kostenlos, mehr als 14 Tage vorher'}. Wirklich zurückziehen?`:'Freigabe wirklich zurückziehen?'))return true}compPay(x,'Freigabe zurückgezogen');delete O.rel[x.id];saveAll();break}
  case'drelsh':DSP.sheet='rel';DSP.sel=null;REL.from=null;break;
  case'drelgo':{const n=relRange(REL.from,REL.to);saveAll();toast(n?`${n} ${n>1?'Flüge':'Flug'} freigegeben.`:'Keine Flüge zum Freigeben.');DSP.sheet=null;break}
+ case'dcabsh':{O.tab='disp';const p=(O.mxp||[]).find(q=>q.id===id);if(p){DSP.day=dayKey(p.start);DSP.sheet='mxp:'+id;DSP.sel=null}break}
+ case'dcabx':{if(!needP('fleet'))return true;const p=(O.mxp||[]).find(q=>q.id===id);if(!p||!p.cab)break;const fee=cabpFee(p);if(!armB(fee?`Stornieren kostet ${eur(fee)}. Wirklich?`:'Umbau wirklich stornieren?'))return true;if(fee){O.money-=fee;const L=led(monthKey(now()));L.cost.mx+=fee}O.mxp=O.mxp.filter(q=>q!==p);const f=fItem(p.fid);feedU(`${f?f.reg:''}: ${MXD[p.k]} ab ${fT(p.start)} storniert${fee?', Gebühr '+eur(fee):''}.`);DSP.sheet=null;saveAll();break}
+ case'dcabmv':{if(!needP('fleet'))return true;const p=(O.mxp||[]).find(q=>q.id===id),v=($('#cabpd')||{}).value;if(!p||!p.cab||!v)break;const s0=Math.max(now()+HR,keyMs(v,22));if(s0>now()+91*DAY)return toast('Höchstens 3 Monate im Voraus.'),true;const ov=cabpOverlap(p.fid,s0,s0+p.dur,p.id);if(ov)return toast(ov),true;p.start=s0;const f=fItem(p.fid);feedU(`${f?f.reg:''}: ${MXD[p.k]} verschoben auf ${fT(s0)}.`);saveAll();if(f)movHint(f,s0,s0+p.dur);break}
  case'dmov':movOpen({});break;
  case'dmovonly':MOV.only=!MOV.only;break;
  case'dmovgo':{if(!needP('net'))return true;const n=movApply();if(n){DSP.sheet=null;toast(`${n} Umläuf${n===1?'':'e'} im Entwurf verlegt. Prüfen und dann „Flugplan veröffentlichen“.`)}break}
