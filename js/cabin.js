@@ -74,12 +74,22 @@ function stdSave(key,name,cfg,mk){if(!needP('fleet'))return;const L=cstd();if(mk
 
 /* ---------- Umbauten ---------- */
 const CABDAYS=(a,c)=>{const W=grpOf(a)==='W';let d=W?7:3;if(c&&c.cls&&c.cls.some(x=>x.t==='S'||x.t==='L'))d+=W?2:1;if(c&&c.ext&&(c.ext.shw||c.ext.bar))d+=1;if(c&&(c.qc||c.combi))d+=1;return Math.min(W?10:5,d)};
-function cabStart(f,cfg,t0,kind){const a=baseAc(f),cur=f.cfg;if(f.mx)return toast(`${f.reg} ist gerade in der Werft.`),false;
- let cost,days,k='CAB';if(kind==='P2F'){cost=P2FC[grpOf(a)]||P2FC.N;days=grpOf(a)==='W'?10:5;k='P2F'}else if(kind==='F2P'){cost=Math.round((P2FC[grpOf(a)]||P2FC.N)*1.3);days=grpOf(a)==='W'?10:6;k='F2P'}
+/* Umbau planen: Kosten und Tage, wahlweise mit A- oder C-Check im selben Werftaufenthalt */
+function cabPlan(f,cfg,kind,chk){const a=baseAc(f),cur=f.cfg;let cost,days,k='CAB';if(kind==='P2F'){cost=P2FC[grpOf(a)]||P2FC.N;days=grpOf(a)==='W'?10:5;k='P2F'}else if(kind==='F2P'){cost=Math.round((P2FC[grpOf(a)]||P2FC.N)*1.3);days=grpOf(a)==='W'?10:6;k='F2P'}
  else{cost=Math.max(0,cfgCost(cfg,a)-(cfgCost(cur,a)*.25))+(grpOf(a)==='W'?8e4:3e4);days=CABDAYS(a,cfg)}
- cost=Math.round(cost/1e3)*1e3;if(O.money<cost&&O.diff!=='easy')return toast(`Der Umbau kostet ${eur(cost)}.`),false;O.money-=cost;const L=led(monthKey(now()));L.capex=(L.capex||0)+cost;
- const s=Math.max(now()+HR,t0||now()+HR),n=f.mxn=(f.mxn||0)+1;f.mx={k,n,from:s,until:s+days*DAY,cfg:cfg?JSON.parse(JSON.stringify(cfg)):null,to:kind==='P2F'?(convKey(a)||null):null};
- feedU(`${f.reg}: ${MXD[k]} ab ${fT(s)} (${days} Tage, ${eur(cost)}).`);return true}
+ const g=grpOf(fAc(f)||a),cc=chk==='C'?CCHK[g]:chk==='A'?ACHK[g]:0,d0=days;if(chk==='A')days=Math.max(days,1);if(chk==='C')days=Math.max(days,3)+1;
+ return{k,cost:Math.round(cost/1e3)*1e3,cc,days,d0,sep:d0+(chk==='C'?3:chk==='A'?1:0)}}
+/* Check-Stand für die Auswahl */
+function chkInfo(f){const a=A_INT-(f.aBh||0),c=C_INT-(f.cBh||0),t=(x,I)=>x<=0?'<span class="neg">überfällig</span>':x<I*.15?`<span class="warn">fällig in ${Math.round(x)} h</span>`:`fällig in ${Math.round(x).toLocaleString('de-DE')} h`;
+ return{A:{txt:t(a,A_INT),fresh:(f.aBh||0)<A_INT*.1},C:{txt:t(c,C_INT),fresh:(f.cBh||0)<C_INT*.1}}}
+function chkHTML(f){if(!f)return'';const I=chkInfo(f),g=grpOf(fAc(f)||baseAc(f)),ch=CFS.chk||'';
+ return `<div class="dsph" style="gap:14px;flex-wrap:wrap;margin:6px 0"><span class="small"><b>Wartung gleich mitmachen:</b></span>
+ <label class="small"><input type="checkbox" data-cchk="A"${ch?' checked':''}${ch==='C'||I.A.fresh&&!ch?' disabled':''}> A-Check · ${ch==='C'?'im C-Check enthalten':I.A.fresh?'gerade erledigt':I.A.txt+' · '+eur(ACHK[g])}</label>
+ <label class="small"><input type="checkbox" data-cchk="C"${ch==='C'?' checked':''}${I.C.fresh&&ch!=='C'?' disabled':''}> C-Check · ${I.C.fresh?'gerade erledigt':I.C.txt+' · '+eur(CCHK[g])}</label></div>`}
+function cabStart(f,cfg,t0,kind,chk){if(f.mx)return toast(`${f.reg} ist gerade in der Werft.`),false;chk=chk||'';
+ const P=cabPlan(f,cfg,kind,chk),k=P.k,cost=P.cost,days=P.days;if(O.money<cost+P.cc&&O.diff!=='easy')return toast(`Der Umbau kostet ${eur(cost+P.cc)}.`),false;O.money-=cost+P.cc;const L=led(monthKey(now()));L.capex=(L.capex||0)+cost;if(P.cc)L.cost.mx+=P.cc;
+ const a=baseAc(f),s=Math.max(now()+HR,t0||now()+HR),n=f.mxn=(f.mxn||0)+1;f.mx={k,n,from:s,until:s+days*DAY,chk,cfg:cfg?JSON.parse(JSON.stringify(cfg)):null,to:kind==='P2F'?(convKey(a)||null):null};
+ feedU(`${f.reg}: ${MXD[k]}${chk?' + '+chk+'-Check':''} ab ${fT(s)} (${days} Tage, ${eur(cost+P.cc)}).`);return true}
 /* Abschluss (aus der Wartungsrunde) */
 function cabDone(f,m,t){const a0=baseAc(f);if(m.k==='CAB'){f.cfg=m.cfg;delete f.cab;feed(t,`${f.reg}: Kabinenumbau fertig – ${cfgLabel(f.cfg,a0)}.`)}
  else if(m.k==='P2F'){if(m.to){f.key0=f.key;f.key=m.to}else f.frx=1;f.cfg=frDef();feed(t,`${f.reg} ist umgebaut und fliegt jetzt als Frachter.`)}
@@ -89,7 +99,7 @@ const canF2P=f=>{const a=baseAc(f);return!!(f.frx||f.key0||Object.keys(CONV).som
 /* ---------- Konfigurator ---------- */
 const CFS={open:false};
 function cfgOpen(o){const a=getAc(o.key);if(!a)return;const f=o.fid?fItem(o.fid):null,fr=isFr(f?fAc(f):a);let c=o.cfg||(f&&f.cfg)||(stdOf(o.key)||{}).cfg||(fr?frDef():cfgDef(a));
- if(fr&&!c.fr)c=frDef();if(!fr&&!c.cls)c=cfgDef(a);Object.assign(CFS,{open:true,key:o.key,fid:o.fid||null,mode:o.mode||'new',m:o.m||'buy',lt:o.lt||'36',cfg:JSON.parse(JSON.stringify(c)),start:dayKey(now()),name:'',fr});render();scrollTo(0,0)}
+ if(fr&&!c.fr)c=frDef();if(!fr&&!c.cls)c=cfgDef(a);Object.assign(CFS,{open:true,chk:'',key:o.key,fid:o.fid||null,mode:o.mode||'new',m:o.m||'buy',lt:o.lt||'36',cfg:JSON.parse(JSON.stringify(c)),start:dayKey(now()),name:'',fr});render();scrollTo(0,0)}
 function cfgClose(){CFS.open=false;render()}
 /* passt die Sitzzahlen an die Fläche an; reicht der Platz nicht, gibt zuerst die größte Economy-Klasse Sitze ab (nicht die gerade bearbeitete) */
 function cfgFix(keep){const a=getAc(CFS.key),c=CFS.cfg;if(!c.cls)return;c.cls.forEach(x=>x.s=Math.max(0,Math.round(+x.s||0)));
@@ -133,7 +143,7 @@ function cfgFoot(a,f){const c=CFS.cfg,nw=CFS.mode==='new',days=CABDAYS(a,c),over
  const extra=Math.max(0,cfgCost(c,a)-cfgCost(isFr(a)?frDef():cfgDef(a),a)),uc=f?Math.max(0,cfgCost(c,a)-cfgCost(f.cfg,a)*.25)+(grpOf(a)==='W'?8e4:3e4):0;
  const days14=[...Array(14)].map((_,i)=>addDays(dayKey(now()),i));
  return `<div class="cfgfoot">${nw?`<p>Aufpreis Kabine <b>${eur(extra)}</b> · Auslieferung ${extra?'+1 Tag':'wie üblich'}</p><div class="btns" style="margin:0"><button class="pri" data-a="cfgbuy"${over||emp?' disabled':''}>${CFS.m==='lease'?'Leasen':'Kaufen'} mit dieser Kabine</button></div>`
- :`<p>Umbau ca. <b>${eur(Math.round(uc/1e3)*1e3)}</b> · ${days} Tage in der Werft am Heimat-Hub</p><div class="dsph" style="gap:8px;flex-wrap:wrap"><label class="small">Beginn <select id="cfgstart">${days14.map(k=>`<option value="${k}"${CFS.start===k?' selected':''}>${fDay(k)}</option>`).join('')}</select></label><button class="pri" data-a="cfggo"${over||emp||cfgSame(c,f&&f.cfg)?' disabled':''}>Umbau beauftragen</button></div>`}
+ :`${(()=>{const P=cabPlan(f,c,null,CFS.chk);return `<p>Umbau ca. <b>${eur(P.cost)}</b>${P.cc?` + ${CFS.chk}-Check <b>${eur(P.cc)}</b>`:''} · ${P.days} Tage in der Werft am Heimat-Hub${P.cc?` <span class="small">(einzeln ${P.d0} + ${CFS.chk==='C'?3:1} Tage)</span>`:''}</p>`})()}${chkHTML(f)}${(()=>{const fa=fAc(f);return fa&&!isFr(fa)&&(O.ctype||'pax')!=='pax'?`<p class="small" style="margin:4px 0">Oder komplett umbauen: <button class="lnk" data-a="cfgp2f" data-id="${f.id}">Zum Frachter (${mio(cabPlan(f,null,'P2F',CFS.chk).cost+cabPlan(f,null,'P2F',CFS.chk).cc)}, ${cabPlan(f,null,'P2F',CFS.chk).days} Tage)</button></p>`:fa&&isFr(fa)&&canF2P(f)&&O.ctype!=='cargo'?`<p class="small" style="margin:4px 0">Oder komplett umbauen: <button class="lnk" data-a="cfgf2p" data-id="${f.id}">Zum Passagierflieger (${cabPlan(f,null,'F2P',CFS.chk).days} Tage)</button></p>`:''})()}<div class="dsph" style="gap:8px;flex-wrap:wrap"><label class="small">Beginn <select id="cfgstart">${days14.map(k=>`<option value="${k}"${CFS.start===k?' selected':''}>${fDay(k)}</option>`).join('')}</select></label><button class="pri" data-a="cfggo"${over||emp||cfgSame(c,f&&f.cfg)?' disabled':''}>Umbau beauftragen</button></div>`}
  ${over?'<p class="neg small">Zu viele Sitze für die Kabinenfläche.</p>':''}</div>`}
 function cfgSet(i,k,v){const c=CFS.cfg;if(k==='fr'){c.fr[i]=v?1:0;return}if(k==='ext'){c.ext=c.ext||{};c.ext[i]=v?1:0;cfgFix();return}if(k==='qc'){c.qc=v?1:0;cfgFix();return}if(k==='combi'){c.combi=+v;cfgFix();return}
  const x=c.cls[+i];if(!x)return;if(k==='n')x.n=String(v).slice(0,24);else if(k==='s')x.s=Math.max(0,Math.round(+v||0));else if(k==='p')x.p=clamp(+v,28,34);else if(k==='d')x.d=v;else if(k==='meal')x.meal=+v;else x[k]=v?1:0;cfgFix(+i)}
@@ -148,15 +158,16 @@ function cfgAct(a,id){const c=CFS.cfg,A0=getAc(CFS.key);switch(a){
  case'cfgfd':c.fr.deck=id;break;
  case'cfgsave':{const n=($('#cfgname')||{}).value||'';const s=stdSave(CFS.key,n.trim(),c,id==='1');if(s){toast(id==='1'?`„${s.name}“ ist jetzt Flottenstandard für ${acName(A0)}.`:'Kabine gespeichert.');saveAll()}break}
  case'cfgbuy':{if(!needP('fleet'))return true;const k=CFS.key,m=CFS.m,lt=CFS.lt,cfg=JSON.parse(JSON.stringify(c));CFS.open=false;oOrderNew(k,m,lt,cfg);return true}
- case'cfggo':{if(!needP('fleet'))return true;const f=fItem(CFS.fid);if(!f)break;if(cabStart(f,JSON.parse(JSON.stringify(c)),keyMs(CFS.start,22)>now()?keyMs(CFS.start,22):now()+HR)){CFS.open=false;saveAll()}break}
+ case'cfggo':{if(!needP('fleet'))return true;const f=fItem(CFS.fid);if(!f)break;if(cabStart(f,JSON.parse(JSON.stringify(c)),keyMs(CFS.start,22)>now()?keyMs(CFS.start,22):now()+HR,null,CFS.chk)){CFS.open=false;saveAll()}break}
  case'cfgopen':{const f=fItem(id);if(f)cfgOpen({key:f.key,fid:f.id,mode:'mod'});return true}
  case'cfgstd':{if(!needP('fleet'))return true;const f=fItem(id),s=f&&stdOf(f.key);if(!s)break;if(cabStart(f,s.cfg,null))saveAll();break}
  case'cfgstdall':{if(!needP('fleet'))return true;const s=stdOf(id);if(!s)break;let t=now()+HR,n=0;for(const f of O.fleet.filter(q=>q.key===id&&!q.mx&&!cfgSame(q.cfg,s.cfg))){if(!cabStart(f,s.cfg,t))break;t=f.mx.until+2*HR;n++}if(n){saveAll();toast(`${n} Umbau${n>1?'ten':''} nacheinander eingeplant.`)}break}
- case'cfgp2f':{if(!needP('fleet'))return true;const f=fItem(id);if(!f||!armB('Wirklich zum Frachter umbauen?'))return true;if((O.ctype||'pax')==='pax')return toast('Stell die Firma unter „Firma“ erst auf Fracht oder Mischbetrieb.'),true;if(cabStart(f,null,null,'P2F'))saveAll();break}
- case'cfgf2p':{if(!needP('fleet'))return true;const f=fItem(id);if(!f||!armB('Wirklich zurück zum Passagierflieger umbauen?'))return true;if(O.ctype==='cargo')return toast('Stell die Firma unter „Firma“ erst auf Passagiere oder Mischbetrieb.'),true;if(cabStart(f,(stdOf(f.frx?f.key:(f.key0||f.key))||{}).cfg||null,null,'F2P'))saveAll();break}
+ case'cfgp2f':{if(!needP('fleet'))return true;const f=fItem(id);if(!f||!armB('Wirklich zum Frachter umbauen?'))return true;if((O.ctype||'pax')==='pax')return toast('Stell die Firma unter „Firma“ erst auf Fracht oder Mischbetrieb.'),true;if(cabStart(f,null,null,'P2F',CFS.open&&CFS.fid===f.id?CFS.chk:'')){CFS.open=false;saveAll()}break}
+ case'cfgf2p':{if(!needP('fleet'))return true;const f=fItem(id);if(!f||!armB('Wirklich zurück zum Passagierflieger umbauen?'))return true;if(O.ctype==='cargo')return toast('Stell die Firma unter „Firma“ erst auf Passagiere oder Mischbetrieb.'),true;if(cabStart(f,(stdOf(f.frx?f.key:(f.key0||f.key))||{}).cfg||null,null,'F2P',CFS.open&&CFS.fid===f.id?CFS.chk:'')){CFS.open=false;saveAll()}break}
  default:return false}
  render();return true}
 document.addEventListener('change',e=>{const t=e.target;if(!CFS.open)return;if(t.id==='cfgload'){const s=cstd().find(q=>q.id===t.value);if(s){CFS.cfg=JSON.parse(JSON.stringify(s.cfg));CFS.name=s.name;render()}return}
+ if(t.dataset&&t.dataset.cchk){const k=t.dataset.cchk;CFS.chk=t.checked?k:'';render();return}
  if(t.id==='cfgstart'){CFS.start=t.value;return}if(t.id==='cfgname'){CFS.name=t.value;return}
  const k=t.dataset&&t.dataset.cf;if(!k)return;cfgSet(t.dataset.i,k,t.type==='checkbox'?t.checked:t.value);render()});
 document.addEventListener('input',e=>{const t=e.target;if(!CFS.open||!t.dataset||t.dataset.cf!=='p')return;const x=CFS.cfg.cls[+t.dataset.i];if(x){x.p=+t.value;const l=t.closest('label');if(l&&l.firstChild)l.firstChild.textContent=`Sitzabstand ${x.p}″`}});

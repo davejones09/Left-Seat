@@ -7,9 +7,14 @@ const inputBusy=()=>{const a=document.activeElement;return a&&/INPUT|SELECT|TEXT
 let LASTEDIT=0;const editing=()=>Date.now()-LASTEDIT<30000&&!!document.querySelector('details[open] .rtl,details[open] .avl');
 /* Zustand über Neuaufbau retten: aufgeklappte Bereiche und Fokus */
 const _ce=s=>window.CSS&&CSS.escape?CSS.escape(s):String(s).replace(/["\\]/g,'\\$&');
-function uiState(){const ds=[...document.querySelectorAll('#app details')],cnt={},open=new Set();ds.forEach(d=>{const s=d.querySelector('summary'),k=(s?s.textContent.trim():'')+'#';cnt[k]=(cnt[k]||0)+1;if(d.open)open.add(k+cnt[k])});
+let UISC=null;
+function uiState(){const sc={y:window.scrollY||0,h:{}};document.querySelectorAll('#app .scroll,#app [data-sk]').forEach((el,i)=>{if(el.scrollLeft||el.scrollTop)sc.h[(el.dataset.sk||'s')+i]=[el.scrollLeft,el.scrollTop]});UISC=sc;const ds=[...document.querySelectorAll('#app details')],cnt={},open=new Set();ds.forEach(d=>{const s=d.querySelector('summary'),k=(s?s.textContent.trim():'')+'#';cnt[k]=(cnt[k]||0)+1;if(d.open)open.add(k+cnt[k])});
  const a=document.activeElement;let foc=null;if(a&&a!==document.body&&a.closest&&a.closest('#app')){if(a.id)foc='#'+_ce(a.id);else{const k=Object.keys(a.dataset||{})[0];if(k)foc=`[data-${k.replace(/[A-Z]/g,m=>'-'+m.toLowerCase())}="${_ce(a.dataset[k])}"]`+(a.value&&a.type==='checkbox'?`[value="${_ce(a.value)}"]`:'')}}
  let sel=null;try{if(a&&typeof a.selectionStart==='number')sel=[a.selectionStart,a.selectionEnd]}catch(_){}return{open,foc,sel}}
+/* Scrollposition nach dem Neuzeichnen wiederherstellen (iPhone springt sonst nach oben) */
+let SCTOK=0;const _sto=window.scrollTo.bind(window);window.scrollTo=function(){SCTOK++;return _sto.apply(null,arguments)};
+if(window.Element&&Element.prototype.scrollIntoView){const _siv=Element.prototype.scrollIntoView;Element.prototype.scrollIntoView=function(){SCTOK++;return _siv.apply(this,arguments)}}
+function scRestore(sc){if(!sc)return;const tok=++SCTOK,go=()=>{if(tok!==SCTOK)return;document.querySelectorAll('#app .scroll,#app [data-sk]').forEach((el,i)=>{const v=sc.h[(el.dataset.sk||'s')+i];if(v){el.scrollLeft=v[0];el.scrollTop=v[1]}});if(Math.abs((window.scrollY||0)-sc.y)>2)_sto(0,sc.y)};go();if(window.requestAnimationFrame)requestAnimationFrame(go);setTimeout(go,60)}
 function uiRestore(st){if(!st)return;const cnt={};document.querySelectorAll('#app details').forEach(d=>{const s=d.querySelector('summary'),k=(s?s.textContent.trim():'')+'#';cnt[k]=(cnt[k]||0)+1;if(st.open.has(k+cnt[k]))d.open=true});
  if(st.foc){const e=document.querySelector(st.foc);if(e){try{e.focus({preventScroll:true});if(st.sel&&typeof e.setSelectionRange==='function')e.setSelectionRange(st.sel[0],st.sel[1])}catch(_){}}}}
 function render(){
@@ -19,7 +24,7 @@ function render(){
  if(SH.mode==='jet'){if(!J||!J.ac)return jSetup();const v={board:jBoard,flight:jFlight,clients:jClients,log:()=>logHTML(J.log),quals:jQuals,hangar:jHangar}[J.tab]||jBoard;const body=v();html=jTop()+`<main class="band"><div class="wrap">${body}</div></main>`}
  else if(SH.mode==='own'){if(!O||!O.air||!O.air.n)return oSetup();if(isMP()&&!MPX.ok){$('#app').innerHTML=`<header class="top hero"><div class="tin"><div class="who"><div class="op">Online-Airline ${esc(O.mpAid)}</div><h1>${esc(O.air.n)}</h1><p>${MPX.tried?(MPX.web?'Melde dich an, um mit deiner Online-Airline weiterzuspielen.':'Diese Airline ist online und läuft nur in der Claude-Version von Left Seat.'):'Verbinde mit deiner Online-Airline …'}</p></div></div></header><main class="band"><div class="wrap">${MPX.tried&&MPX.web?`<section class="card" style="margin-bottom:16px">${vLogin()}</section>`:''}<button data-a="mode">Karriere wechseln</button></div></main>`;return}const v={dash:oDash,plan:oPlan,disp:oDisp,prot:oProt,flight:oFlight,fleet:oFleet,routes:oRoutes,staff:oStaff,fin:oFin,log:()=>logHTML(O.log),company:oCompany,social:oSocial}[O.tab]||oDash;const body=v();html=oTop()+`<main class="band"><div class="wrap">${offCard()}${body}</div></main>`}
  else{if(!AL||!AL.fleet.length)return aSetup();const v={roster:aRoster,flight:aFlight,swap:aSwap,log:()=>logHTML(AL.log),career:aCareer,company:aCompany}[AL.tab]||aRoster;const body=v();html=aTop()+`<main class="band"><div class="wrap">${body}</div></main>`}
- const _st=uiState();$('#app').innerHTML=html;uiRestore(_st);updSpec();routePreview();mapMount();if(typeof dspScroll==='function')dspScroll()}
+ const _st=uiState(),_sc=UISC;$('#app').innerHTML=html;uiRestore(_st);scRestore(_sc);updSpec();routePreview();mapMount();if(typeof dspScroll==='function')dspScroll()}
 const cur=()=>SH.mode==='jet'?J:SH.mode==='own'?O:AL;
 function tick(){if(!SH.mode)return;let ch=false;
  if(SH.mode==='jet'&&J&&J.ac)ch=jTick();else if(SH.mode==='air'&&AL&&AL.fleet.length)ch=aTick();else if(SH.mode==='own'&&O&&O.air&&O.air.n){if(isMP())mpTick();else ch=oSim();if(offCheck())ch=true}
@@ -33,7 +38,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  switch(a){
  case'pickmode':SH.mode=id;tick();saveAll();render();break;
  case'mode':SH.mode=null;saveAll();render();scrollTo(0,0);break;
- case'tab':S.tab=id;saveAll();render();break;
+ case'tab':S.tab=id;saveAll();render();scrollTo(0,0);break;
  case'sel':J.sel=+id;render();break;
  case'psel':if(e.target.closest('button'))break;AL.sel=id;render();break;
  case'accept':e.stopPropagation();jAccept(+id);break;

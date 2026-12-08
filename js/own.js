@@ -76,7 +76,7 @@ function serInit(){O.series=O.series||[];const today=dayKey(now()),cut=['2026-12
  O.draft=null;O.serInit=1}
 function mxInsts(){const out=[];for(const f of O.fleet){const m=f.mx;if(!m||!m.ra||!m.d)continue;const b={rid:null,fid:f.id,bm:m.bm,d:m.d,ferry:1},H=m.from0||fHub(f);out.push(Object.assign({id:`MX|${f.id}|${m.n}|o`,f:H,t:m.mro,dep:m.od,arr:m.oa,fn:'9'+pad(m.n%100)+'1'},b),Object.assign({id:`MX|${f.id}|${m.n}|r`,f:m.mro,t:H,dep:m.rd,arr:m.ra,fn:'9'+pad(m.n%100)+'2'},b))}return out}
 const mxEnd=m=>m.ra||m.until;
-const mxName=m=>(MXD[m.k]||'Werft')+(m.mro?' in '+(MRO[m.mro]||m.mro):'');
+const mxName=m=>(MXD[m.k]||'Werft')+(m.chk?' + '+m.chk+'-Check':'')+(m.mro?' in '+(MRO[m.mro]||m.mro):'');
 function insts(t0,t1,by){const res=mxInsts().concat(O.extra||[]).filter(x=>x[by]>t0&&x[by]<=t1);let k=addDays(dayKey(t0),-2);const end=dayKey(t1);for(let i=0;i<75&&k<=end;i++,k=addDays(k,1))for(const r of serAll())for(const x of dayInsts(r,k))if(x[by]>t0&&x[by]<=t1)res.push(x);return res.sort((a,b)=>a[by]-b[by])}
 function cxReason(x){const f=fItem(x.fid);if(!f||!fAc(f))return'Flugzeug nicht mehr in der Flotte';if(x.ferry)return null;if(f.from>x.dep)return'Flugzeug noch nicht verfügbar';if(f.mx&&x.dep<mxEnd(f.mx)&&x.arr>f.mx.from)return'In der Wartung ('+mxName(f.mx)+')';const evr=evCx(x);if(evr)return evr;
  const a=fAc(f),g=grpOf(a),H=fHub(f),nd=needH(H)[g],fr=nd?Math.min(1,(crewsH(H)[g]||0)/nd):1;if(hsh(x.id+'c')>fr)return'Keine Crew verfügbar';return null}
@@ -113,7 +113,7 @@ function oSim(){const t=now();let ch=false;if(!O.serInit){serInit();ch=true}if(O
  const from=Math.max(O.lastSim||t,t-60*DAY);if(t-from>=MIN){for(const x of insts(from,t,'arr')){const c=O.claims[x.id];if(c&&c.st!=='rel')continue;if(!isRel(x))continue;settle(x);ch=true}O.lastSim=t}
  for(const id in O.claims){const c=O.claims[id];if(c.st==='plan'&&t>c.x.dep+60*MIN){c.st='rel';if(O.active===id)O.active=null;if(c.x.arr<=t)settle(c.x);O.note=`${FNO(c.x)} hat eine Crew der Firma übernommen.`;ch=true}
   if((c.st==='done'||c.st==='rel')&&t-c.x.arr>3*DAY)delete O.claims[id]}
- for(const f of O.fleet){const a=fAc(f);if(!a)continue;if(f.mx&&t>=mxEnd(f.mx)){const m=f.mx;if(m.k==='P2F'||m.k==='F2P'||m.k==='CAB')cabDone(f,m,t);else feed(t,`${f.reg}: ${mxName(m)} abgeschlossen, wieder im Dienst.`);f.aBh=0;if(m.k!=='A')f.cBh=0;f.mx=null;ch=true}
+ for(const f of O.fleet){const a=fAc(f);if(!a)continue;if(f.mx&&t>=mxEnd(f.mx)){const m=f.mx;if(m.k==='P2F'||m.k==='F2P'||m.k==='CAB')cabDone(f,m,t);else feed(t,`${f.reg}: ${mxName(m)} abgeschlossen, wieder im Dienst.`);if((m.k==='P2F'||m.k==='F2P'||m.k==='CAB')&&'chk' in m){if(m.chk){f.aBh=0;if(m.chk==='C'){f.cBh=0;feed(t,`${f.reg}: C-Check im Umbau mit erledigt.`)}else feed(t,`${f.reg}: A-Check im Umbau mit erledigt.`)}}else{f.aBh=0;if(m.k!=='A')f.cBh=0}f.mx=null;ch=true}
   if(!f.mx&&f.from<=t&&!(O.mxp||[]).some(p=>p.fid===f.id)){if((f.cBh||0)>=C_INT){mxAuto(f,'C');ch=true}else if((f.aBh||0)>=A_INT){mxAuto(f,'A');ch=true}}}
  if(mkTick())ch=true;if(kiTick())ch=true;if(hzTick())ch=true;if(ccFix())ch=true;if(ccTick())ch=true;if(payTick())ch=true;if(!O.crewsH){crewsH(O.hub);ch=true}if(posSync())ch=true;if(backTick())ch=true;if(!O.rkFix){rkFix();ch=true}if(bsaTick())ch=true;if(incTick())ch=true;if(ordGr1())ch=true;return ch}
 function startMx(f,k,to,t0,mro){const a=fAc(f),g=grpOf(a),t=t0||now(),n=f.mxn=(f.mxn||0)+1,H=fHub(f);mro=mro||mroDef(k,H);const I=mroInfo(a,k,mro,H),cost=I.cost;
