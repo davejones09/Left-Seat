@@ -23,16 +23,20 @@ function mkTick(){const M=mk(),t=now();let ch=false;
   M.list=M.list.filter(o=>o.exp>t||M.nego[o.id]&&M.nego[o.id].st==='won');while(M.list.length>80)M.list.shift();
   for(const w of M.watch){const hit=fresh.filter(o=>mkMatch(o,w));if(hit.length)feedU(`Suchauftrag „${mkWDesc(w)}“: ${hit.length} neue${hit.length>1?'':'s'} Angebot${hit.length>1?'e':''} – ${hit.slice(0,3).map(o=>acName(getAc(o.key))).join(', ')}.`)}ch=true}
  /* Verhandlungen und Inspektionen in Echtzeit */
- for(const id in M.nego){const N=M.nego[id],o=M.list.find(q=>q.id===id);if(!o){delete M.nego[id];continue}if(N.st==='wait'&&t>=N.due){mkAnswer(o,N);ch=true}if(N.st==='won'&&t>N.until){N.st='lapsed';feedU(`Reservierung für ${acName(getAc(o.key))} abgelaufen.`);ch=true}}
+ for(const id in M.nego){const N=M.nego[id],o=M.list.find(q=>q.id===id);if(!o){delete M.nego[id];continue}if(N.st==='wait'&&N.ask&&N.bid>=N.ask){mkWin(o,N,N.ask);ch=true}else if(N.st==='wait'&&t>=N.due){mkAnswer(o,N);ch=true}if(N.st==='won'&&t>N.until){N.st='lapsed';feedU(`Reservierung für ${acName(getAc(o.key))} abgelaufen.`);ch=true}}
  for(const id in M.insp){const I=M.insp[id];if(I.st==='run'&&t>=I.due){I.st='done';const o=M.list.find(q=>q.id===id);if(o)feedU(`Inspektion ${acName(getAc(o.key))}: ${o.def?`Mangel gefunden – ${o.def.txt} (ca. ${eur(o.def.cost)})`:'keine Mängel gefunden'}.`);ch=true}}
  if(sellTick())ch=true;if(leaseTick())ch=true;if(typeof pmTick==='function'&&pmTick())ch=true;return ch}
 const mkFloor=o=>{const S=MK_SELL[o.sk],days=(now()-o.at)/DAY,ins=mk().insp[o.id];return Math.round(o.val*S.fl*(1-Math.min(.1,days*.01))-(ins&&ins.st==='done'&&o.def?o.def.cost*.8:0))};
+/* Gegenangebot angenommen bzw. erreicht: sofort 24 h reserviert */
+function mkWin(o,N,p){const nm=acName(getAc(o.key));N.st='won';N.price=p;N.until=now()+24*HR;N.log.push({t:now(),w:'s',txt:`Abgemacht: ${eur(p)}. Reserviert für 24 Stunden.`});feedU(`Verhandlung ${nm}: Einigung auf ${eur(p)}. 24 h reserviert.`)}
+function mkAccept(id){if(!needP('fleet'))return;const M=mk(),o=M.list.find(q=>q.id===id),N=o&&M.nego[id];if(!N||N.st!=='counter'||!N.ask)return;N.log.push({t:now(),w:'me',txt:`Wir nehmen euer Gegenangebot von ${eur(N.ask)} an.`});mkWin(o,N,N.ask);saveAll();render();toast(`Gegenangebot angenommen – 24 h für ${mio(N.ask)} reserviert.`)}
 function mkAnswer(o,N){const fl=mkFloor(o),b=N.bid,nm=acName(getAc(o.key));
  if(b>=fl){N.st='won';N.price=b;N.until=now()+24*HR;N.log.push({t:now(),w:'s',txt:`Einverstanden: ${eur(b)}. Reserviert für 24 Stunden.`});feedU(`Verhandlung ${nm}: Verkäufer nimmt ${eur(b)} an. 24 h reserviert.`);return}
  if(b<fl*.82){o.pat--;if(o.pat<=0){N.st='off';N.log.push({t:now(),w:'s',txt:'Das ist kein ernsthaftes Angebot. Wir verhandeln nicht weiter.'});feedU(`Verhandlung ${nm}: Verkäufer bricht ab.`);return}}
  const ask=N.ask||o.ask,c=Math.max(fl,Math.round(((ask+b)/2)/1e4)*1e4);N.ask=c;N.st='counter';N.log.push({t:now(),w:'s',txt:b<fl*.82?`Viel zu wenig. Wir können auf ${eur(c)} runtergehen, mehr nicht.`:`Gegenangebot: ${eur(c)}.`});feedU(`Verhandlung ${nm}: Gegenangebot ${eur(c)}.`)}
 function mkBid(id,v){if(!needP('fleet'))return;const M=mk(),o=M.list.find(q=>q.id===id);if(!o)return;v=Math.round(+v/1e4)*1e4;if(!(v>0))return toast('Bitte einen Betrag eingeben.');if(v<o.ask*.5)return toast('Unter der Hälfte des Preises antwortet niemand.');
  const N=M.nego[id]||(M.nego[id]={log:[],st:'new'});if(N.st==='off')return toast('Der Verkäufer verhandelt nicht mehr mit euch.');if(N.st==='wait')return toast('Ihr wartet noch auf eine Antwort.');
+ if(N.st==='counter'&&N.ask&&v>=N.ask){N.bid=N.ask;N.log.push({t:now(),w:'me',txt:`Unser Angebot: ${eur(N.ask)}.`});mkWin(o,N,N.ask);saveAll();render();return}
  N.bid=v;N.st='wait';N.due=now()+Math.round(rr(1,6,id+N.log.length)*HR);N.log.push({t:now(),w:'me',txt:`Unser Angebot: ${eur(v)}.`});feedU(`Angebot für ${acName(getAc(o.key))} abgegeben: ${eur(v)}. Antwort bis ${fH(N.due)}.`);saveAll();render()}
 function mkInspect(id){if(!needP('fleet'))return;const M=mk(),o=M.list.find(q=>q.id===id);if(!o||M.insp[id])return;const c=Math.max(15000,Math.round(o.val*.003/1e3)*1e3);O.money-=c;led(monthKey(now())).cost.mx+=c;
  M.insp[id]={st:'run',due:now()+12*HR,cost:c};feedU(`Inspektion für ${acName(getAc(o.key))} beauftragt (${eur(c)}), Ergebnis in 12 Stunden.`);saveAll();render()}
@@ -97,9 +101,10 @@ function mkCard(o){const a=getAc(o.key);if(!a)return'';const M=mk(),N=M.nego[o.i
  <dt>Inspektion</dt><dd>${!I?`nicht gemacht <button class="lnk" data-a="mkinsp" data-id="${o.id}">beauftragen (${eur(Math.max(15000,Math.round(o.val*.003/1e3)*1e3))}, 12 h)</button>`:I.st==='run'?`läuft bis ${fH(I.due)}`:o.def?`<span class="neg">${esc(o.def.txt)} – ca. ${eur(o.def.cost)}</span>`:'<span class="pos">keine Mängel</span>'}</dd>
  <dt>Angebotspreis</dt><dd>${mio(o.ask)}${N&&N.ask&&N.st==='counter'?` · Gegenangebot <b>${mio(N.ask)}</b>`:''} · noch bis ${fDay(dayKey(o.exp))}</dd></dl>
  ${N?`<ul class="nego">${N.log.map(l=>`<li class="${l.w}">${fH(l.t)} ${l.w==='me'?'Ihr':'Verkäufer'}: ${esc(l.txt)}</li>`).join('')}${N.st==='wait'?`<li class="small">Antwort kommt bis ${fH(N.due)} …</li>`:''}</ul>`:''}
- <div class="btns">${!N||N.st==='counter'||N.st==='new'?`<input type="number" class="mkbid" id="bid-${o.id}" placeholder="Gebot in Mio. €" step="0.1" min="0.1" value="${((N&&N.ask||o.ask)*.9/1e6).toFixed(1)}"><button data-a="mkbid" data-id="${o.id}">Angebot abgeben</button>`:''}
+ <div class="btns">${!N||N.st==='counter'||N.st==='new'?`<input type="number" class="mkbid" id="bid-${o.id}" placeholder="Gebot in Mio. €" step="0.1" min="0.1" value="${(N&&N.st==='counter'&&N.ask&&N.bid?(N.bid+N.ask)/2/1e6:(N&&N.ask||o.ask)*.9/1e6).toFixed(1)}"><button data-a="mkbid" data-id="${o.id}">${N&&N.st==='counter'?'Neues Angebot':'Angebot abgeben'}</button>`:''}
+ ${N&&N.st==='counter'&&N.ask?`<button class="pri" data-a="mkacc" data-id="${o.id}">Gegenangebot annehmen (${mio(N.ask)})</button>`:''}
  ${N&&N.st==='off'?'<span class="neg small">Verkäufer verhandelt nicht mehr.</span>':''}
- <button class="pri" data-a="mkbuy" data-id="${o.id}">Kaufen für ${mio(price)}</button>
+ <button class="${N&&N.st==='counter'?'':'pri'}" data-a="mkbuy" data-id="${o.id}">Kaufen für ${mio(price)}${N&&N.st==='won'?' (verhandelt)':''}</button>
  ${own.length?`<select id="tr-${o.id}" aria-label="Inzahlungnahme"><option value="">ohne Inzahlungnahme</option>${own.map(f=>`<option value="${f.id}">${esc(f.reg)} in Zahlung (${mio(fVal(f)*.9)})</option>`).join('')}</select>`:''}</div>
  <div class="btns"><select id="lt-${o.id}" aria-label="Laufzeit">${Object.keys(LT).map(k=>`<option value="${k}"${k==='24'?' selected':''}>${k} Monate · ${eur(Math.round(rate*LT[k]/1e3)*1e3)}/Monat</option>`).join('')}</select><button data-a="mklease" data-id="${o.id}">Leasen</button>
  <span class="small">Bereitstellung ${eur(Math.round(o.val*LFEE/1e3)*1e3)} + Kaution ${LDEP} Monatsraten</span></div></div></details>`}
@@ -111,6 +116,7 @@ function lcCell(f){if(f.mode==='lease'&&f.lc){const L=f.lc,X=lcExcess(f),days=Ma
 function mkAct(a,id){const M=mk(),o=M.list.find(q=>q.id===id);switch(a){
  case'mkbid':mkBid(id,(+($('#bid-'+id)||{}).value||0)*1e6);return true;
  case'mkinsp':mkInspect(id);return true;
+ case'mkacc':mkAccept(id);return true;
  case'mkbuy':if(!needP('fleet')||!o)return true;if(!armB('Wirklich kaufen?'))return true;mkTake(o,'buy',0,($('#tr-'+id)||{}).value);return true;
  case'mklease':if(!needP('fleet')||!o)return true;if(!armB('Wirklich leasen?'))return true;mkTake(o,'lease',($('#lt-'+id)||{}).value);return true;
  case'mkwatch':M.watch.push(Object.assign({},MKF));saveAll();render();toast('Suchauftrag gespeichert. Neue passende Angebote erscheinen im Protokoll.');return true;
