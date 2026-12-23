@@ -331,3 +331,9 @@ button.on[data-a=opsug]{background:var(--pet);color:#fff}
 .ordbox{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:8px 0}
 .ccbox{border:1px solid var(--line);border-left:4px solid var(--pet,#1e5b63);border-radius:10px;padding:8px 10px;margin:0 0 8px;font-size:13px}
 .stars{color:#c9971c;letter-spacing:1px;font-size:15px}
+.mapf{position:absolute;left:8px;bottom:8px;display:flex;gap:6px;z-index:2}.mapf select{font-size:12px;padding:3px 6px;max-width:160px}
+input.fname{margin-top:4px;font-size:12px;padding:3px 6px;width:150px}
+.ordr .ordh{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.ordr .ordst{font-size:18px;line-height:1;color:#c89b2c}.ordr .ordn{font-size:15px}.ordds{margin-top:8px}.ordds td:first-child{color:var(--mute,#667);padding-right:12px}
+.ordl .card{padding:10px 12px;margin:6px 0}.ordf{flex-wrap:wrap}
+.mkf label.small{display:flex;align-items:center;gap:6px;flex:1 1 100%}.mkf label.small input[type=checkbox],.ordh input[type=checkbox]{width:20px;height:20px;min-height:0;flex:none}
+.ordh .small{flex:1 1 100%}
