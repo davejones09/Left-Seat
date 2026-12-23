@@ -1,5 +1,6 @@
 /* Left Seat – Darstellung: Farbpaletten, Hell/Dunkel, Navigation (Tab-Leiste unten auf dem iPhone, Seitenleiste am PC) */
 const PALS={petrol:['Petrol','#0e4d57','#43b7c4'],rot:['Signalrot','#a3122a','#ff6b7d'],bordeaux:['Bordeaux','#6e1838','#e07aa0'],himmel:['Himmelblau','#12508f','#6eb0ff'],cockpit:['Cockpit','#0f3b3f','#36d1c4'],wald:['Waldgrün','#234f2b','#7cd08a'],airline:['Airline-Farbe',null,null]};
+const UIN={always:'immer',day:'einmal pro Tag',off:'aus'};
 const UIM={auto:'Auto (wie iPhone/PC)',light:'Hell',dark:'Dunkel'};
 const uiS=()=>{if(typeof SH==='undefined')return{pal:'petrol',mode:'auto'};SH.ui=SH.ui||{pal:'petrol',mode:'auto'};return SH.ui};
 /* Farbe aus dem Airline-Logo bestimmen (kräftigster Farbton) */
@@ -9,7 +10,7 @@ function logoColor(cb){const src=typeof O!=='undefined'&&O&&O.logo;if(!src){cb(n
   for(let i=0;i<d.length;i+=4){if(d[i+3]<128)continue;const r=d[i],g=d[i+1],b=d[i+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b),s=mx?(mx-mn)/mx:0;if(s<.35||mx<60)continue;const k=(r>>5)+','+(g>>5)+','+(b>>5);B[k]=(B[k]||{n:0,r:0,g:0,b:0});const q=B[k];q.n++;q.r+=r;q.g+=g;q.b+=b}
   for(const q of Object.values(B))if(q.n>bs){bs=q.n;best=q}LOGOC={src,c:best?'#'+[best.r,best.g,best.b].map(v=>Math.round(v/best.n).toString(16).padStart(2,'0')).join(''):null};cb(LOGOC.c)}catch(e){cb(null)}};im.onerror=()=>cb(null);im.src=src}
 const hexMix=(h,t,f)=>{const p=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)),a=p(h),b=p(t);return'#'+a.map((v,i)=>Math.round(v+(b[i]-v)*f).toString(16).padStart(2,'0')).join('')};
-function applyUI(){const u=uiS(),R=document.documentElement;R.dataset.pal=u.pal==='airline'?'custom':u.pal||'petrol';if(u.mode==='light'||u.mode==='dark')R.dataset.theme=u.mode;else delete R.dataset.theme;
+function applyUI(){const u=uiS(),R=document.documentElement;try{if(u.intro)localStorage.setItem('ls-intro',u.intro)}catch(e){}R.dataset.pal=u.pal==='airline'?'custom':u.pal||'petrol';if(u.mode==='light'||u.mode==='dark')R.dataset.theme=u.mode;else delete R.dataset.theme;
  if(u.pal==='airline')logoColor(c=>{const col=c||'#a3122a';R.style.setProperty('--pet',hexMix(col,'#000000',.35));R.style.setProperty('--pet2',`light-dark(${hexMix(col,'#000000',.15)},${hexMix(col,'#ffffff',.35)})`);R.style.setProperty('--sea',`light-dark(${hexMix(col,'#ffffff',.9)},${hexMix(col,'#000000',.85)})`)});
  else['--pet','--pet2','--sea'].forEach(v=>R.style.removeProperty(v));
  const m=document.querySelector('meta[name=theme-color]');if(m){const p=PALS[u.pal]||PALS.petrol;m.content=p[1]||'#0e4d57'}}
@@ -25,9 +26,10 @@ function navHTML(tabs,cur,main){const M=main.map(k=>tabs.find(t=>t[0]===k)).filt
  ${MORE?moreSheet(rest,cur):''}`}
 function uiHTML(){const u=uiS();return `<h3 style="margin:14px 0 8px">Darstellung</h3><div class="palg">${Object.entries(PALS).map(([k,p])=>`<button class="palb${u.pal===k?' on':''}" data-a="uipal" data-id="${k}" aria-pressed="${u.pal===k}"><i style="background:${p[1]||'conic-gradient(#a3122a,#12508f,#234f2b,#a3122a)'}"></i><i style="background:${p[2]||'#ccc'}"></i><span>${p[0]}</span></button>`).join('')}</div>
  ${u.pal==='airline'?`<p class="small" style="margin:4px 0 0">${typeof O!=='undefined'&&O&&O.logo?'Die Farbe wird aus eurem Airline-Logo genommen.':'Noch kein Airline-Logo – bis dahin wird Rot verwendet.'}</p>`:''}
- <div class="seg" style="margin-top:10px">${Object.entries(UIM).map(([k,n])=>`<button data-a="uimode" data-id="${k}"${(u.mode||'auto')===k?' class="on"':''}>${n}</button>`).join('')}</div>`}
+ <p class="small" style="margin:12px 0 4px">Startanimation</p><div class="seg">${Object.entries(UIN).map(([k,n])=>`<button data-a="uiintro" data-id="${k}"${(u.intro||'day')===k?' class="on"':''}>${n}</button>`).join('')}</div>
+ <p class="small" style="margin:12px 0 4px">Hell / Dunkel</p><div class="seg">${Object.entries(UIM).map(([k,n])=>`<button data-a="uimode" data-id="${k}"${(u.mode||'auto')===k?' class="on"':''}>${n}</button>`).join('')}</div>`}
 function moreSheet(rest,cur){return `<div class="sheet more"><div class="sin"><div class="sh"><h3>Mehr</h3><button data-a="more" aria-label="Schließen">×</button></div>
  ${rest.length?`<div class="morel">${rest.map(t=>`<button data-a="tab" data-id="${t[0]}" class="${cur===t[0]?'on':''}">${nIcon(NAVI[t[0]])}<span>${t[1]}</span></button>`).join('')}</div>`:''}${uiHTML()}</div></div>`}
-function uiAct(a,id){switch(a){case'more':MORE=!MORE;break;case'uiopen':MORE=true;break;case'uipal':uiS().pal=id;applyUI();saveAll();break;case'uimode':uiS().mode=id;applyUI();saveAll();break;default:return false}render();return true}
+function uiAct(a,id){switch(a){case'more':MORE=!MORE;break;case'uiopen':MORE=true;break;case'uipal':uiS().pal=id;applyUI();saveAll();break;case'uimode':uiS().mode=id;applyUI();saveAll();break;case'uiintro':uiS().intro=id;try{localStorage.setItem('ls-intro',id)}catch(e){}saveAll();break;default:return false}render();return true}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-a="tab"]');if(b&&MORE){MORE=false}},true);
 try{applyUI()}catch(e){}
