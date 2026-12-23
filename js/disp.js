@@ -9,7 +9,7 @@ function liveTag(x){const p=Math.round(liveFrac(x)*100);return `<b class="live">
 let _lp={t:0,v:[]};
 function livePlanes(){const t=now();if(t-_lp.t<10000)return _lp.v;const v=[];
  try{for(const x of insts(t-20*HR,t,'dep')){if(x.arr<=t||cxReason(x)||!isRel(x))continue;const F=A[x.f],T=A[x.t];if(!F||!T)continue;const fi=fItem(x.fid),ac=fAc(fi);if(MAPK!=='all'&&ac&&!mapKOk(isFr(ac)))continue;if(typeof mapFOk==='function'&&!mapFOk(fi))continue;const f=liveFrac(x),p=gcAt(F,T,f),q=gcAt(F,T,Math.min(1,f+.01)),c=O.claims[x.id];
-  v.push({lat:p.lat,lon:p.lon,hd:brg(p,q),label:FNO(x),me:!!(c&&c.st!=='rel'),sil:typeof silOf==='function'?silOf(ac):null,sc:typeof silScale==='function'?silScale(ac):1,fr:!!(ac&&isFr(ac))})}
+  v.push({id:x.id,fid:x.fid,lat:p.lat,lon:p.lon,hd:brg(p,q),label:FNO(x),me:!!(c&&c.st!=='rel'),sil:typeof silOf==='function'?silOf(ac):null,sc:typeof silScale==='function'?silScale(ac):1,fr:!!(ac&&isFr(ac))})}
   if(typeof ferryPlanes==='function')v.push(...ferryPlanes())}catch(e){}
  _lp={t,v};return v}
 
