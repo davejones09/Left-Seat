@@ -118,7 +118,7 @@ function gcPts(a,b,n=48){const p1=rad(a.lat),l1=rad(a.lon),p2=rad(b.lat),l2=rad(
  if(!d)return[[a.lat,a.lon]];for(let i=0;i<=n;i++){const f=i/n,x1=Math.sin((1-f)*d)/Math.sin(d),x2=Math.sin(f*d)/Math.sin(d),x=x1*Math.cos(p1)*Math.cos(l1)+x2*Math.cos(p2)*Math.cos(l2),y=x1*Math.cos(p1)*Math.sin(l1)+x2*Math.cos(p2)*Math.sin(l2),z=x1*Math.sin(p1)+x2*Math.sin(p2);
  o.push([Math.atan2(z,Math.hypot(x,y))*180/Math.PI,Math.atan2(y,x)*180/Math.PI])}
  for(let i=1;i<o.length;i++){while(o[i][1]-o[i-1][1]>180)o[i][1]-=360;while(o[i][1]-o[i-1][1]<-180)o[i][1]+=360}return o}
-const mapHTML=extra=>`<div class="mapbox"><div class="fig"><canvas id="map" role="img" aria-label="Weltkarte mit Strecken"></canvas><div class="mapctl"><button data-a="mz" data-id="1" aria-label="Hineinzoomen">+</button><button data-a="mz" data-id="-1" aria-label="Herauszoomen">−</button><button data-a="mfit" aria-label="Karte einpassen">⤢</button></div>${typeof SH!=='undefined'&&SH.mode==='own'?`<div class="mapk">${[['all','Alle'],['pax','Passagier'],['cargo','Fracht']].map(([k,n])=>`<button data-a="mapk" data-id="${k}"${MAPK===k?' class="on"':''}>${n}</button>`).join('')}</div>`:''}</div>${extra||''}</div>`;
+const mapHTML=extra=>`<div class="mapbox"><div class="fig"><canvas id="map" role="img" aria-label="Weltkarte mit Strecken"></canvas><div class="mapctl"><button data-a="mz" data-id="1" aria-label="Hineinzoomen">+</button><button data-a="mz" data-id="-1" aria-label="Herauszoomen">−</button><button data-a="mfit" aria-label="Karte einpassen">⤢</button></div>${typeof SH!=='undefined'&&SH.mode==='own'?`<div class="mapk">${[['all','Alle'],['pax','Passagier'],['cargo','Fracht']].map(([k,n])=>`<button data-a="mapk" data-id="${k}"${MAPK===k?' class="on"':''}>${n}</button>`).join('')}</div>${typeof mapFHTML==='function'?mapFHTML():''}`:''}</div>${extra||''}</div>`;
 let MAPK='all';
 /* Kartenfilter: Flugzeug bzw. Strecke passt zur Auswahl? */
 const mapKOk=fr=>MAPK==='all'||(MAPK==='cargo')===!!fr;
@@ -152,8 +152,8 @@ function mapMount(){const cv=$('#map');if(!cv||!MQ){MQ=null;MP=null;return}prepW
   c.lineCap='round';data.routes.filter(r=>!r.hi).forEach(r=>{c.strokeStyle=col.r0;c.globalAlpha=.55;c.lineWidth=1.8;rl(r)});c.globalAlpha=1;
   data.routes.filter(r=>r.hi).forEach(r=>{c.strokeStyle=col.r1;c.lineWidth=3.4;rl(r)});
   const pl=data.planesFn?data.planesFn():[];c.textBaseline='middle';c.font='700 11px Barlow, system-ui, sans-serif';
-  for(const p of pl)for(const o of offs){const x=X(mx(p.lon)+o),y=Y(my(p.lat));if(x<-12||x>W+12||y<-12||y>H+12)continue;c.save();c.translate(x,y);c.rotate(p.hd*Math.PI/180);c.fillStyle=p.me?col.r1:col.ink;c.strokeStyle=col.card;c.lineWidth=2;c.lineJoin='round';c.beginPath();
-   [[0,-9],[1.6,-3],[9,1.5],[9,3.5],[1.6,1.5],[1.2,6],[3.6,8],[3.6,9.4],[0,8.6],[-3.6,9.4],[-3.6,8],[-1.2,6],[-1.6,1.5],[-9,3.5],[-9,1.5],[-1.6,-3]].forEach(([a,b],i)=>i?c.lineTo(a,b):c.moveTo(a,b));c.closePath();c.stroke();c.fill();c.restore();
+  for(const p of pl)for(const o of offs){const x=X(mx(p.lon)+o),y=Y(my(p.lat));if(x<-12||x>W+12||y<-12||y>H+12)continue;c.save();c.translate(x,y);c.rotate(p.hd*Math.PI/180);if(p.sil&&typeof drawSil==='function'){drawSil(c,p.sil,(p.sc||1)*1.2,p.me?col.r1:col.ink,col.card,p.fr);c.restore()}else{c.fillStyle=p.me?col.r1:col.ink;c.strokeStyle=col.card;c.lineWidth=2;c.lineJoin='round';c.beginPath();
+   [[0,-9],[1.6,-3],[9,1.5],[9,3.5],[1.6,1.5],[1.2,6],[3.6,8],[3.6,9.4],[0,8.6],[-3.6,9.4],[-3.6,8],[-1.2,6],[-1.6,1.5],[-9,3.5],[-9,1.5],[-1.6,-3]].forEach(([a,b],i)=>i?c.lineTo(a,b):c.moveTo(a,b));c.closePath();c.stroke();c.fill();c.restore()}
    if(p.label){c.lineWidth=3;c.strokeStyle=col.card;c.strokeText(p.label,x+11,y-9);c.fillStyle=col.ink;c.fillText(p.label,x+11,y-9)}}
   const placed=[];c.font='600 13px Barlow, system-ui, sans-serif';c.textBaseline='middle';
   const marks=(data.marks||[]).slice().sort((a,b)=>(b.bold||0)-(a.bold||0));
