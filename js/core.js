@@ -151,8 +151,8 @@ function mapMount(){const cv=$('#map');if(!cv||!MQ){MQ=null;MP=null;return}prepW
   const rl=(r)=>{for(const o of offs){c.beginPath();r.p.forEach((q,i)=>{const x=X(mx(q[1])+o),y=Y(my(q[0]));i?c.lineTo(x,y):c.moveTo(x,y)});c.stroke()}};
   c.lineCap='round';data.routes.filter(r=>!r.hi).forEach(r=>{c.strokeStyle=col.r0;c.globalAlpha=.55;c.lineWidth=1.8;rl(r)});c.globalAlpha=1;
   data.routes.filter(r=>r.hi).forEach(r=>{c.strokeStyle=col.r1;c.lineWidth=3.4;rl(r)});
-  const pl=data.planesFn?data.planesFn():[];c.textBaseline='middle';c.font='700 11px Barlow, system-ui, sans-serif';
-  for(const p of pl)for(const o of offs){const x=X(mx(p.lon)+o),y=Y(my(p.lat));if(x<-12||x>W+12||y<-12||y>H+12)continue;c.save();c.translate(x,y);c.rotate(p.hd*Math.PI/180);if(p.sil&&typeof drawSil==='function'){drawSil(c,p.sil,(p.sc||1)*1.2,p.me?col.r1:col.ink,col.card,p.fr);c.restore()}else{c.fillStyle=p.me?col.r1:col.ink;c.strokeStyle=col.card;c.lineWidth=2;c.lineJoin='round';c.beginPath();
+  const pl=data.planesFn?data.planesFn():[];MP.hits=[];c.textBaseline='middle';c.font='700 11px Barlow, system-ui, sans-serif';
+  for(const p of pl)for(const o of offs){const x=X(mx(p.lon)+o),y=Y(my(p.lat));if(x<-12||x>W+12||y<-12||y>H+12)continue;MP.hits.push({x,y,p});c.save();c.translate(x,y);c.rotate(p.hd*Math.PI/180);if(p.sil&&typeof drawSil==='function'){drawSil(c,p.sil,(p.sc||1)*1.2,p.me?col.r1:col.ink,col.card,p.fr);c.restore()}else{c.fillStyle=p.me?col.r1:col.ink;c.strokeStyle=col.card;c.lineWidth=2;c.lineJoin='round';c.beginPath();
    [[0,-9],[1.6,-3],[9,1.5],[9,3.5],[1.6,1.5],[1.2,6],[3.6,8],[3.6,9.4],[0,8.6],[-3.6,9.4],[-3.6,8],[-1.2,6],[-1.6,1.5],[-9,3.5],[-9,1.5],[-1.6,-3]].forEach(([a,b],i)=>i?c.lineTo(a,b):c.moveTo(a,b));c.closePath();c.stroke();c.fill();c.restore()}
    if(p.label){c.lineWidth=3;c.strokeStyle=col.card;c.strokeText(p.label,x+11,y-9);c.fillStyle=col.ink;c.fillText(p.label,x+11,y-9)}}
   const placed=[];c.font='600 13px Barlow, system-ui, sans-serif';c.textBaseline='middle';
@@ -170,17 +170,17 @@ function mapMount(){const cv=$('#map');if(!cv||!MQ){MQ=null;MP=null;return}prepW
  cv.addEventListener('wheel',e=>{e.preventDefault();const r=cv.getBoundingClientRect();zoomAt(e.deltaY<0?1.25:.8,e.clientX-r.left,e.clientY-r.top)},{passive:false});
  cv.addEventListener('dblclick',e=>{const r=cv.getBoundingClientRect();zoomAt(1.8,e.clientX-r.left,e.clientY-r.top)});
  let pinch=0;
- cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);MP.ptr.set(e.pointerId,[e.clientX,e.clientY]);if(MP.ptr.size===2){const[a,b]=[...MP.ptr.values()];pinch=Math.hypot(a[0]-b[0],a[1]-b[1])}});
+ cv.addEventListener('pointerdown',e=>{MP.tap=[e.clientX,e.clientY,Date.now()];cv.setPointerCapture(e.pointerId);MP.ptr.set(e.pointerId,[e.clientX,e.clientY]);if(MP.ptr.size===2){const[a,b]=[...MP.ptr.values()];pinch=Math.hypot(a[0]-b[0],a[1]-b[1])}});
  cv.addEventListener('pointermove',e=>{if(!MP.ptr.has(e.pointerId))return;const pr=MP.ptr.get(e.pointerId);
   if(MP.ptr.size===1){MP.cx-=(e.clientX-pr[0])/MP.k;MP.cy+=(e.clientY-pr[1])/MP.k;MP.cy=clamp(MP.cy,-3,3);MP.ptr.set(e.pointerId,[e.clientX,e.clientY]);save();draw()}
   else{MP.ptr.set(e.pointerId,[e.clientX,e.clientY]);const[a,b]=[...MP.ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch){const r=cv.getBoundingClientRect();zoomAt(d/pinch,(a[0]+b[0])/2-r.left,(a[1]+b[1])/2-r.top)}pinch=d}});
- const up=e=>{MP.ptr.delete(e.pointerId);pinch=0};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+ const up=e=>{const T=MP.tap;MP.ptr.delete(e.pointerId);pinch=0;if(e.type==='pointerup'&&T&&!MP.ptr.size&&Math.hypot(e.clientX-T[0],e.clientY-T[1])<7&&Date.now()-T[2]<500&&typeof window.mapTap==='function'){const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;let best=null,bd=22;for(const h of MP.hits||[]){const d=Math.hypot(h.x-px,h.y-py);if(d<bd){bd=d;best=h}}window.mapTap(best?best.p:null,best?{x:best.x,y:best.y}:null)}MP.tap=null};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
  if(MP.ro)MP.ro.disconnect();MP.ro=new ResizeObserver(()=>draw());MP.ro.observe(cv);draw()}
 
 /* ---------- Kopf & Start ---------- */
 function clockHTML(){const t=now();return `${fT(t)} <small>· ${fZ(t)}</small>`}
 function tabsHTML(tabs,cur){return `<nav class="tabs"><div class="scroll">${tabs.map(t=>`<button data-a="tab" data-id="${t[0]}" class="${cur===t[0]?'on':''}">${t[1]}</button>`).join('')}</div></nav>`}
-function headHTML(o){return `<header class="top${SH.topOpen?' open':''}"><button class="topx" data-a="topx" aria-expanded="${!!SH.topOpen}" aria-label="Details ein- und ausblenden">${SH.topOpen?'▴':'▾'}</button><div class="tin"><div class="who"><div class="op">${o.op}</div><h1>Kpt. ${esc(o.pilot)}</h1>
+function headHTML(o){return `<header class="top${SH.topOpen?' open':''}${o.slim?' slim':''}"><button class="topx" data-a="topx" aria-expanded="${!!SH.topOpen}" aria-label="Details ein- und ausblenden">${SH.topOpen?'▴':'▾'}</button><div class="tin"><div class="who"><div class="op">${o.op}</div><h1>Kpt. ${esc(o.pilot)}</h1>
  <div class="rk"><span>${esc(o.rank)}</span><div class="bar"><i style="width:${o.pr}%"></i></div><small>${o.xpTxt}</small><button class="mode" data-a="mode">Karriere wechseln</button><small class="saved" id="saved">${savedTxt()}</small></div></div>
  <dl class="stats">${o.stats.map(s=>`<div><dt>${s[0]}</dt><dd${s[2]?` id="${s[2]}"`:''}>${s[1]}</dd></div>`).join('')}</dl></div></header>`}
 function renderChoose(){const C=[['jet','Privatjet-Charter','Aufträge von Geschäftsleuten, Familien, Touren und Königshäusern. Du wählst, was du fliegst.',J&&J.ac],
