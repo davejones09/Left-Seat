@@ -19,6 +19,7 @@ function uiRestore(st){if(!st)return;const cnt={};document.querySelectorAll('#ap
  if(st.foc){const e=document.querySelector(st.foc);if(e){try{e.focus({preventScroll:true});if(st.sel&&typeof e.setSelectionRange==='function')e.setSelectionRange(st.sel[0],st.sel[1])}catch(_){}}}}
 function render(){
  if(typeof DRAG!=='undefined'&&DRAG&&DRAG.on||typeof TDRAG!=='undefined'&&TDRAG&&TDRAG.on)return;
+ if(typeof applyUI==='function'&&!render._ui){render._ui=1;applyUI()}
  if(!SH.mode)return renderChoose();
  let html;
  if(SH.mode==='jet'){if(!J||!J.ac)return jSetup();const v={board:jBoard,flight:jFlight,clients:jClients,log:()=>logHTML(J.log),quals:jQuals,hangar:jHangar}[J.tab]||jBoard;const body=v();html=jTop()+`<main class="band"><div class="wrap">${body}</div></main>`}
@@ -34,7 +35,7 @@ function tick(){if(!SH.mode)return;let ch=false;
 function parseBlock(v){v=String(v).trim();return v.includes(':')?(+v.split(':')[0])*60+(+v.split(':')[1]||0):+v}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id;const S=cur();
  const arm=txt=>{if(!b.dataset.armed){b.dataset.armed=1;b.textContent=txt;return false}return true};
- window.armB=arm;if(/^(dsp|dsc|dwh|dni|drel|dmx|dmov|dcab|dsheet|dser|plv|mapk|mnav|mgo|onew)/.test(a)&&dspAct(a,id))return;if(/^(ros|logo)/.test(a)&&rosAct(a,id))return;if(/^nwo/.test(a)&&typeof nwoAct==='function'&&nwoAct(a,id))return;if(/^prot/.test(a)&&protAct(a,id))return;if(/^ops/.test(a)&&opsAct(a,id))return;if(/^trv/.test(a)&&trvAct(a,id))return;if(/^ki/.test(a)&&kiAct(a,id))return;if(/^cfg/.test(a)&&cfgAct(a,id))return;if(/^(hub|hh|crewh)/.test(a)&&hubAct(a,id))return;if(/^bsa/.test(a)&&bsaAct(a,id))return;if(/^soc/.test(a)&&socAct(a,id))return;if(/^(mk|lc|sell)/.test(a)&&mkAct(a,id))return;if(/^pm/.test(a)&&pmAct(a,id))return;
+ window.armB=arm;if(/^(more|uiopen|uipal|uimode)$/.test(a)&&typeof uiAct==='function'&&uiAct(a,id))return;if(a==='topx'){SH.topOpen=!SH.topOpen;saveAll();render();return}if(/^(dsp|dsc|dwh|dni|drel|dmx|dmov|dcab|dsheet|dser|plv|mapk|mnav|mgo|onew)/.test(a)&&dspAct(a,id))return;if(/^(ros|logo)/.test(a)&&rosAct(a,id))return;if(/^nwo/.test(a)&&typeof nwoAct==='function'&&nwoAct(a,id))return;if(/^prot/.test(a)&&protAct(a,id))return;if(/^ops/.test(a)&&opsAct(a,id))return;if(/^trv/.test(a)&&trvAct(a,id))return;if(/^ki/.test(a)&&kiAct(a,id))return;if(/^cfg/.test(a)&&cfgAct(a,id))return;if(/^(hub|hh|crewh)/.test(a)&&hubAct(a,id))return;if(/^bsa/.test(a)&&bsaAct(a,id))return;if(/^soc/.test(a)&&socAct(a,id))return;if(/^(mk|lc|sell)/.test(a)&&mkAct(a,id))return;if(/^pm/.test(a)&&pmAct(a,id))return;
  switch(a){
  case'pickmode':SH.mode=id;tick();saveAll();render();break;
  case'mode':SH.mode=null;saveAll();render();scrollTo(0,0);break;

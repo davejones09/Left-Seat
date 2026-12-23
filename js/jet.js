@@ -83,7 +83,7 @@ function jDutyTxt(){const t=now();if(J.active&&J.active.st!=='plan')return'Im Fl
 function jTop(){const r=jRank(),rk=RK[r],nx=RK[r+1],h=A[J.loc];
  return headHTML({op:`${esc(J.op)} · ${esc(acName(J.ac))} · ${esc(J.ac.reg)}`,pilot:J.pilot,rank:rk[0],pr:nx?(J.xp-rk[1])/(nx[1]-rk[1])*100:100,xpTxt:nx?`${J.xp} / ${nx[1]} XP`:`${J.xp} XP · höchster Rang`,
  stats:[['Konto',eur(J.money)],['Ruf',`${J.rep}<small> / 100</small>`],['Standort',`${h.i} <small>${esc(h.c)}</small>`],['Zeit',clockHTML(),'clk'],['Dienst',`<small style="font-size:16px;opacity:1">${jDutyTxt()}</small>`,'duty']]})
- +tabsHTML([['board','Auftragsbörse'],['flight',J.active?'Aktiver Flug ●':'Flug'],['clients','Kunden'],['log','Logbuch'],['quals','Karriere'],['hangar','Hangar']],J.tab)}
+ +navHTML([['board','Auftragsbörse'],['flight',J.active?'Aktiver Flug ●':'Flug'],['clients','Kunden'],['log','Logbuch'],['quals','Karriere'],['hangar','Hangar']],J.tab,['board','flight','log','hangar'])}
 function badge(o){return o.type==='empty'?(o.pax?'Empty Leg · gebucht':o.home?'Empty Leg · Rückführung':'Empty Leg'):o.type==='ferry'&&o.pax?'Leerflug · gebucht':o.cg?(CX[o.c]&&CX[o.c].urgent?'Fracht · AOG eilig':'Fracht · '+CG[o.cg].n):o.type==='tour'?`Tour · Leg ${o.tour.i+1}/${o.tour.legs.length-1}`:o.type==='follow'?(o.ret?'Folgeauftrag · Rückflug':'Folgeauftrag'):o.type==='med'?'Medevac · eilig':o.type==='ferry'?'Leerflug':'Charter'}
 function card(o){const c=CX[o.c],e=econ(o),f=A[o.f],t=A[o.t],l=lockOf(o);
  return `<article class="offer${o.id===J.sel?' on':''}${o.ex?' ex':''}" data-a="sel" data-id="${o.id}">
