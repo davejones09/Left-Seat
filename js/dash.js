@@ -16,6 +16,7 @@ function dashHints(){const t=now();if(t-DHC.t<60000&&DHC.o===O)return DHC.v;cons
  try{const so=ordSoft().filter(c=>!c.info);if(so.length)H.push([`${so.length} Auftrag${so.length>1?'swochen':'swoche'} noch nicht erfüllt.`,'tab','disp'])}catch(e){}
  for(const[k,D]of Object.entries(O.hdeal||{}))if(D.st==='counter'){const a=getAc(k);H.push([`Gegenangebot von ${a?a.mfr:'Hersteller'} für ${a?acName(a):''}.`,'tab','fleet'])}
  try{for(const[id,N]of Object.entries(mk().nego||{}))if(N.st==='counter'){const o=mk().list.find(q=>q.id===id),a=o&&getAc(o.key);H.push([`Gegenangebot auf dem Gebrauchtmarkt${a?' für '+acName(a):''}.`,'tab','fleet'])}}catch(e){}
+ try{const LC=leaseCap();if(O.fleet.length&&LC.cap>(O.lcapSeen||0)&&LC.ok)H.push([`Neuer Leasing-Platz frei (${LC.n} von ${LC.cap} genutzt).`,'tab','fleet'])}catch(e){}
  const soon=O.fleet.filter(f=>!f.mx&&(A_INT-(f.aBh||0)<25||C_INT-(f.cBh||0)<60));if(soon.length)H.push([`${soon.length} Flugzeug${soon.length>1?'e brauchen':' braucht'} bald einen Check.`,'tab','fleet']);
  DHC={t,v:H,o:O};return H}
 /* ---------- Abflugtafel ---------- */

@@ -42,6 +42,11 @@ function mkInspect(id){if(!needP('fleet'))return;const M=mk(),o=M.list.find(q=>q
  M.insp[id]={st:'run',due:now()+12*HR,cost:c};feedU(`Inspektion für ${acName(getAc(o.key))} beauftragt (${eur(c)}), Ergebnis in 12 Stunden.`);saveAll();render()}
 const ferryOf=(o,a)=>{const d=dist(A[o.loc],A[O.hub]);return{d:Math.round(d),h:d>a.range*.9?Math.ceil(d/(a.range*.85))*bmFT(o.loc,O.hub,a.kt)/60+1:bmFT(o.loc,O.hub,a.kt)/60,cost:Math.round(a.burn*bmFT(o.loc,O.hub,a.kt)/60*fuelP(dayKey(now()))+d*2)}};
 /* Leasingrahmen: neue Airlines bekommen wenig, Ruf und Kasse machen mehr möglich */
+/* Leasingrahmen: Anzeige mit nächster Stufe */
+function leaseNext(){const r=O.rep||0,m=Math.max(0,O.money),nr=r<100?Math.min(100,(Math.floor(r/25)+1)*25):null,nm=(Math.floor(m/50e6)+1)*50e6;return{nr,nm,pr:nr?(r%25)/25:1,pm:(m%50e6)/50e6}}
+function leaseLine(full){if(!O.fleet)return'';const LC=leaseCap(),N=leaseNext(),free=Math.max(0,LC.cap-LC.n);
+ return `<div class="lease${free?'':' full'}"><div><b>Leasing: ${LC.n} von ${LC.cap} genutzt</b>${LC.n?` · ${eur(LC.rate)}/Monat`:''} · ${free?`noch ${free} ${free>1?'Plätze':'Platz'} frei`:'Rahmen voll'}</div>
+ <div class="small">Nächster Platz ab ${N.nr?`Ruf ${N.nr} (jetzt ${Math.floor(O.rep||0)})`:''}${N.nr?' oder ':''}${mio(N.nm)} Kontostand</div>${full?`<div class="lbars"><span class="small">Ruf</span><span class="lb"><i style="width:${Math.round(N.pr*100)}%"></i></span><span class="small">Konto</span><span class="lb"><i style="width:${Math.round(N.pm*100)}%"></i></span></div><p class="small" style="margin:4px 0 0">2 Plätze Grundstock, +1 je 25 Punkte Ruf, +1 je 50 Mio. € auf dem Konto. Bestehende Leasings bleiben, auch wenn der Rahmen schrumpft.</p>`:''}</div>`}
 function leaseCap(){const n=O.fleet.filter(f=>f.mode==='lease').length,rate=O.fleet.filter(f=>f.mode==='lease').reduce((s,f)=>s+f.lease,0),cap=2+Math.floor((O.rep||0)/25)+Math.floor(Math.max(0,O.money)/50e6);return{n,cap,rate,ok:n<cap}}
 function mkTake(o,mode,term,trade){const a=getAc(o.key);if(!a)return;const M=mk(),N=M.nego[o.id],won=N&&N.st==='won'?N.price:null,price=won||o.ask,fr=ferryOf(o,a),T=+term||24;
  const tr=trade?fItem(trade):null,trv=tr&&tr.mode==='buy'?Math.round((fAc(tr)?acVal(fAc(tr)):tr.val)*ageF(tr.age||0)*.9/1e5)*1e5:0;
