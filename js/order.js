@@ -54,6 +54,7 @@ function nwoFoot(a,c){const P=nwoCalc(),m=P.m,D=dealFor(CFS.key,m,P.n),over=c.cl
  return `<div class="cfgfoot">
  <div class="dsph" style="gap:8px;flex-wrap:wrap;align-items:center"><div class="seg">${[['buy','Kaufen'],['lease','Leasen']].map(([k,n])=>`<button type="button" data-a="nwom" data-id="${k}"${m===k?' class="on"':''}>${n}</button>`).join('')}</div>
  <label class="small">Stückzahl <input type="number" id="ordqty" min="1" max="10" value="${P.n}" style="width:60px"></label>
+ ${m==='lease'?(()=>{const LC=leaseCap(),fr=Math.max(0,LC.cap-LC.n);return `<span class="small ${fr>=P.n?'pos':'neg'}">${fr?`noch ${fr} Leasing-${fr>1?'Plätze':'Platz'} frei`:'Leasingrahmen voll'}</span>`})():''}
  ${m==='lease'?`<label class="small">Laufzeit <select id="ordlt">${Object.keys(LT).map(k=>`<option value="${k}"${+k===T?' selected':''}>${k} Monate</option>`).join('')}</select></label>`:''}
  ${P.n>1?`<label class="small">Lieferung <select id="ordsl">${Object.entries(SLOTS).map(([k,v])=>`<option value="${k}"${(CFS.sl||'all')===k?' selected':''}>${v}</option>`).join('')}</select></label>`:''}</div>
  <h4 style="margin:10px 0 4px">Mit ${esc(a.mfr)} verhandeln</h4>${neg}
