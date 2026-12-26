@@ -462,3 +462,16 @@ td.num,th.num{font-variant-numeric:tabular-nums}
 .sheet .sin{max-height:calc(100vh - env(safe-area-inset-top) - 90px)}
 @media(min-width:1100px){.tabs{padding-top:calc(16px + env(safe-area-inset-top))}}
 .rkl{margin:0 0 8px;padding-left:18px;display:grid;gap:6px;font-size:14px}
+
+/* ===== PC: breiter & kompakter Kopf ===== */
+@media(min-width:1400px){.wrap,.tin{max-width:1600px}}
+@media(min-width:1100px){
+ .top:not(.hero){padding:12px max(2vw,16px) 10px}
+ .top:not(.hero) .tin{align-items:center;gap:10px 36px;flex-wrap:nowrap}
+ .top:not(.hero) h1{font-size:28px;margin:0 0 4px}
+ .top:not(.hero) .op{font-size:13px}
+ .top:not(.hero) .rk{font-size:13px;gap:8px}.top:not(.hero) .rk .mode{min-height:28px;padding:0 10px;font-size:13px}
+ .top:not(.hero) .stats{grid-template-columns:none;grid-auto-flow:column;gap:2px 26px}
+ .top:not(.hero) .stats dd{font-size:20px}.top:not(.hero) .stats dt{font-size:12px}
+}
+@media(min-width:1100px) and (max-width:1399px){.top:not(.hero) .tin{flex-wrap:wrap}}

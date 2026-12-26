@@ -180,6 +180,7 @@ function mapMount(){const cv=$('#map');if(!cv||!MQ){MQ=null;MP=null;return}prepW
 /* ---------- Kopf & Start ---------- */
 function clockHTML(){const t=now();return `${fT(t)} <small>· ${fZ(t)}</small>`}
 function tabsHTML(tabs,cur){return `<nav class="tabs"><div class="scroll">${tabs.map(t=>`<button data-a="tab" data-id="${t[0]}" class="${cur===t[0]?'on':''}">${t[1]}</button>`).join('')}</div></nav>`}
+function repF(v){v=Math.floor((+v||0)*10)/10;return v>=100?'100':v.toFixed(1).replace('.',',')}
 function headHTML(o){return `<header class="top${SH.topOpen?' open':''}${o.slim?' slim':''}"><button class="topx" data-a="topx" aria-expanded="${!!SH.topOpen}" aria-label="Details ein- und ausblenden">${SH.topOpen?'▴':'▾'}</button><div class="tin"><div class="who"><div class="op">${o.op}</div><h1>Kpt. ${esc(o.pilot)}</h1>
  <div class="rk"><span>${esc(o.rank)}</span><div class="bar"><i style="width:${o.pr}%"></i></div><small>${o.xpTxt}</small><button class="mode" data-a="mode">Karriere wechseln</button><small class="saved" id="saved">${savedTxt()}</small></div></div>
  <dl class="stats">${o.stats.map(s=>`<div><dt>${s[0]}</dt><dd${s[2]?` id="${s[2]}"`:''}>${s[1]}</dd></div>`).join('')}</dl></div></header>`}
