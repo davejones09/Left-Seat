@@ -14,7 +14,7 @@ const amer=a=>a.lon<-30;
 /* Blockzeit: Umweg über Luftstraßen (+5 % und 30 nm für SID/STAR), Rollzeit 22 min, Wind (westwärts +5 %, ostwärts −3 %) */
 /* Wind wirkt nur anteilig nach Ost-West-Anteil der Strecke */
 const windF=(a,b)=>{if(!a||!b)return 1;let dl=b.lon-a.lon;if(dl>180)dl-=360;if(dl<-180)dl+=360;const dx=dl*Math.cos((a.lat+b.lat)/2*Math.PI/180),dy=b.lat-a.lat,h=Math.hypot(dx,dy);if(h<.1)return 1;const ew=clamp((Math.abs(dx)/h-.5)/.5,0,1);return 1+(dx<0?.05:-.03)*ew};
-const blockMin=(d,kt,wf=1)=>Math.round((d*1.05+30)/(kt*.87)*60*wf+22+(d<500?5:0));
+const blockMin=(d,kt,wf=1)=>{const f=Math.min(1,Math.max(0,(d-1500)/2500));return Math.round((d*(1.05-.02*f)+30)/(kt*(.87+.08*f))*60*wf+22+(d<500?5:0))};
 /* Kurs in Grad (0–360) */
 const brg=(a,b)=>{const r=Math.PI/180,y=Math.sin((b.lon-a.lon)*r)*Math.cos(b.lat*r),x=Math.cos(a.lat*r)*Math.sin(b.lat*r)-Math.sin(a.lat*r)*Math.cos(b.lat*r)*Math.cos((b.lon-a.lon)*r);return(Math.atan2(y,x)/r+360)%360};
 const bmFT=(f,t,kt)=>blockMin(dist(A[f],A[t]),kt,windF(A[f],A[t]));
@@ -180,6 +180,8 @@ function mapMount(){const cv=$('#map');if(!cv||!MQ){MQ=null;MP=null;return}prepW
 /* ---------- Kopf & Start ---------- */
 function clockHTML(){const t=now();return `${fT(t)} <small>· ${fZ(t)}</small>`}
 function tabsHTML(tabs,cur){return `<nav class="tabs"><div class="scroll">${tabs.map(t=>`<button data-a="tab" data-id="${t[0]}" class="${cur===t[0]?'on':''}">${t[1]}</button>`).join('')}</div></nav>`}
+let CITYC=null;
+function apNm(i){const a=A[i];if(!a)return i;if(!CITYC){CITYC={};for(const x of APL)CITYC[x.c]=(CITYC[x.c]||0)+1}return CITYC[a.c]>1&&a.n&&a.n!==a.c?(a.n.includes(a.c)?a.n:`${a.c} ${a.n}`):a.c}
 function repF(v){v=Math.floor((+v||0)*10)/10;return v>=100?'100':v.toFixed(1).replace('.',',')}
 function headHTML(o){return `<header class="top${SH.topOpen?' open':''}${o.slim?' slim':''}"><button class="topx" data-a="topx" aria-expanded="${!!SH.topOpen}" aria-label="Details ein- und ausblenden">${SH.topOpen?'▴':'▾'}</button><div class="tin"><div class="who"><div class="op">${o.op}</div><h1>Kpt. ${esc(o.pilot)}</h1>
  <div class="rk"><span>${esc(o.rank)}</span><div class="bar"><i style="width:${o.pr}%"></i></div><small>${o.xpTxt}</small><button class="mode" data-a="mode">Karriere wechseln</button><small class="saved" id="saved">${savedTxt()}</small></div></div>
