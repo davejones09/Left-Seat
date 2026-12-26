@@ -24,7 +24,7 @@ function socRow(){const P=priv(),t=now(),M=O.members||{},names=isMP()?Object.val
  const live=P.live?insts(t-20*HR,t,'dep').filter(x=>x.arr>t&&isRel(x)&&!cxReason(x)).slice(0,60).map(x=>({f:x.f,t:x.t,dep:x.dep,arr:x.arr,fn:FNO(x)})):[];
  const logo=O.logoId||(O.logo?'C':null),logo_img=O.logoId?null:(O.logo&&O.logo.length<88000?O.logo:null);
  return{id:dirId(),name:O.air.n,icao:O.air.icao||'',hub:O.hub,logo,logo_img,vis:P.vis,anon:!!P.anon,show_live:!!P.live,
-  info:{fleet:O.fleet.length,routes:O.routes.length,rep:Math.round(O.rep||0),pilots:P.anon?names.map(socIni):names,air:live.length,wk:O.wkF&&O.wkF.k===wkKey()?O.wkF.n:0,wkk:wkKey(),cs:O.air.cs||''},
+  info:{fleet:O.fleet.length,routes:O.routes.length,rep:Math.floor((O.rep||0)*10)/10,pilots:P.anon?names.map(socIni):names,air:live.length,wk:O.wkF&&O.wkF.k===wkKey()?O.wkF.n:0,wkk:wkKey(),cs:O.air.cs||''},
   net:O.routes.map(r=>r.t),sched,live}}
 async function socPublish(force){if(!socOn())return;const t=now();if(!force&&t-SOC.pubAt<5*MIN)return;SOC.pubAt=t;const row=socRow(),sig=JSON.stringify([row.name,row.icao,row.hub,row.logo,row.vis,row.anon,row.show_live,row.info,row.net,row.sched.length,row.live.length,Math.floor(t/(15*MIN))]);if(!force&&sig===SOC.pubSig)return;SOC.pubSig=sig;
  try{let r=await withTO(SBX.c.from('directory').upsert(row),8000);if(r.error&&/directory_logo_once|duplicate/i.test(r.error.message||'')){row.logo=O.logo?'C':null;r=await withTO(SBX.c.from('directory').upsert(row),8000)}
@@ -105,7 +105,7 @@ function socProfile(id){const d0=dirOf(id);if(!d0){SOC.view=null;return oSocial(
   routes:(d.net||[]).filter(x=>A[x]).map(x=>({a:H,b:A[x]})),marks:[{a:H,cls:'here',label:d.hub+' · '+H.c,bold:1},...(d.net||[]).filter(x=>A[x]).map(x=>({a:A[x],label:x}))]})}
  return `<p><button data-a="socback">← Alle Airlines</button></p><section class="card"><div class="sugh">${dLogo(d,'dlogo l')}<div><h2 style="margin:0">${esc(d.name)} <span class="small">${esc(d.icao)}${d.info.cs?' · „'+esc(d.info.cs)+'“':''}</span></h2>
  <span class="small">${H?apFlag(d.hub)+' Basis '+esc(H.c)+' ('+d.hub+')':esc(d.hub)}${al?` · Allianz ${esc(al.name)}`:''}</span></div></div>
- <dl class="kv" style="margin-top:12px"><dt>Flotte</dt><dd>${d.info.fleet||0} Flugzeuge</dd><dt>Strecken</dt><dd>${d.info.routes||0}</dd><dt>Ruf</dt><dd>${d.info.rep||0} / 100</dd><dt>Piloten</dt><dd>${(d.info.pilots||[]).map(esc).join(', ')||'–'}</dd>
+ <dl class="kv" style="margin-top:12px"><dt>Flotte</dt><dd>${d.info.fleet||0} Flugzeuge</dd><dt>Strecken</dt><dd>${d.info.routes||0}</dd><dt>Ruf</dt><dd>${repF(d.info.rep)} / 100</dd><dt>Piloten</dt><dd>${(d.info.pilots||[]).map(esc).join(', ')||'–'}</dd>
  <dt>Jetzt in der Luft</dt><dd>${!X||!X.full?'…':d.show_live?(d.live||[]).filter(x=>x.arr>t).length:'nicht freigegeben'}</dd><dt>Diese Woche</dt><dd>${d.info.wkk===wkKey()?d.info.wk||0:0} selbst geflogene Flüge</dd></dl>
  <div class="btns" style="margin-top:10px">${pn?'<span class="pos">✓ Partner – kostenloser Mitflug</span>':ag&&ag.status==='proposed'?(ag.b===me?`<button class="pri" data-a="socagok" data-id="${ag.id}">Mitflug-Abkommen annehmen</button>`:'<span class="small">Mitflug-Abkommen vorgeschlagen – wartet auf Antwort</span>'):`<button data-a="socagnew" data-id="${esc(id)}"${oc('company')?'':' disabled'}>Mitflug-Abkommen vorschlagen (6 Monate)</button>`}
  ${ag&&ag.status==='active'?`<button data-a="socagend" data-id="${ag.id}">Abkommen beenden</button>`:''}</div></section>${H?mapHTML():''}`}
