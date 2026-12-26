@@ -13,7 +13,7 @@ function dashHints(){const t=now();if(t-DHC.t<60000&&DHC.o===O)return DHC.v;cons
  try{const n=need();const miss=Object.keys(n).filter(g=>O.crews[g]<n[g]);if(miss.length)H.push([`Es fehlen Crews (${miss.map(g=>g+' '+(n[g]-O.crews[g])).join(', ')}).`,'tab','staff'])}catch(e){}
  try{const C=dspConf(t,t+14*DAY);if(C.hard.length)H.push([`${C.hard.length} Konflikt${C.hard.length>1?'e':''} in der Disposition.`,'tab','disp'])}catch(e){}
  try{const n=insts(t,t+3*DAY,'dep').filter(x=>x.rid&&!isRel(x)).length;if(n)H.push([`${n} Flüg${n>1?'e':''} in den nächsten 3 Tagen noch nicht freigegeben.`,'tab','disp'])}catch(e){}
- try{const so=ordSoft().filter(c=>!c.info);if(so.length)H.push([`${so.length} Auftrag${so.length>1?'swochen':'swoche'} noch nicht erfüllt.`,'tab','disp'])}catch(e){}
+ try{const k0=isoWk(dayKey(t)),k1=isoWk(addDays(dayKey(t),7)),so=ordSoft().filter(c=>!c.info&&(c.key.endsWith('|'+k0)||c.key.endsWith('|'+k1)));if(so.length)H.push([`${so.length} Auftragswoche${so.length>1?'n':''} in KW ${k0}/${k1} noch nicht erfüllt.`,'tab','disp'])}catch(e){}
  for(const[k,D]of Object.entries(O.hdeal||{}))if(D.st==='counter'){const a=getAc(k);H.push([`Gegenangebot von ${a?a.mfr:'Hersteller'} für ${a?acName(a):''}.`,'tab','fleet'])}
  try{for(const[id,N]of Object.entries(mk().nego||{}))if(N.st==='counter'){const o=mk().list.find(q=>q.id===id),a=o&&getAc(o.key);H.push([`Gegenangebot auf dem Gebrauchtmarkt${a?' für '+acName(a):''}.`,'tab','fleet'])}}catch(e){}
  try{const LC=leaseCap();if(O.fleet.length&&LC.cap>(O.lcapSeen||0)&&LC.ok)H.push([`Neuer Leasing-Platz frei (${LC.n} von ${LC.cap} genutzt).`,'tab','fleet'])}catch(e){}
