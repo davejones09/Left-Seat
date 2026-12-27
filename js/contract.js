@@ -69,13 +69,13 @@ function ccTick(){const k=wkMon(now());if(O.ccWk===k)return false;const prev=O.c
 /* vorzeitige Kündigung beim Einstellen der Strecke */
 function ccCancel(r){const c=r&&r.cc;if(!c||now()>=c.until)return 0;const p=ccPen(r,c.tg*2);O.money-=p;const L=led(monthKey(now()));L.cost.comp=(L.cost.comp||0)+p;return p}
 const ccEx=r=>{const q=ccParts(r),c=r.cc,tg=c?c.tg:q.tg,cap=q.cap||tg,ac=q.ac;return{one:ccPen(r,cap),week:ccPen(r,tg),stop:ccPen(r,tg*2),ac,cap,loads:cap?Math.round(tg/cap):0}};
-const ccTxt=r=>{const c=r.cc;return c?`Streckenvertrag ${A[r.t]?A[r.t].c:r.t}: mind. ${ccUnit(r,c.tg)} pro Woche (Hinflüge) ab ${fDay(dayKey(c.from))}, bis ${fDay(dayKey(c.until))}, verlängert sich automatisch`:''};
+const ccTxt=r=>{const c=r.cc;return c?`Streckenvertrag ${A[r.t]?apNm(r.t):r.t}: mind. ${ccUnit(r,c.tg)} pro Woche (Hinflüge) ab ${fDay(dayKey(c.from))}, bis ${fDay(dayKey(c.until))}, verlängert sich automatisch`:''};
 /* Disposition: geplante Kapazität je Woche im Horizont */
 function ordCap(r){const c=r.cc;if(!c)return null;const H=rH(r),L=ordLegs();
  const W=ordWeeks(Math.max(c.from,keyMs(wkMon(now()),0)),Math.min(c.until+CC_DUR,hzEnd()+7*DAY),(ws,we,fr)=>{const need=Math.round(c.tg*fr),G=L.filter(x=>x.rid===r.id&&x.f===H&&x.dep>=ws&&x.dep<we);
   const have=G.reduce((s,x)=>{const f=fItem(x.fid),a=f&&fAc(f);return s+(a?(ccCargo(r)?plOf(qcAs(f,a,r)):seatsOf(a)):0)},0),days=new Set(G.map(x=>dayKey(x.dep))).size,gr=c.grace&&c.grace>ws;
   return{need,have,ok:gr||have>=need,gr,fl:days?G.length/days:0,pen:gr||have>=need?0:ccPen(r,need-have),tol:have>=need*.9}});
- return{kind:'cap',lab:'',name:`Streckenvertrag ${A[r.t].c}${c.from>now()?` (Beginn ${fDay(dayKey(c.from))}, KW ${isoWk(dayKey(c.from))})`:''}`,W,num:n=>ccCargo(r)?String(Math.round(n/1000)):Math.round(n).toLocaleString('de-DE'),unit:n=>ccUnit(r,n,1),pen:w=>w.pen||0}}
+ return{kind:'cap',lab:'',name:`Streckenvertrag ${apNm(r.t)}${c.from>now()?` (Beginn ${fDay(dayKey(c.from))}, KW ${isoWk(dayKey(c.from))})`:''}`,W,num:n=>ccCargo(r)?String(Math.round(n/1000)):Math.round(n).toLocaleString('de-DE'),unit:n=>ccUnit(r,n,1),pen:w=>w.pen||0}}
 
 /* ---------- Gehalt der Spieler ---------- */
 const payRate=()=>(O.payCfg&&O.payCfg.rate)||120;

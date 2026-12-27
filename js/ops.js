@@ -223,3 +223,13 @@ function cmpHTML(t){if(!A[t])return'';const M=rtMode(),fl=fleetTypes().filter(q=
  ${r.rng&&r.w&&r.w.lvl<2&&!O.routes.some(q=>q.t===t&&rk(q)===M)&&O.fleet.some(f=>{const b=fAc(f);return b&&acName(b)===acName(r.a)})?`<button type="button" class="pri" data-a="opscmpgo" data-id="${t}">Mit ${esc(r.a.icao)} eröffnen</button>`:''}</div>`).join('')}</div>`:'<p class="small">Wähle bis zu 3 Flugzeuge aus deiner Flotte oder dem Katalog.</p>'}</div>`}
 function rinfoFill(t){const el=$('#rinfo');if(!el)return;if(el.dataset.t===t+'|'+rtMode()+'|'+CMP.ks.join()&&el.innerHTML)return;el.dataset.t=t+'|'+rtMode()+'|'+CMP.ks.join();el.innerHTML=t?`<div class="rigrid">${destInfoHTML(t)}${cmpHTML(t)}</div>`:''}
 document.addEventListener('change',e=>{if(e.target.id==='cmpadd'&&e.target.value){if(!CMP.ks.includes(e.target.value)&&CMP.ks.length<3)CMP.ks.push(e.target.value);const t=$('#rt')&&$('#rt').value;rinfoFill(t)}});
+
+/* Anderer Flughafen derselben Stadt passt besser? */
+function altAp(a,t){const H=curH(),w=rtFeas(a,t,H);if(!w||(!w.lvl&&w.frac>=1))return'';let best=null;
+ for(const y of APL){if(y.c!==A[t].c||y.i===t||y.i===H)continue;const v=rtFeas(a,y.i,H);if(v&&v.frac>w.frac&&(!best||v.frac>best.v.frac))best={y,v}}
+ if(!best)return'';const fr=isFr(a),now_=fr?`${(w.maxKg/1000).toFixed(1).replace('.',',')} t`:`${w.maxPax} Pax`,alt=best.v.frac>=1?'volle Zuladung':fr?`${(best.v.maxKg/1000).toFixed(1).replace('.',',')} t`:`${best.v.maxPax} Pax`;
+ return `<div class="warn" style="margin:6px 0">⚠ Für ${esc(acName(a))} passt <b>${esc(best.y.n)} (${best.y.i})</b> besser: Piste ${best.y.rwy.toLocaleString('de-DE')} m, ${alt} statt ${now_} hier in ${esc(A[t].n)} (Piste ${A[t].rwy.toLocaleString('de-DE')} m).</div>`}
+/* Einmalig: Strafen für Congonhas erstatten (Flughafen wurde nur als „São Paulo“ angezeigt) */
+function sbspFix(){if(O.sbspFix)return false;O.sbspFix=1;let sum=0;
+ for(const f of O.feed||[]){const t=f.txt||'';if(!/SBSP/.test(t)||/erstattet|Erstattung/.test(t))continue;const m=t.match(/(?:Vertragsstrafe|Entschädigung) ([\d.]+) €/);if(!m)continue;const v=+m[1].replace(/\./g,'');if(!v)continue;sum+=v;const L=O.led&&O.led[monthKey(f.t)];if(L&&L.cost)L.cost.comp=Math.max(0,(L.cost.comp||0)-v)}
+ if(sum){O.money+=sum;feed(now(),`Erstattung: ${eur(sum)} Strafen für São Paulo-Congonhas zurück – der Flughafen war nur als „São Paulo“ angezeigt.`)}return true}
