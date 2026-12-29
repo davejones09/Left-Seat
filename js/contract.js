@@ -22,15 +22,23 @@ function ccDem(r){const H=rH(r),A1=A[H],A2=A[r.t];if(!A1||!A2)return 0;const cg=
  return cg?cgDemW(r.t,r.tier,cgDistF(d),repF,H)*.5:140*A1.sz*A2.sz*distF*M_().dem*TIER[r.tier||'mid'].d*D_().dem*repF*.5}
 function ccFleet(cg){return O.fleet.map(f=>({f,a:fAc(f)})).filter(o=>o.a&&(cg?(isFr(o.a)||o.a.qc):!isFr(o.a)))}
 const ccCapOf=(o,r,cg)=>cg?plOf(isFr(o.a)?o.a:qcAs(o.f,o.a,r)):seatsOf(o.a);
-function ccUnitAc(r,fl){const cg=ccCargo(r),H=rH(r);let best=null;if(!A[H]||!A[r.t])return null;for(const o of fl){if(!rtOk(o.a,r.t,H))continue;const c=ccCapOf(o,r,cg);if(!best||c>best.cap)best={a:o.a,cap:c,rot:bmFT(H,r.t,o.a.kt)+bmFT(r.t,H,o.a.kt)+2*TURNO[grpOf(o.a)]}}return best}
-/* fresh = alle Strecken neu verteilen (einmalige Umstellung); sonst sind bestehende Verträge fest und nur die neue Strecke bekommt, was übrig ist */
+function ccUnitAc(r,fl){const cg=ccCargo(r),H=rH(r);let best=null;if(!A[H]||!A[r.t])return null;const E=[];for(const o of fl){if(!rtOk(o.a,r.t,H))continue;E.push(o);const c=ccCapOf(o,r,cg);if(!best||c>best.cap)best={a:o.a,cap:c,rot:bmFT(H,r.t,o.a.kt)+bmFT(r.t,H,o.a.kt)+2*TURNO[grpOf(o.a)]}}if(best)best.E=E;return best}
+/* nutzbare Minuten je Flieger und Woche: Kurzstrecke 16 h/Tag × 2/3, Langstrecke (Umlauf ab 20 h) bis 20 h/Tag × 80 % */
+const ccWkMin=rot=>{const f=Math.min(1,Math.max(0,(rot-600)/600));return 7*60*(16+4*f)*(2/3+(.8-2/3)*f)};
+/* fresh = alle Strecken neu verteilen; sonst sind bestehende Verträge fest und nur die neue Strecke bekommt, was übrig ist.
+   Verteilt ganze Umläufe auf die Flieger, die die Strecke wirklich fliegen können. */
 function ccParts(r,fresh){const cg=ccCargo(r),fl=ccFleet(cg),dem=ccDem(r),st=cg?1000:10,mn=cg?5000:50;
- const R=O.routes.filter(q=>rk(q)===rk(r)&&q!==r).concat([r]).map(q=>{const u=ccUnitAc(q,fl);if(!u)return null;const dm=q===r?dem:ccDem(q),fix=!fresh&&q!==r&&q.cc;
-  const n=fix?Math.max(1,Math.round(q.cc.tg/u.cap)):1;return{q,u,max:fix?n:Math.max(1,Math.floor(dm/u.cap)),n}}).filter(Boolean);
- const me=R.find(x=>x.q===r);if(!me)return{dem:Math.round(dem/st)*st,tg:Math.max(mn,Math.round(dem/st)*st),loads:0,cap:0,ac:null};
- let budget=fl.length*7*16*60*2/3-R.reduce((s,x)=>s+x.u.rot*x.n,0);
- for(let g=0;g<500&&budget>0;g++){let pick=null;for(const x of R)if(x.n<x.max&&x.u.rot<=budget&&(!pick||(x.max-x.n)/x.max>(pick.max-pick.n)/pick.max))pick=x;if(!pick)break;pick.n++;budget-=pick.u.rot}
- return{dem:Math.round(dem/st)*st,tg:me.n*me.u.cap,loads:me.n,cap:me.u.cap,ac:me.u.a,rot:me.u.rot}}
+ const R=O.routes.filter(q=>rk(q)===rk(r)&&q!==r).concat([r]).map(q=>{const u=ccUnitAc(q,fl);if(!u||!u.E.length)return null;const dm=q===r?dem:ccDem(q),fix=!fresh&&q!==r&&q.cc;
+  const want=fix?Math.max(1,Math.round(q.cc.tg/u.cap)):Math.max(1,Math.floor(dm/u.cap));return{q,u,fix,want,n:0,cs:0,use:u.rot/ccWkMin(u.rot),on:new Set()}}).filter(Boolean);
+ const me=R.find(x=>x.q===r);if(!me)return{dem:Math.round(dem/st)*st,tg:Math.max(mn,Math.round(dem/st)*st),loads:0,cap:0,ac:null,planes:0,hrs:0};
+ const free=new Map(fl.map(o=>[o.f.id,1]));
+ const put=x=>{let bf=null;for(const o of x.u.E){const v=free.get(o.f.id);if(v>=x.use-1e-9&&(!bf||v>free.get(bf.f.id)))bf=o}if(!bf)return false;free.set(bf.f.id,free.get(bf.f.id)-x.use);x.n++;x.cs+=ccCapOf(bf,x.q,cg);x.on.add(bf.f.id);return true};
+ /* feste Verträge zuerst, Strecken mit wenigen passenden Fliegern vorneweg */
+ for(const x of R.filter(x=>x.fix).sort((p,q)=>p.u.E.length-q.u.E.length))for(let i=0;i<x.want;i++)if(!put(x))break;
+ const open=R.filter(x=>!x.fix).sort((p,q)=>p.u.E.length-q.u.E.length);for(const x of open)put(x);
+ for(let g=0;g<500;g++){let pick=null;for(const x of open)if(x.n<x.want&&x.u.E.some(o=>free.get(o.f.id)>=x.use-1e-9)&&(!pick||(x.want-x.n)/x.want>(pick.want-pick.n)/pick.want))pick=x;if(!pick||!put(pick))break}
+ const n=Math.max(me.n,me.fix?me.n:1);
+ return{dem:Math.round(dem/st)*st,tg:me.n?Math.round(me.cs/st)*st||me.cs:me.u.cap,loads:n,cap:me.u.cap,ac:me.u.a,rot:me.u.rot,planes:me.on.size,hrs:Math.round(n*me.u.rot/60),maxPl:me.u.E.length}}
 const ccTarget=r=>ccParts(r).tg;
 /* Vertragsbeginn: wählbare Montage von nächster Woche bis zum Horizont; Vorschlag = erste Woche, in der die passende Flotte genug freie Zeit hat */
 function ccStarts(){const k=dayKey(now()),m0=addDays(k,7-WDI(k)),L=[];for(let m=m0;m<hzEndK();m=addDays(m,7))L.push(m);return L.length?L:[m0]}
@@ -49,7 +57,12 @@ function ccFix2(){if(O.ccFix2)return false;for(const r of O.routes)if(r.cc){cons
 function ccFix3(){if(O.ccFix3)return false;for(const r of O.routes)if(r.cc){const nt=ccParts(r,true).tg;if(nt>0&&nt<r.cc.tg)r.cc.tg=nt}O.ccFix3=1;return true}
 function ccGr2(){if(O.ccGr2)return false;for(const r of O.routes)if(r.cc)r.cc.grace=Math.max(r.cc.grace||0,now()+CC_GRACE);O.ccGr2=1;return true}
 function bsaFix1(){if(O.bsaFix1)return false;for(const c of O.bsa||[]){const H=c.h||O.hub,caps=O.fleet.map(f=>({f,a:fAc(f)})).filter(o=>o.a&&(isFr(o.a)||o.a.qc)&&A[c.t]&&rtOk(o.a,c.t,H)).map(o=>isFr(o.a)?plOf(o.a):Math.round(plOf(baseAc(o.f))*.8));if(!caps.length)continue;const cap=Math.floor(Math.max(...caps)/1000)*1000;if(cap>0){const n=Math.max(1,Math.floor(c.kgW/cap));if(n*cap<c.kgW)c.kgW=n*cap}}O.bsaFix1=1;return true}
-function ccFix(){let ch=ccFix2();if(bsaFix1())ch=true;if(ccGr2())ch=true;if(ccFix3())ch=true;for(const r of O.routes){if(r.cc)continue;const H=rH(r),t=now(),L=insts(t,t+7*DAY,'dep').filter(x=>x.rid===r.id&&x.f===H&&x.fid);
+function ccFix4(){if(O.ccFix4)return false;O.ccFix4=1;let sum=0,rep=0;const msg=[];
+ for(const r of O.routes)if(r.cc){const q=ccParts(r,true),nt=q.tg;if(!(nt>0&&nt<r.cc.tg))continue;const old=r.cc.tg;r.cc.tg=nt;
+  const key=`${rH(r)}–${r.t}: `;for(const f of O.feed||[]){const t=f.txt||'';if(!/^Streckenverträge KW/.test(t))continue;for(const part of t.split(' · ')){const i=part.indexOf(key);if(i<0)continue;const m=part.slice(i).match(/Vertragsstrafe ([\d.]+) €( und Rufabzug)?/);if(!m)continue;const v=+m[1].replace(/\./g,'');sum+=v;if(m[2])rep+=.3;const L=O.led&&O.led[monthKey(f.t)];if(L&&L.cost)L.cost.comp=Math.max(0,(L.cost.comp||0)-v)}}
+  msg.push(`${rH(r)}–${r.t} ${ccUnit(r,old)} → ${ccUnit(r,nt)}`)}
+ if(msg.length){O.money+=sum;O.rep=clamp((O.rep||0)+rep,0,100);feed(now(),`Streckenverträge an eure Flotte angepasst (ohne Strafe): ${msg.join(' · ')}.${sum?` Bisherige Strafen dafür erstattet: ${eur(sum)}.`:''}`)}return true}
+function ccFix(){let ch=ccFix2();if(ccFix4())ch=true;if(bsaFix1())ch=true;if(ccGr2())ch=true;if(ccFix3())ch=true;for(const r of O.routes){if(r.cc)continue;const H=rH(r),t=now(),L=insts(t,t+7*DAY,'dep').filter(x=>x.rid===r.id&&x.f===H&&x.fid);
  const cap=L.reduce((s,x)=>{const a=fAc(fItem(x.fid));return s+(a?(ccCargo(r)?plOf(qcAs(fItem(x.fid),a,r)):seatsOf(a)):0)},0);ccNew(r,true);
  if(cap>0)r.cc.tg=Math.max(ccCargo(r)?1000:10,Math.min(r.cc.tg,Math.floor(cap*.9/(ccCargo(r)?1000:10))*(ccCargo(r)?1000:10)));ch=true}return ch}
 /* geflogene Kapazität mitschreiben (aus settle) */
