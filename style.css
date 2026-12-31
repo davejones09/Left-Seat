@@ -475,3 +475,14 @@ td.num,th.num{font-variant-numeric:tabular-nums}
  .top:not(.hero) .stats dd{font-size:20px}.top:not(.hero) .stats dt{font-size:12px}
 }
 @media(min-width:1100px) and (max-width:1399px){.top:not(.hero) .tin{flex-wrap:wrap}}
+
+/* ===== Flugzeugbilder ===== */
+.acimg{display:block;height:auto;max-width:100%;pointer-events:none;user-select:none}
+.acth{width:150px;max-width:none;margin:0 0 4px}
+td:has(>.acth){min-width:160px}
+.acsm{width:110px;margin:2px 0}
+.ordn .acsm{display:inline-block;vertical-align:middle;margin-right:8px}
+.mkc summary .acsm{display:inline-block;vertical-align:middle;margin-right:8px;width:96px}
+.acbig{width:100%;max-width:620px;margin:10px auto}
+.tailbox{margin-top:14px}.tailbox input[type=range]{width:100%;max-width:320px;vertical-align:middle}
+@media(max-width:700px){.acth{width:130px}td:has(>.acth){min-width:0}.mkc summary .acsm,.ordn .acsm{width:84px}}
