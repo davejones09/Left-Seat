@@ -136,7 +136,7 @@ function rosPrint(uid){const R=O.ros;if(!R)return;const c=crewList().find(q=>q.u
 
 /* ---------- Logo ---------- */
 function logoBox(){const L=airLogo();return `<section class="card" style="margin-top:24px"><h3>Logo</h3><p class="small">Erscheint auf den Dienstplänen.${isMP()?' Gilt für die ganze Airline.':''}</p>${L?`<img class="logop" src="${L}" alt="Logo">`:''}
- <div class="btns"><button data-a="logoup"${oc('company')?'':' disabled'}>Logo hochladen</button><input type="file" id="logofile" accept="image/*" hidden><button data-a="logodaju"${oc('company')?'':' disabled'}>DaJu-Logo verwenden</button>${L?`<button data-a="logodel"${oc('company')?'':' disabled'}>Entfernen</button>`:''}</div>${typeof logoGallery==='function'?logoGallery():''}</section>`}
+ <div class="btns"><button data-a="logoup"${oc('company')?'':' disabled'}>Logo hochladen</button><input type="file" id="logofile" accept="image/*" hidden><button data-a="logodaju"${oc('company')?'':' disabled'}>DaJu-Logo verwenden</button>${L?`<button data-a="logodel"${oc('company')?'':' disabled'}>Entfernen</button>`:''}</div>${typeof logoGallery==='function'?logoGallery():''}${typeof tailBox==='function'?tailBox():''}</section>`}
 function logoRead(file){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,420/im.width,300/im.height),cv=document.createElement('canvas');cv.width=Math.round(im.width*s);cv.height=Math.round(im.height*s);const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.drawImage(im,0,0,cv.width,cv.height);O.logo=cv.toDataURL('image/jpeg',.88);saveAll();render();toast('Logo gespeichert.')};im.src=r.result};r.readAsDataURL(file)}
 
 /* ---------- Ereignisse ---------- */
